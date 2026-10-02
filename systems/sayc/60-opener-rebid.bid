@@ -1,0 +1,126 @@
+# ===========================================================================
+# Opener's rebid
+# ===========================================================================
+# None of these situations existed before the compiler dispatched on state: each
+# would have had to be wired onto every rule that could reach it, so none was
+# written. Now "partner raised my major and invited" is one rule set, and it
+# fires wherever that is true.
+#
+# `O` is opener's own suit, `R` the suit partner responded in, both bound by the
+# guard rather than passed in.
+
+# `our-calls 1` on each of these: they answer responder's *first* call. Without
+# it they also fire at opener's third turn, where his second call has already
+# limited the hand and every branch contradicts what he has shown.
+
+# --- partner raised, and the raise was invitational ------------------------
+
+on opener, our-calls 1, fit as M, invitational, uncontested
+  cover
+  trump {M}
+  4{M}  sp 14+
+    shows enough for game opposite an invitation
+    why   Partner has shown 10-13 with a fit; 14 or more makes game a favourite.
+  pass  sp <=13   priority -1   else
+    shows a minimum opening, declining the invitation
+    why   Partner's raise was limited. A minimum has no play for game.
+
+# --- partner raised at the two level (limited to 9) ------------------------
+# Scoped by `level <=2`: `invitational` and `not-forcing` both hold after a limit
+# raise, so without it the two situations tie and the compiler refuses to guess.
+# Above game level neither applies and the auction is over.
+
+on opener, our-calls 1, fit as M, not-forcing, level <=2, uncontested
+  cover
+  trump {M}
+  4{M}  sp 17+
+    shows enough for game opposite a minimum raise
+    why   Partner has shown 6-9 with a fit. With 17 or more there is a game.
+  3{M}  sp 15-16
+    shows a game try
+    why   Invitational: partner bids game with the top of the single raise.
+    forcing invitational
+  pass  sp <=14   priority -1   else
+    shows a minimum opening
+    why   Partner's raise was limited to 9, so a minimum has no play for game.
+
+# --- partner bid Jacoby 2NT ------------------------------------------------
+# Game is already certain, so opener's job is to describe shortness: a singleton
+# or void opposite wasted honours is what decides the slam.
+
+on opener, our-calls 1, fit as M, game-forcing, uncontested
+  cover
+  trump {M}
+  # Descending priority by rank: a hand short in two suits shows the cheaper
+  # one, which keeps the auction low enough for the next question.
+  #
+  # No strength condition: opener's range was set by the opening, and SAYC opens
+  # 11-12 on the Rule of 20. Requiring 13+ here left those hands unable to answer
+  # a game force at all.
+  3C  C <=1   priority 5
+    shows a singleton or void in clubs
+    why   With game certain, the useful information is where the losers are not.
+  3D  D <=1   priority 4
+    shows a singleton or void in diamonds
+  3H  H <=1   priority 3   if H != {M}
+    shows a singleton or void in hearts
+  3S  S <=1   priority 2   if S != {M}
+    shows a singleton or void in spades
+  4{M}  short 2+   priority 1
+    shows no shortness worth showing
+    why   A balanced opening with a fit: bid the game and let partner decide
+          whether to look further.
+
+# --- partner responded in a new suit, forcing ------------------------------
+# This is the position `1C P 1S P` landed in, where the old wiring had opener
+# passing a forcing bid. One situation covers the one- and two-level responses;
+# a bid the auction has outrun is simply skipped as illegal.
+
+# Not restricted to uncontested auctions: a forcing response has to be answered
+# whether or not the opponents have spoken, and the competitive rule set in
+# 85-competitive.bid is more specific where it applies, so it wins there.
+#
+# No `cover` here, deliberately. Opener's rebid is the least finished part of the
+# system and claiming totality would be a false guarantee — the branches below do
+# not account for every hand, and saying so is better than a catch-all that
+# pretends to. `bidc stats` counts the hands that reach no rule here.
+on opener, we-opened 1-suit as O, partner-bid suit as R, forcing
+
+  # Support partner's suit. Levels are offered in both the cheap and the jump
+  # form; whichever is legal at this height applies.
+  2{R}  {R} 4+, hcp 13-15   priority 5
+    shows four+ {R:name} support; a minimum opening
+    why   Partner promised four. With four of them and a minimum, raise: the
+          eight-card fit matters more than describing the hand further.
+    agree {R}
+  3{R}  {R} 4+, hcp 16-18   priority 5
+    shows four+ {R:name} support; 16-18 HCP
+    why   A jump raise shows the extra values that make game likely once a fit
+          is known.
+    agree {R}
+    forcing invitational
+  4{R}  {R} 4+, hcp 19+   priority 5
+    shows four+ {R:name} support; 19+ HCP
+    why   A fit and nineteen points is a game. Bid it.
+    agree {R}
+
+  # Rebid our own suit: six of them is a description partner can rely on.
+  2{O}  {O} 6+, hcp 13-15, {R} <=3   priority 4   if {O} != {R}
+    shows six+ {O:name}; a minimum opening
+    why   A six-card suit rebid at the cheapest level says "no fit for yours, and
+          mine is long enough to play in".
+  3{O}  {O} 6+, hcp 16-18, {R} <=3   priority 4   if {O} != {R}
+    shows six+ {O:name}; 16-18 HCP
+    why   The jump rebid adds the strength the simple rebid denies.
+    forcing invitational
+
+  # Balanced, no fit.
+  2NT  hcp 18-19, balanced, {R} <=3   priority 3
+    shows 18-19 HCP; balanced
+    why   The hand too strong to open 1NT and too weak for 2NT. Jumping now
+          shows it exactly.
+    forcing invitational
+  1NT  hcp 13-15, balanced, {R} <=3   priority 3
+    shows 13-15 HCP; balanced
+    why   A minimum balanced hand with no fit, said as cheaply as possible.
+

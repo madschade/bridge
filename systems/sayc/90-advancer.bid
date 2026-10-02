@@ -1,0 +1,135 @@
+# ===========================================================================
+# Advancing — partner came in, now what
+# ===========================================================================
+# The advancer is the overcaller's partner, and the role had no rules at all
+# until now: every auction where our side competed and the opponents then spoke
+# died one call later. It is the second-largest hole in the system by severed
+# subtree, after the takeout double.
+#
+# Advancing is not responding. Partner's overcall is a wide, shapely range made
+# under pressure, not a 13-21 opening, so a raise is competitive rather than
+# constructive and a new suit is not forcing. The one call that still means
+# "I have a real hand" is the cuebid of their suit.
+#
+# Raises are written `^{T}` — the cheapest bid in partner's strain — because the
+# level is not fixed: over a 1S overcall a spade raise is 2S, and over a 2C
+# overcall a club raise is 3C. `^^{T}` is the jump, one level higher.
+#
+# The jumps carry `if level <=2`, because a jump is only a jump while there is
+# room for one: over a 3C overcall `^^C` is 5C, which is not an invitation but a
+# slam try nobody made. Where the bound drops a rule the `else` pass catches the
+# hand, which is the honest answer — a 10-count opposite a 3-level overcall has
+# nothing safe to say.
+#
+# `T` is partner's suit, `O` theirs.
+
+# --- partner overcalled a suit, and this is our first turn ------------------
+
+on advancer, partner-bid suit as T, their-suit as O, our-first-turn, contested
+  cover
+  trump {T}
+
+  # A cuebid of their suit is the only strong call left. It cannot be natural —
+  # they bid it — so it is reserved for the hand that wants game and has no way
+  # to say so at a level partner can trust.
+  ^{O}  sp 13+, {T} 3+   priority 18   if {O} != {T}
+    alias {O:sym} (cuebid)
+    shows three+ {T:name}; 13+ support points
+    why   Partner's overcall could be eight points or sixteen. With game values
+          and a fit, raising to game guesses and raising below game risks being
+          passed, so the cuebid asks partner to describe the overcall first.
+    forcing game-forcing
+
+  ^^{T}  sp 10-12, {T} 3+   priority 14   agree {T}   if level <=2
+    shows three+ {T:name}; 10-12 support points
+    why   The jump raise is invitational and preemptive at once: it takes a level
+          away while partner still has room to judge.
+    forcing invitational
+
+  ^{T}  sp 6-9, {T} 3+   priority 12   agree {T}
+    shows three+ {T:name}; 6-9 support points
+    why   The competitive raise. Partner overcalled on five, so three is enough,
+          and the raise is worth making on shape alone — it buys the contract or
+          pushes them a level higher.
+
+  # Notrump needs their suit held, because the opening side will lead it.
+  ^^N  hcp 12-14, {O} 2+, {T} <=2   priority 9   if {O} != {T}, level <=1
+    shows 12-14 HCP; a stopper in {O:name}
+    denies three-card {T:name} support
+    why   No fit and too much for the cheap notrump. Invitational.
+    forcing invitational
+
+  ^N  hcp 8-11, {O} 2+, {T} <=2   priority 8   if {O} != {T}, level <=2
+    shows 8-11 HCP; a stopper in {O:name}
+    denies three-card {T:name} support
+    why   Without a fit, a stopper in their suit is the most useful thing to
+          have, and saying so lets partner pass in comfort.
+
+  # A new suit is constructive but not forcing — partner may pass it, so it has
+  # to be a suit worth playing opposite no help at all.
+  use advance-new-suit(S, {T}, {O}, 7)
+  use advance-new-suit(H, {T}, {O}, 6)
+  use advance-new-suit(D, {T}, {O}, 5)
+  use advance-new-suit(C, {T}, {O}, 4)
+
+  pass  any   priority -1   else
+    shows no reason to advance
+    why   Partner's overcall may already be the last word. With no fit, no
+          stopper and no suit of our own, bidding again on a bad hand turns a
+          cheap contract into an expensive one.
+
+
+# A new suit by the advancer. Five cards because partner is allowed to pass it,
+# and 8+ because a bad hand should let the overcall stand.
+#
+# `if {V} != {T}` keeps it off partner's own suit, where the raise ladder owns
+# the call, and `if {V} != {O}` off theirs, where it would be a cuebid.
+ladder advance-new-suit(V, T, O, prio)
+  domain {V} 5+
+  ^{V}  hcp 8+, {V} 5+, {T} <=2   priority {prio}   if {V} != {T}, {V} != {O}, level <=3
+    shows five+ {V:name}; 8+ HCP
+    denies three-card {T:name} support
+    why   Not forcing. Partner overcalled on a suit of their own and may have no
+          interest in ours, so this promises a holding that can stand alone.
+
+
+# --- partner's overcall got doubled ----------------------------------------
+# The position the system used to die in: `1S P 2S 3C X` and everything like it.
+# Our side has bid, the opponents doubled it, and it is our turn again.
+#
+# `our-calls >=1` is what separates this from the block above: on our first turn
+# the double barely changes the answer, but once we have already passed, the
+# double is the new information and passing it out is a real choice.
+
+on advancer, partner-bid suit as T, they-doubled, their-suit as O, contested, our-calls >=1
+  cover
+  trump {T}
+
+  XX  hcp 10+, {T} 3+   priority 16
+    alias XX (redouble)
+    shows 10+ HCP; three+ {T:name}
+    why   We have the balance of strength despite their double. Redoubling says
+          so and raises the stakes on a contract we expect to make.
+
+  ^^{T}  sp 10+, {T} 4+   priority 14   agree {T}   if level <=2
+    shows four+ {T:name}; 10+ support points
+    why   With extra length and values, bidding on over the double both competes
+          and tells partner the double has not frightened us.
+    forcing invitational
+
+  ^{T}  sp 6-11, {T} 4+   priority 12   agree {T}
+    shows four+ {T:name}; 6-11 support points
+    why   Four-card support is worth one more level even into a double: it takes
+          the cheap penalty away and may make.
+
+  use advance-new-suit(S, {T}, {O}, 7)
+  use advance-new-suit(H, {T}, {O}, 6)
+  use advance-new-suit(D, {T}, {O}, 5)
+  use advance-new-suit(C, {T}, {O}, 4)
+
+  pass  any   priority -1   else
+    shows content to let the double stand
+    why   Partner chose to come in and has heard the double. With nothing extra
+          there is no reason to rescue a contract partner may well make, and
+          running to a second suit on a weak hand is how a one-trick set turns
+          into three.

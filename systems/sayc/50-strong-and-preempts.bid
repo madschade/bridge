@@ -1,0 +1,124 @@
+# ===========================================================================
+# Responding to 2C, to a weak two, and to a three-level preempt
+# ===========================================================================
+
+# --- after the strong 2C opening -------------------------------------------
+# 2C is forcing to game. Responder's first duty is to say whether the hand is
+# completely blank, because opener needs to know before choosing a strain.
+
+on responder, partner-opened 2C, our-first-turn, uncontested
+  cover
+  # Priority 0 puts the waiting bid below every positive, so it is what is left
+  # when none of them fits. `else` then proves it really is everything else.
+  2D   any   priority 0   @second-negative
+    else
+    alias 2♦ (waiting)
+    shows no five-card suit worth showing, or fewer than eight HCP
+    why   The waiting bid. It is artificial and says almost nothing, which is
+          correct: opener has 22+ and will describe the hand next. Responder
+          only needs to keep the auction alive.
+  2NT  hcp 8+, balanced   priority 1
+    shows 8+ HCP; balanced
+    denies a five-card suit
+    why   A positive response. Opposite 22 this is already slam territory, so
+          the shape is worth showing immediately. Ranked below the suit
+          positives: with a five-card suit, name it — opener needs to know
+          where the tricks are more than that the hand is flat.
+  2H   hcp 8+, H 5+   priority 2
+    shows 8+ HCP; five+ hearts
+    why   A positive with a real suit. Opener now knows both the strength and
+          where the tricks are.
+  2S   hcp 8+, S 5+, H<=4   priority 2
+    shows 8+ HCP; five+ spades
+  3C   hcp 8+, C 5+, H<=4, S<=4   priority 2
+    shows 8+ HCP; five+ clubs
+  3D   hcp 8+, D 5+, H<=4, S<=4, C<=4   priority 2
+    shows 8+ HCP; five+ diamonds
+  # No `pass` rule: 2C is forcing to game, so passing is not a call this system
+  # makes, and a call the system does not make is not in the graph.
+
+# Opener's rebid after 2C. The suit rebids live in a ladder offering two heights,
+# because responder's reply may already have used up the cheap one: over a 2D
+# waiting bid the majors are available at the two level, over a 2NT positive they
+# are not, and fixing them at one height left 22-count hands with no legal call.
+ladder strong-rebid(V, two, three)
+  domain {V} 4+
+  2{V}  {V} 5+ | {V} 4, short <=1, C<=4, D<=4, H<=4, S<=4   priority {two}
+    shows five+ {V:name}, or four of them with a singleton; 22+ HCP
+    why   The suit opener actually holds. Four is enough only on a 4-4-4-1, where
+          there is no five-card suit to name and no balanced hand to show.
+  3{V}  {V} 5+ | {V} 4, short <=1, C<=4, D<=4, H<=4, S<=4   priority {three}
+    shows five+ {V:name}, or four with a singleton; 22+ HCP
+    why   The same hand one level higher, for when responder's reply has taken the
+          cheap level away. Every two-level rule outranks every three-level one, so
+          the cheaper call is always preferred where it is still legal.
+
+on opener, we-opened 2C, our-calls 1, below-game, uncontested
+  cover
+  2NT  hcp 22-24, balanced   priority 40
+    shows 22-24 HCP; balanced
+    why   The balanced rebid, now that responder has shown nothing in particular.
+  3NT  hcp 25+, balanced   priority 40
+    shows 25+ HCP; balanced
+
+  # Descending by rank within each height: with two long suits the higher is named
+  # first and the other comes on the next round.
+  use strong-rebid(S, two=28, three=18)
+  use strong-rebid(H, two=27, three=17)
+  use strong-rebid(D, two=26, three=16)
+  use strong-rebid(C, two=25, three=15)
+
+  4NT  any   priority -1   else
+    shows a hand none of the rebids above can show at this height
+    why   Responder's reply has outrun every descriptive bid: no balanced range
+          fits, and the suit is already higher than four of it would be. 4NT keeps
+          the auction alive at the only level still available.
+
+# --- after a weak two ------------------------------------------------------
+# Opener is limited to 10 and has exactly six trumps, so responder is captain.
+
+on responder, partner-opened weak-two as T, our-first-turn, uncontested
+  cover
+  trump {T}
+  2NT  hcp 15+, {T} <=2   priority 3   @ogust
+    shows 15+ HCP; an enquiry
+    why   The only forcing bid over a weak two. It asks opener to describe the
+          suit quality and the range within 5-10.
+    asking ogust
+  4{T}  sp 14+, {T} 3+   priority 2
+    shows a fit and the values for game
+    agree {T}
+  3{T}  sp 10-13, {T} 3+   priority 2
+    shows a fit; invitational
+    why   Raising the preempt is mostly obstructive: it takes away another level
+          while the partnership still has a known eight-card fit.
+    agree {T}
+  3NT  hcp 16+, {T} <=2, balanced   priority 1
+    shows 16+ HCP; balanced; no fit
+    why   Opener's six-card suit will supply tricks even opposite a doubleton.
+  pass  hcp <=15   priority -1
+    else
+    shows no reason to move
+    why   A weak two is a finished description. Without a fit or a very strong
+          hand there is nothing to add, and the preempt has already done its job.
+
+# --- after a three-level preempt -------------------------------------------
+
+on responder, partner-opened preempt as T, our-first-turn, uncontested
+  cover
+  trump {T}
+  4{T}  sp 13+, {T} 2+   priority 2
+    shows two+ {T:name} and 13+ support points
+    why   Opener has seven trumps, so two is a fit. Raise to game and let the
+          opponents solve the problem at the five level.
+    agree {T}
+  3NT  hcp 17+, {T} <=1   priority 1
+    shows 17+ HCP
+    denies two-card {T:name} support
+    why   With a singleton or void in a seven-card suit there is no fit, so the
+          preempt's length is useless in a suit contract. 17 opposite a long
+          running suit is the one hand where notrump is still the better game.
+  pass  hcp <=16   priority -1
+    else
+    shows no reason to move
+    why   The preempt has set the level. Opener has told the whole story.

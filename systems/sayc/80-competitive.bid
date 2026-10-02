@@ -1,0 +1,124 @@
+# ===========================================================================
+# Coming in over their opening
+# ===========================================================================
+# There is no separate table for "what the opponents do". Both partnerships play
+# the same system, so these rules describe the seat that comes in over an opening
+# whichever side of the table it sits on — and the compiler drops the hand rule at
+# the seats whose cards we cannot see, keeping the prose as what that call showed.
+#
+# That is the whole reason the interference table is gone: it was this chapter,
+# written a second time and worse, with `when: {}` everywhere because it was only
+# ever read from one direction.
+#
+# `they-opened suit` rather than `1-suit`: a weak two and a three-level preempt are
+# openings too, and scoping this to the one level left ten of the fifteen openings
+# with no continuation at all. The ladder below offers calls at three heights and
+# the compiler drops whichever are no longer legal, so one rule set covers a 1C
+# opening and a 3S preempt alike.
+
+# `one`, `two` and `jump` are priorities supplied at the call site: see the
+# comment there for the bands and why they descend by rank.
+#
+# A simple overcall is not an opening bid. The range is wider at the bottom —
+# the suit is doing the work — and narrower at the top, because a really strong
+# hand doubles first and bids the suit afterwards.
+ladder overcall(V, T, one, two, jump)
+  domain {V} 5+
+  trump  {V}
+
+  1{V}  hcp 8-16, {V} 5+   priority {one}   if {V} != {T}
+    shows five+ {V:name}; 8-16 HCP
+    why   At the one level an overcall costs almost nothing and takes a whole
+          level of bidding away from the opening side. Five cards is the floor
+          because partner will raise on three.
+
+  2{V}  hcp 10-16, {V} 5+   priority {two}   if {V} != {T}
+    shows five+ {V:name}; 10-16 HCP
+    why   Two-level overcalls need more: the penalty for being wrong is a trick
+          higher and the opponents have already shown values.
+
+  3{V}  hcp 6-11, {V} 6+   priority {jump}   if {V} != {T}
+    shows six+ {V:name}; 6-11 HCP; preemptive
+    why   A jump overcall is shape, not strength. Six cards and a weak hand is
+          worth taking two levels away, because the hand is not worth defending
+          with and the opponents have the balance of points.
+
+on overcaller, they-opened suit as T, contested
+  cover
+
+  X   hcp 12+, {T} <=2   priority 20
+    alias X (takeout double)
+    shows 12+ HCP; shortness in {T:name}; length in the others
+    why   The standard way in without a five-card suit of one's own: it asks
+          partner to pick a suit rather than naming one. Shortness in their suit
+          is what makes it safe — partner's long suits are where our tricks are.
+    forcing forcing
+
+  1NT  hcp 15-18, balanced, {T} 2+   priority 40
+    shows 15-18 HCP; balanced; {T:name} held
+    why   Roughly a 1NT opening with their suit stopped. Rarer and more dangerous
+          than the alternatives, because the opening side already knows where the
+          missing points are and can lead through them.
+
+  # Priorities in four descending bands, so nothing ever ties:
+  #
+  #   1NT        40    a balanced hand with their suit held describes itself best
+  #   one level  28-25  the cheapest call, preferred whenever it is available
+  #   two level  24-21  a level higher, so it needs more
+  #   X          20     the hand with no five-card suit to name
+  #   jump       14-11  shape with nothing else to offer
+  #
+  # Within each band the order is by rank: the higher suit wins a tie, because it
+  # takes more room away from the opening side.
+  use overcall(S, {T}, one=28, two=24, jump=14)
+  use overcall(H, {T}, one=27, two=23, jump=13)
+  use overcall(D, {T}, one=26, two=22, jump=12)
+  use overcall(C, {T}, one=25, two=21, jump=11)
+
+  pass  any   priority -1   else
+    shows no call worth making over the opening
+    why   Overcalling on a bad hand with a bad suit hands the opponents a penalty
+          and tells them where the cards are. Passing keeps both secrets.
+
+
+# --- coming in over a notrump opening --------------------------------------
+# A different problem from a suit opening: there is no suit of theirs to be short
+# in, so a double cannot be takeout. It is a penalty suggestion instead, and it is
+# the one double in the system that means "I think they are going down".
+
+on overcaller, they-opened notrump, contested
+  cover
+
+  X   hcp 15+   priority 20
+    alias X (penalty)
+    shows 15+ HCP
+    why   Nothing to take out — they have shown a balanced hand and no suit. With
+          as much as they have, the double says we expect to beat it, and partner
+          is expected to pass unless very distributional.
+
+  use nt-overcall(S, one=28, two=24)
+  use nt-overcall(H, one=27, two=23)
+  use nt-overcall(D, one=26, two=22)
+  use nt-overcall(C, one=25, two=21)
+
+  pass  any   priority -1   else
+    shows no reason to come in over a strong notrump
+    why   Their opening showed 15-17 of the 40 points and a balanced hand, so our
+          side rarely has the values to compete. Entering on a bad hand against a
+          partnership that knows its own strength is how numbers get written down.
+
+# Overcalling a notrump opening needs a better suit than overcalling a suit bid:
+# the opponents are balanced, so our side's tricks have to come from length rather
+# than from a fit the shape has handed us.
+ladder nt-overcall(V, one, two)
+  domain {V} 5+
+  trump  {V}
+  1{V}  hcp 10-16, {V} 5+   priority {one}
+    shows five+ {V:name}; 10-16 HCP
+    why   Still available if they opened at the one level and our suit outranks
+          notrump's place on the ladder.
+  2{V}  hcp 10-16, {V} 6+   priority {two}
+    shows six+ {V:name}; 10-16 HCP
+    why   At the two level over a strong notrump, six cards is the floor. Five
+          would be bidding into the teeth of a hand that knows it has the balance
+          of points.

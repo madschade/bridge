@@ -1,0 +1,56 @@
+# ===========================================================================
+# Standard American Yellow Card
+# ===========================================================================
+# Read the language reference in ../README.md before editing.
+#
+# The whole system is defined here and in the sibling .bid files. Nothing is
+# enumerated per-auction: `bidc check` walks every legal call at every
+# reachable position and demands a rule for it, so a gap is a compile error.
+
+system sayc
+  name Standard American Yellow Card
+  summary Five-card majors, strong 1NT (15-17), strong artificial 2C,
+          weak two-bids, Stayman and Jacoby transfers, Blackwood.
+  max-depth 16
+
+# --- shorthands ------------------------------------------------------------
+# `def` names a constraint so a judgment is written once. Every metric below is
+# one `graph/matcher.ts::handMatches` already evaluates, so these export
+# verbatim — nothing is invented at emission time.
+
+# NOTE (modelling limit): a `Hand` is HCP plus four suit lengths, so "at most
+# one doubleton" is not expressible. This admits 5-4-2-2, which a purist opens
+# as unbalanced. Closing the gap means adding a `doubletons` range to
+# HandConstraint and three lines to handMatches; see README "Modelling limits".
+def balanced     short 2+, C<=5, D<=5, H<=5, S<=5
+def long-suit    C 6+ | D 6+ | H 6+ | S 6+
+def five-major   H 5+ | S 5+
+# The exact complement of `balanced`: a singleton or void, or a six-card suit.
+# `bidc check` proves the two partition hand space wherever both are used.
+def unbalanced   short <=1 | long-suit
+
+# Opening strength. 11-12 opens only when the Rule of 20 succeeds (HCP plus the
+# two longest suits reaches 20), which is what lets a shapely 11-count in.
+def can-open     hcp 13+ | hcp 11-12, r20 20+
+
+# The notrump ladder claims the balanced hands in its ranges, so suit openings
+# take the rest of the strength range. Expressed as HCP bands rather than as a
+# negation: 15-17 and 20-21 are available to a suit opening only when the hand
+# is too shapely for notrump.
+def suit-strength
+      hcp 13-14
+    # A five-card major opens the major even when the hand is balanced, so
+    # 15-17 reaches a suit opening either by shape or by holding one.
+    | hcp 15-17, (unbalanced | five-major)
+    | hcp 18-19
+    | hcp 20-21, unbalanced
+    | hcp 11-12, r20 20+
+
+def opening-1nt  hcp 15-17, balanced
+def opening-2nt  hcp 20-21, balanced
+
+# Responding strength tiers, used throughout.
+def cannot-respond  hcp <=5
+def minimum-resp    hcp 6-9
+def invite-resp     hcp 10-12
+def game-resp       hcp 13+

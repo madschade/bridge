@@ -1,0 +1,73 @@
+# ===========================================================================
+# Facing a one-level minor opening
+# ===========================================================================
+# `m` is opener's minor, `o` the other. Opener may hold only three cards, so a
+# raise is not the first instinct the way it is over a major: showing a
+# four-card major matters more.
+
+on responder, partner-opened 1-minor as m, other-minor as o, our-first-turn, uncontested
+  cover
+
+  1H   hcp 6+, H 4+, H>=S   priority 4
+    shows 6+ HCP; four+ hearts
+    why   Four-card majors are shown up the line so the partnership can find a
+          major fit at the one level, where it is cheapest. With four-four,
+          hearts first — it leaves 1S available for opener.
+    forcing forcing
+
+  1S   hcp 6+, S 4+, S>H   priority 4
+    shows 6+ HCP; four+ spades
+    denies four+ hearts
+    why   Up the line: 1S promises spades are longer than hearts, since four
+          hearts would have been bid first.
+    forcing forcing
+
+  1D   hcp 6+, D 5+, H<=3, S<=3   priority 3   if D != {m}
+    shows 6+ HCP; five+ diamonds
+    why   Over 1C, diamonds can still be shown at the one level.
+    forcing forcing
+
+  2{m}  hcp 6-9, {m} 5+, {m}>={o}, H<=3, S<=3   priority 2
+    shows 6-9 HCP; five+ {m:name}
+    denies a four-card major
+    why   Opener may hold three. Raising needs five of them, and only when
+          there is no major to show.
+    agree {m}
+
+  3{m}  hcp 10-12, {m} 5+, {m}>={o}, H<=3, S<=3   priority 2
+    shows 10-12 HCP; five+ {m:name}
+    why   Invitational in the minor. Eleven tricks is a long way off, so this is
+          mostly a way to show the shape of a misfit for notrump.
+    agree {m}
+    forcing invitational
+
+  2{o}  hcp 10+, {o} 5+, {o}>{m}, H<=3, S<=3   priority 2
+    shows 10+ HCP; five+ {o:name}
+    why   A new minor at the two level: real values and real length, since it
+          commits the partnership past 1NT. Preferred to raising opener's minor
+          — it is one level cheaper and keeps 3NT in reach.
+    forcing forcing
+
+  1NT  hcp 6-10, H<=3, S<=3   priority 1
+    shows 6-10 HCP
+    denies a four-card major
+    why   No major to show and not enough to force. 1NT keeps the auction low
+          and lets opener pass with a minimum.
+
+  2NT  hcp 11-12, H<=3, S<=3   priority 1
+    shows 11-12 HCP
+    denies a four-card major
+    why   The invitation. Too strong for 1NT, not enough for game: opener
+          accepts with 14 or more.
+    forcing invitational
+
+  3NT  hcp 13+, H<=3, S<=3   priority 1
+    shows 13+ HCP
+    denies a four-card major
+    why   Game values and nothing to look for: no major fit is possible once a
+          four-card major is denied, and eleven tricks in a minor is a worse bet
+          than nine in notrump.
+
+  pass  hcp <=5   priority -1   else
+    shows fewer than six HCP
+    why   Opener may be minimum. Below six there is nothing to look for.

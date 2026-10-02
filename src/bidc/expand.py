@@ -1,0 +1,845 @@
+"""Expansion: turn declarations into the graph, proving obligations as it goes.
+
+The compiler does a forward closure over the auction space. At each position it
+asks `legal_calls()` what the laws of bridge permit, then asks the active rule
+set what each one means. Nothing is enumerated by hand, so "comprehensive to
+every bid a player can make" is a property of the algorithm rather than a
+promise about how carefully someone typed.
+
+Three things keep that tractable:
+
+1. **Only the system's own calls become nodes.** A legal call with no rule is
+   not part of the system, so it is not in the graph. Of the 33 calls legal
+   after `1H` `Pass`, SAYC produces 11, and only those branch.
+
+2. **Subtrees are shared.** Positions with equal `State.key()` under the same
+   rule set are compiled once and referenced, making the output a DAG. This is
+   what the path-keyed corpus could not do: it physically copied the Stayman
+   answers under every occurrence.
+
+3. **Depth is bounded** by the auction finishing (three passes) and by
+   `max-depth` as a backstop.
+
+Seats alternate ours/theirs by parity (0 and 2 are ours, 1 and 3 theirs), so
+the recursion strictly alternates `_expand_ours` and `_expand_theirs`. A `then`
+on one of our calls names the block for our side's *next* turn, two seats on;
+it is carried across the intervening opponent seat as `pending`. That is the
+mechanism that keeps the opponent layer explicit without the author ever
+writing one — the 4,332 content-free `(pass)` rows in the old corpus.
+
+Proof obligations, all exact over the 21,280 hand classes:
+
+  * *satisfiable* — a call's own promise, conjoined with everything that seat
+    has already shown, must admit at least one hand. Otherwise the node is
+    unreachable and the compiler errors instead of emitting it. (Audit D2.)
+  * *total* — where a rule set declares `cover`, its branches must account for
+    every hand that can reach the position, intersected with the set's
+    `domain`. Failure prints witness hands. (Audit D3.)
+  * *disjoint* — two sibling rules matching the same hand at equal priority is
+    reported, since file order is not a bidding rule. (Audit D4.)
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field, replace
+
+from .calls import PASS, STRAIN_RANK, STRAINS, Call, parse_call
+from .constraints import Constraint
+from .decl import CallRule, Invocation, Program, RuleSet
+from .expr import Env, parse_constraint
+from .hands import popcount, witnesses
+from .introspect import match_keywords
+from .lines import Loc, SourceError
+from .situation import Guard, Matcher, parse_guard
+from .state import Force, State, initial
+
+
+def if_vocabulary() -> tuple[str, ...]:
+    """Every condition a rule's `if` accepts, read off `_clause_value`."""
+    return match_keywords(__file__, "_clause_value")
+
+
+ERROR, WARN, INFO = "error", "warning", "info"
+SYSTEM, OPPONENT = "system", "opponent"
+
+
+@dataclass(slots=True)
+class Diagnostic:
+    level: str
+    message: str
+    loc: Loc | None = None
+    path: str = ""
+    hint: str = ""
+
+    def render(self) -> str:
+        head = f"{self.loc}: " if self.loc else ""
+        out = f"{head}{self.level}: {self.message}"
+        if self.path:
+            out += f"\n     at: {self.path}"
+        if self.hint:
+            out += f"\n   hint: {self.hint}"
+        return out
+
+
+@dataclass(slots=True)
+class OutNode:
+    """One node in the compiled graph. `children` are node ids (a DAG)."""
+
+    id: int
+    call: Call
+    when: Constraint
+    display: str
+    promises: list[str] = field(default_factory=list)
+    denies: list[str] = field(default_factory=list)
+    why: str = ""
+    follow_up: str = ""
+    convention: str = ""
+    instruction: str = ""
+    priority: int | None = None
+    kind: str = SYSTEM
+    children: list[int] = field(default_factory=list)
+    #: The first path on which this node was compiled, for diagnostics.
+    sample_path: str = ""
+
+
+@dataclass(slots=True)
+class Graph:
+    nodes: dict[int, OutNode] = field(default_factory=dict)
+    roots: list[int] = field(default_factory=list)
+    diagnostics: list[Diagnostic] = field(default_factory=list)
+    reused: int = 0
+
+    def add(self, node: OutNode) -> int:
+        self.nodes[node.id] = node
+        return node.id
+
+    @property
+    def errors(self) -> list[Diagnostic]:
+        return [d for d in self.diagnostics if d.level == ERROR]
+
+    @property
+    def warnings(self) -> list[Diagnostic]:
+        return [d for d in self.diagnostics if d.level == WARN]
+
+    def counts(self) -> dict[str, int]:
+        out = {SYSTEM: 0, OPPONENT: 0}
+        for n in self.nodes.values():
+            out[n.kind] += 1
+        return out
+
+
+class Expander:
+    def __init__(self, program: Program) -> None:
+        self.p = program
+        self.graph = Graph()
+        self._next_id = 0
+        self._memo: dict[tuple, list[int]] = {}
+        self._guard_cache: list[tuple[Guard, RuleSet]] | None = None
+        self._cache: dict[tuple[str, str | None], Constraint] = {}
+        self._defs = self._resolve_defs()
+        #: Positions no situation describes: (signature, sample path). The
+        #: signature is what an `on` guard would have to say to cover it, which
+        #: makes the report a work list rather than a count.
+        self.unfinished: list[tuple[str, str]] = []
+        #: Paths already recorded, so the dedup check stays O(1) as the list grows.
+        self._gap_paths: set[str] = set()
+        self.depth_capped: list[str] = []
+        self._seen_diag: set[tuple] = set()
+
+    # -- setup ------------------------------------------------------------
+
+    def _resolve_defs(self) -> dict[str, Constraint]:
+        """Parse `def` shorthands, allowing one to reference another."""
+        out: dict[str, Constraint] = {}
+        pending = dict(self.p.defs)
+        while pending:
+            progressed = False
+            for name, src in list(pending.items()):
+                env = Env(defs=out)
+                try:
+                    out[name] = parse_constraint(src, env, self.p.def_locs.get(name))
+                except SourceError:
+                    continue
+                del pending[name]
+                progressed = True
+            if not progressed:
+                # Re-parse one to surface the real error (unknown name or cycle).
+                name, src = next(iter(pending.items()))
+                parse_constraint(src, Env(defs=out), self.p.def_locs.get(name))
+                raise SourceError(self.p.def_locs.get(name), f"`def` cycle involving {name!r}")
+        return out
+
+    def _constraint(self, src: str, trump: str | None, loc: Loc | None) -> Constraint:
+        key = (src, trump)
+        hit = self._cache.get(key)
+        if hit is None:
+            env = Env(defs=self._defs, trump=trump)
+            hit = parse_constraint(src, env, loc)
+            self._cache[key] = hit
+        return hit
+
+    def _id(self) -> int:
+        self._next_id += 1
+        return self._next_id
+
+    def _diag(self, level: str, msg: str, loc: Loc | None, path: str, hint: str) -> None:
+        # One report per (rule, kind of problem); a shared subtree would
+        # otherwise report the same authoring mistake hundreds of times.
+        key = (level, msg, loc)
+        if key in self._seen_diag:
+            return
+        self._seen_diag.add(key)
+        self.graph.diagnostics.append(Diagnostic(level, msg, loc, path, hint))
+
+    def error(self, msg: str, loc: Loc | None = None, path: str = "", hint: str = "") -> None:
+        self._diag(ERROR, msg, loc, path, hint)
+
+    def warn(self, msg: str, loc: Loc | None = None, path: str = "", hint: str = "") -> None:
+        self._diag(WARN, msg, loc, path, hint)
+
+    # -- entry ------------------------------------------------------------
+
+    def run(self) -> Graph:
+        if self.p.root is None:
+            raise SourceError(None, "no `open` declaration: nothing to compile")
+        self.graph.roots = self._expand_seat(initial(), self.p.root)
+        if self.unfinished:
+            self.graph.diagnostics.append(Diagnostic(WARN, self._gap_report(), hint=""))
+        if self.depth_capped:
+            self.graph.diagnostics.append(
+                Diagnostic(
+                    INFO,
+                    f"{len(self.depth_capped)} position(s) stopped at max-depth {self.p.max_depth}",
+                    hint=f"first: {self.depth_capped[0]}",
+                )
+            )
+        return self.graph
+
+    def _gap_report(self) -> str:
+        """The authoring queue: which situations are missing, worst first."""
+        import collections
+
+        groups: dict[str, list[str]] = collections.defaultdict(list)
+        for sig, path in self.unfinished:
+            groups[sig].append(path)
+
+        def rank(item: tuple[str, list[str]]) -> tuple:
+            sig, paths = item
+            # A gap after a forcing call cannot be a legitimate end to the
+            # auction, so it comes first however few positions it covers.
+            return (0 if "forcing" in sig else 1, -len(paths))
+
+        lines = [
+            f"{len(self.unfinished)} position(s) have no rule "
+            f"({len(groups)} distinct situations to write)"
+        ]
+        for sig, paths in sorted(groups.items(), key=rank):
+            lines.append(f"       {len(paths):>5}  {sig}")
+            lines.append(f"              e.g. {paths[0]}")
+        return "\n".join(lines)
+
+    # -- rule set resolution ---------------------------------------------
+
+    # -- situation dispatch ------------------------------------------------
+
+    def _guards(self) -> list[tuple[Guard, RuleSet]]:
+        """Parsed situation guards, most specific first.
+
+        Sorted once. More clauses means more specific, and the most specific
+        match wins — so a rule set for "responder, partner opened a major, we
+        are in a competitive auction" takes precedence over one for "responder".
+        """
+        if self._guard_cache is None:
+            pairs = [(parse_guard(rs.guard, rs.loc), rs) for rs in self.p.situations]
+            pairs.sort(key=lambda pr: -pr[0].specificity)
+            self._guard_cache = pairs
+        return self._guard_cache
+
+    def _dispatch(self, st: State) -> RuleSet | None:
+        """The rule set describing this position, or None if none does.
+
+        This is what replaces wiring a continuation onto every rule. Nothing
+        names a successor; the compiler asks which situation the position is in.
+        """
+        best: list[tuple[Guard, RuleSet, dict[str, str]]] = []
+        best_spec = -1
+        for guard, rs in self._guards():
+            if guard.specificity < best_spec:
+                break  # sorted: nothing further can tie the best
+            try:
+                bindings = Matcher(st).match(guard)
+            except SourceError as e:
+                self.error(e.message, e.loc or rs.loc, st.auction.path, e.hint)
+                continue
+            if bindings is None:
+                continue
+            if guard.specificity > best_spec:
+                best_spec, best = guard.specificity, [(guard, rs, bindings)]
+            else:
+                best.append((guard, rs, bindings))
+
+        if not best:
+            return None
+        if len(best) > 1:
+            names = " / ".join(str(g) for g, _, _ in best)
+            self.error(
+                "two situations match this position equally specifically",
+                best[1][1].loc,
+                st.auction.path,
+                f"ambiguous between: {names}\n"
+                "         add a condition to one so the compiler has a reason "
+                "to prefer it",
+            )
+        guard, rs, bindings = best[0]
+        return rs.bind_situation(bindings)
+
+    def _resolve(self, inv: Invocation) -> RuleSet:
+        return self.p.lookup(inv.name, inv.loc).bind_invocation(inv)
+
+    def _splice(self, rs: RuleSet, seen: tuple[str, ...] = ()) -> list[CallRule]:
+        """Expand set-level `use` so a ladder's branches appear inline.
+
+        A spliced branch inherits the ladder's `domain` (conjoined into its own
+        rule) and its `trump` (so bare `sp` resolves), which is what lets one
+        `ladder major-raise(M, step)` serve hearts and spades at any level.
+        """
+        out: list[CallRule] = []
+        for r in rs.rules:
+            if r.pattern != "__use__":
+                out.append(self._contextualise(r, rs.trump, ""))
+                continue
+            for inv in r.use:
+                if inv.name in seen:
+                    self.error(f"`use` cycle: {' -> '.join(seen + (inv.name,))}", inv.loc)
+                    continue
+                sub = self._resolve(inv)
+                for child in self._splice(sub, seen + (inv.name,)):
+                    out.append(self._contextualise(child, sub.trump or rs.trump, sub.domain))
+        return out
+
+    @staticmethod
+    def _contextualise(r: CallRule, trump: str, domain: str) -> CallRule:
+        """Fold an enclosing set's trump and domain into one rule."""
+        if not trump and not domain:
+            return r
+        when = r.when
+        if domain:
+            when = f"({domain}), ({when})" if when.strip() else domain
+        sets = set(r.sets)
+        if trump:
+            sets = {s for s in sets if not s.startswith("__trump__")} | {f"__trump__{trump}"}
+        return replace(r, when=when, sets=sets)
+
+    def _priority(self, r: CallRule) -> int:
+        """Resolve a rule's priority, which may have arrived as a parameter."""
+        if not r.priority:
+            return 0
+        try:
+            return int(r.priority)
+        except ValueError:
+            self.error(
+                f"priority {r.priority!r} is not a number",
+                r.loc,
+                "",
+                "priority takes an integer, or a {param} bound to one",
+            )
+            return 0
+
+    @staticmethod
+    def _rule_trump(r: CallRule, fallback: str | None) -> str | None:
+        for f in r.sets:
+            if f.startswith("__trump__"):
+                return f.removeprefix("__trump__") or fallback
+        return fallback
+
+    # -- memoised dispatch -------------------------------------------------
+
+    def _share_key(self, st: State, active: RuleSet | None) -> tuple:
+        return (
+            st.key(),
+            (active.name, active.domain, active.trump) if active else None,
+        )
+
+    def _expand(self, st: State, active: RuleSet | None) -> list[int]:
+        """Compile the children of `st`, sharing an already-compiled subtree."""
+        if st.auction.finished:
+            return []
+        if st.depth >= self.p.max_depth:
+            self.depth_capped.append(st.auction.path)
+            return []
+
+        key = self._share_key(st, active)
+        hit = self._memo.get(key)
+        if hit is not None:
+            self.graph.reused += 1
+            if not hit:
+                self._record_gap(st)
+            return hit
+        # Reserve the slot before recursing, so a convergent auction shares
+        # rather than recursing forever.
+        self._memo[key] = []
+
+        ids = self._expand_seat(st, active)
+        self._memo[key] = ids
+        if not ids:
+            self._record_gap(st)
+        return ids
+
+    # -- our side --------------------------------------------------------
+
+    def _record_gap(self, st: State) -> None:
+        """This position has no continuation, so no node is emitted below it.
+
+        The auction simply stops here and the gap is recorded. Nothing is
+        invented: an earlier version emitted a `pass` meaning "nothing further
+        described", which shipped a guess as advice, inflated the graph by more
+        than half, and converted this diagnostic into something that looked like
+        content.
+
+        A gap after a *forcing* call is worse than one after a natural stopping
+        point — the auction cannot legitimately end there — so the signature
+        records it and the report ranks those first.
+        """
+        if st.auction.finished:
+            return
+        if st.auction.path in self._gap_paths:
+            return
+        self._gap_paths.add(st.auction.path)
+        bits = [st.role.value]
+        if st.contested:
+            bits.append("contested")
+        if st.force in (Force.FORCING, Force.GAME_FORCING):
+            bits.append("after a forcing call")
+        elif st.force is Force.INVITATIONAL:
+            bits.append("after an invitation")
+        if st.has_fit:
+            bits.append("with a fit")
+        bits.append(f"turn {self._our_turn(st)}")
+        self.unfinished.append((", ".join(bits), st.auction.path))
+
+    @staticmethod
+    def _our_turn(st: State) -> int:
+        """Which of this seat's turns this is (1 = its first call)."""
+        return sum(1 for i in range(len(st.auction.calls)) if i % 4 == st.seat) + 1
+
+    def _expand_seat(self, st: State, active: RuleSet | None) -> list[int]:
+        """Compile one seat's calls — either side's.
+
+        Both partnerships play the same system, so the same situations apply at
+        every seat and the roles in a guard are read relative to whoever is to
+        call. The one asymmetry is whose hand the graph describes: a seat on the
+        dealer's side gets a `when` the matcher can evaluate, and the other side
+        does not, because we cannot see those cards.
+
+        `active` is the matching situation's rule set, or None when no situation
+        describes this position — a gap in the system, not the end of the auction.
+        """
+        if active is None:
+            return []
+
+        legal = st.auction.legal_calls()
+        legal_segments = {c.segment for c in legal}
+        rules = self._splice(active)
+
+        matched: list[tuple[CallRule, Call, Constraint]] = []
+        catchall: tuple[CallRule, Call] | None = None
+        for r in rules:
+            if r.guard and not self._guard_holds(r.guard, st):
+                continue
+            call = self._pattern_to_call(r, st)
+            if call is None or call.segment not in legal_segments:
+                # A rule that cannot apply here is not an error: the same block
+                # serves many positions, and a 2-level bid is simply unavailable
+                # once the auction has gone higher.
+                continue
+            clash = next((r2 for r2, c, _ in matched if c.segment == call.segment), None)
+            if clash is not None:
+                # A call has one meaning per situation. Two rules for it means
+                # the second is silently discarded, which is how a correct rule
+                # can vanish without trace — merge them into one disjunction.
+                self.warn(
+                    f"{call.segment} already has a rule in this situation; this one is discarded",
+                    r.loc,
+                    st.auction.path,
+                    f"the surviving rule is at {clash.loc}. A call means one thing "
+                    "per situation: combine them with `|` instead of writing two "
+                    "rules.",
+                )
+                continue
+
+            trump = self._rule_trump(r, st.agreed_trump)
+            try:
+                promise = self._constraint(r.when, trump, r.loc)
+            except SourceError as e:
+                self.error(e.message, e.loc, st.auction.path, e.hint)
+                continue
+
+            if r.is_else and not r.when.strip():
+                # `else` with no constraint of its own: the hands no sibling
+                # claims. Resolved after the siblings are known.
+                catchall = (r, call)
+                continue
+
+            if not promise.satisfiable():
+                # The constraint contradicts itself — `hcp 15-17, hcp 20-21` and
+                # the like. No position can rescue that, so it is an authoring bug
+                # wherever it appears.
+                self.error(
+                    f"{call.segment} has a rule no hand can satisfy",
+                    r.loc,
+                    st.auction.path,
+                    f"the rule reads: {promise}",
+                )
+                continue
+
+            if not st.mine.conjoin(promise).satisfiable():
+                # Satisfiable in itself, but not for a seat that has already
+                # shown what this one has. That is ordinary: a rule set serves
+                # many positions and the hands reaching them differ, exactly as a
+                # two-level bid is simply unavailable once the auction is higher.
+                # Skipped rather than reported — if the skip leaves hands with no
+                # call, `cover` says so, which is the obligation that matters.
+                continue
+
+            matched.append((r, call, promise))
+
+        reachable = st.dealable() & self._domain_mask(active)
+
+        if catchall is not None:
+            r, call = catchall
+            claimed = 0
+            for _, _, p in matched:
+                claimed |= p.mask()
+            gap = reachable & ~claimed
+            if gap == 0:
+                # Every hand is already claimed, so the catch-all is dead code.
+                # Emitting it would put an empty rule in the graph that the
+                # matcher could never choose.
+                self.warn(
+                    f"`else` on {call.segment} is unreachable: the other rules "
+                    "here already claim every hand",
+                    r.loc,
+                    st.auction.path,
+                    "remove it, or narrow a sibling",
+                )
+            else:
+                matched.append((r, call, Constraint.catchall(gap)))
+
+        self._check_coverage(st, active, matched)
+        self._check_else(st, matched, reachable)
+        self._check_disjoint(st, matched)
+
+        # Only the calls the system makes become nodes. A legal call with no rule
+        # is not part of the system, so it does not belong in the system's graph.
+        return [self._emit_system(st, r, c, p) for r, c, p in matched]
+
+    def _emit_system(self, st: State, r: CallRule, call: Call, promise: Constraint) -> int:
+        node = OutNode(
+            id=self._id(),
+            call=call,
+            # Emitted for every seat. A constraint states the hand the bidder
+            # holds, which is what the call means — it does not stop being true
+            # because the hand is not the reader's. Keeping the matcher from
+            # testing it against the wrong cards is the matcher's job, and
+            # `findBid` already only looks at children at the user's own seat.
+            when=promise,
+            display=r.alias or call.display,
+            promises=list(r.shows),
+            denies=list(r.denies),
+            why=r.why,
+            convention=r.convention,
+            instruction=r.instruction,
+            priority=self._priority(r) or None,
+            kind=SYSTEM if st.is_dealer_side else OPPONENT,
+            sample_path=st.auction.then(call).path,
+        )
+        self.graph.add(node)
+
+        nxt = st.after(
+            call,
+            promise,
+            agreed_trump=(r.agree.upper() or None),
+            shows_suit=self._shows_suit(call, promise),
+            force=(r.force or Force.NONE),
+            asking=(r.asking or None),
+            add_flags=frozenset(f for f in r.sets if not f.startswith("__")),
+        )
+        # The other side speaks next, under the same system.
+        node.children = [] if nxt.auction.finished else self._expand(nxt, self._dispatch(nxt))
+        return node.id
+
+    @staticmethod
+    def _shows_suit(call: Call, promise: Constraint) -> str | None:
+        """Does this bid naturally show its own suit?
+
+        Read off the parsed promise rather than the source text: a rule whose
+        constraint bounds the bid suit's length below at 4+ is natural. Checking
+        the text would match the `H` in `hcp`.
+        """
+        if not call.is_bid or call.strain == "N":
+            return None
+        for term in promise.terms:
+            for suit, rng in term.length:
+                if suit == call.strain and (rng.min or 0) >= 4:
+                    return call.strain
+        return None
+
+    # -- proofs -----------------------------------------------------------
+
+    def _domain_mask(self, active: RuleSet) -> int:
+        if not active.domain:
+            return Constraint.any().mask()
+        try:
+            return self._constraint(active.domain, active.trump or None, active.loc).mask()
+        except SourceError as e:
+            self.error(e.message, e.loc, "", e.hint)
+            return Constraint.any().mask()
+
+    def _check_coverage(
+        self,
+        st: State,
+        active: RuleSet,
+        matched: list[tuple[CallRule, Call, Constraint]],
+    ) -> None:
+        """`cover` means: no hand that can reach here is left without a call."""
+        if not active.cover:
+            return
+        reachable = st.dealable() & self._domain_mask(active)
+        if reachable == 0:
+            return
+        union = 0
+        for _, _, promise in matched:
+            union |= promise.mask()
+        gap = reachable & ~union
+        if gap:
+            self.error(
+                f"`cover` fails in {active.kind} {active.name!r}: {popcount(gap)} of "
+                f"{popcount(reachable)} reachable hand classes match no call here",
+                active.loc,
+                st.auction.path,
+                "uncovered examples: "
+                + ", ".join(str(w) for w in witnesses(gap, 3))
+                + "\n         add a branch for them, or widen a range",
+            )
+
+    def _check_else(
+        self,
+        st: State,
+        matched: list[tuple[CallRule, Call, Constraint]],
+        reachable_all: int,
+    ) -> None:
+        """A rule marked `else` must be exactly its siblings' complement.
+
+        `cover` goes vacuous wherever a rule set has a catch-all — `pass any`
+        covers every hand, so totality is trivially true and proves nothing.
+        This is the obligation that carries the weight there: the catch-all's
+        own stated rule has to be precisely the hands no sibling claims, which
+        is what makes `pass` on a 12-count a checkable assertion rather than a
+        shrug. Reported in both directions, with witnesses.
+        """
+        for r, call, promise in matched:
+            if not r.is_else or not r.when.strip():
+                continue  # a bare `else` is the complement by construction
+            mine_prio = self._priority(r)
+            peers = 0  # siblings at or below this rule's priority
+            betters = 0  # siblings the matcher would pick ahead of this one
+            for r2, _, p2 in matched:
+                if r2 is r:
+                    continue
+                if self._priority(r2) > mine_prio:
+                    betters |= p2.mask()
+                else:
+                    peers |= p2.mask()
+            mine = promise.mask() & reachable_all
+
+            # Nothing may be left unclaimed. Overlap with a *higher*-priority
+            # sibling is fine — `findBid` sorts by priority and would never
+            # choose this rule for such a hand — so a low-priority catch-all
+            # is allowed to be broad without being wrong.
+            unclaimed = reachable_all & ~(mine | peers | betters)
+            if unclaimed:
+                self.error(
+                    f"`else` on {call.segment} is too narrow: {popcount(unclaimed)} "
+                    "hand class(es) match no call at all",
+                    r.loc,
+                    st.auction.path,
+                    "unclaimed examples: "
+                    + ", ".join(str(w) for w in witnesses(unclaimed, 3))
+                    + "\n         widen this rule, or add a sibling that claims them",
+                )
+
+            # Overlap at equal or lower priority is ambiguous, though: the
+            # matcher would fall back to file order, which is not a rule.
+            ambiguous = mine & peers
+            if ambiguous:
+                self.error(
+                    f"`else` on {call.segment} overlaps a sibling at the same "
+                    f"priority on {popcount(ambiguous)} hand class(es)",
+                    r.loc,
+                    st.auction.path,
+                    "overlapping examples: "
+                    + ", ".join(str(w) for w in witnesses(ambiguous, 3))
+                    + "\n         narrow this rule, or give the sibling a higher "
+                    "`priority` so the matcher has a reason to prefer it",
+                )
+
+    def _check_disjoint(self, st: State, matched: list[tuple[CallRule, Call, Constraint]]) -> None:
+        for i, (ri, ci, pi) in enumerate(matched):
+            for rj, cj, pj in matched[i + 1 :]:
+                if self._priority(ri) != self._priority(rj):
+                    continue  # priority settles it
+                overlap = pi.mask() & pj.mask()
+                if overlap == 0:
+                    continue
+                self.warn(
+                    f"{ci.segment} and {cj.segment} both match "
+                    f"{popcount(overlap)} hand class(es) at equal priority",
+                    rj.loc,
+                    st.auction.path,
+                    f"example: {witnesses(overlap, 1)[0]}\n"
+                    "         the matcher would break the tie by file order; "
+                    "set `priority`, or narrow a range",
+                )
+
+    # -- helpers ----------------------------------------------------------
+
+    def _pattern_to_call(self, r: CallRule, st: State) -> Call | None:
+        pat = r.pattern.strip()
+        low = pat.lower()
+        if low in {"pass", "p"}:
+            return PASS
+        if low in {"x", "double"}:
+            return parse_call("X")
+        if low in {"xx", "redouble"}:
+            return parse_call("XX")
+        if pat.startswith("^"):
+            return self._cheapest_in_strain(r, pat, st)
+        if "{" in pat:
+            self.error(
+                f"unbound parameter in call pattern {pat!r}",
+                r.loc,
+                st.auction.path,
+                "every {name} must be supplied by the block's arguments",
+            )
+            return None
+        try:
+            return parse_call(pat.upper().replace("NT", "N"))
+        except ValueError:
+            self.error(
+                f"not a call pattern: {pat!r}",
+                r.loc,
+                st.auction.path,
+                "write a level and strain (2H, 3NT), or pass / X / XX",
+            )
+            return None
+
+    def _cheapest_in_strain(self, r: CallRule, pat: str, st: State) -> Call | None:
+        """`^H` — the cheapest bid in that strain, `^^H` the one above it.
+
+        A raise of partner's suit is one call conceptually, but its level is not
+        fixed: over a 1H overcall a spade raise is 2S, over 2H it is still 2S,
+        and over 2S a club raise is 3C. The level depends on the standing bid's
+        *rank*, not just its level, so writing it out means either getting it
+        wrong somewhere or splitting one rule set into one per level. This is the
+        same reason the openings can hardcode `2{O}`: an opening is always at the
+        one level, and an overcall is not.
+
+        Each extra caret steps one level higher, which is what distinguishes a
+        simple raise from a jump.
+        """
+        carets = len(pat) - len(pat.lstrip("^"))
+        strain = pat[carets:].strip().upper().replace("NT", "N")
+        if strain not in STRAIN_RANK:
+            self.error(
+                f"not a strain in call pattern {pat!r}",
+                r.loc,
+                st.auction.path,
+                f"write ^ followed by one of: {', '.join(STRAINS)}",
+            )
+            return None
+        standing = st.auction.last_bid()
+        floor = standing[0].rank if standing else -1
+        steps = 0
+        for level in range(1, 8):
+            call = Call.bid(level, strain)
+            if call.rank > floor:
+                if steps == carets - 1:
+                    return call
+                steps += 1
+        # Stepped off the top of the ladder: 7N is the last bid there is. Not an
+        # error — the same rule set serves lower positions where the call exists.
+        return None
+
+    def _guard_holds(self, guard: str, st: State) -> bool:
+        """Evaluate an `if` condition over abstract state.
+
+        A deliberately small, fixed vocabulary: the value of guarding on state
+        is that the rule stays readable, so arbitrary expressions are not
+        allowed. Anything richer belongs in a `py` predicate on the hand.
+        """
+        return all(self._clause_holds(c.strip(), st) for c in guard.split(",") if c.strip())
+
+    def _clause_holds(self, clause: str, st: State) -> bool:
+        neg = clause.startswith("!") or clause.startswith("not ")
+        c = clause.removeprefix("!").removeprefix("not ").strip()
+        value = self._clause_value(c, st)
+        return (not value) if neg else value
+
+    def _clause_value(self, c: str, st: State) -> bool:
+        match c.split():
+            case ["contested"]:
+                return st.contested
+            case ["uncontested"]:
+                return not st.contested
+            case ["fit"]:
+                return st.has_fit
+            case ["fit", suit]:
+                return st.agreed_trump == suit.upper()
+            case ["forcing"]:
+                return st.force in (Force.FORCING, Force.GAME_FORCING)
+            case ["asking"]:
+                return st.asking is not None
+            case ["asking", name]:
+                return st.asking == name
+            case ["flag", name]:
+                return name in st.flags
+            case ["level", spec]:
+                return self._cmp(st.standing_level, spec)
+            case ["level", op, num]:
+                return self._cmp(st.standing_level, op + num)
+            case ["depth", spec]:
+                return self._cmp(st.depth, spec)
+            case ["role", name]:
+                return st.role.value == name
+            case [a, "==", b]:
+                return a.upper() == b.upper()
+            case [a, "!=", b]:
+                return a.upper() != b.upper()
+            case _:
+                self.warn(
+                    f"unknown guard {c!r} — treated as false",
+                    None,
+                    st.auction.path,
+                    f"guards: {', '.join(if_vocabulary())}, or the form A == B "
+                    f"(and each may be negated with ! or `not`)",
+                )
+                return False
+
+    @staticmethod
+    def _cmp(value: int, spec: str) -> bool:
+        spec = spec.strip()
+        for op in ("<=", ">=", "==", "<", ">"):
+            if spec.startswith(op):
+                n = int(spec[len(op) :])
+                return {
+                    "<=": value <= n,
+                    ">=": value >= n,
+                    "==": value == n,
+                    "<": value < n,
+                    ">": value > n,
+                }[op]
+        return value == int(spec)
+
+
+def compile_program(program: Program) -> Graph:
+    return Expander(program).run()

@@ -1,0 +1,195 @@
+"""The hand universe.
+
+Everything the compiler proves — coverage, disjointness, satisfiability — is
+proved by exhaustive evaluation over a finite universe of hand *classes*, not
+by a solver. A hand class is the pair (shape, hcp):
+
+    shape  an ordered 4-tuple (clubs, diamonds, hearts, spades) summing to 13
+    hcp    0..37
+
+There are C(16,3) = 560 shapes and 38 HCP values, so 21,280 classes. That is
+small enough to represent any predicate over hand space as an exact bitset
+(a Python int), which makes every proof obligation a bitwise operation:
+
+    satisfiable(c)      bits(c) != 0
+    total(parent, kids) union(bits(k) for k in kids) == bits(parent)
+    disjoint(a, b)      bits(a) & bits(b) == 0
+
+No approximation, no sampling, no solver. When an obligation fails we can hand
+the author a concrete witness hand class, which is what makes the diagnostics
+actionable.
+
+This mirrors `src/components/bridge/auction/types.ts`'s `Hand`: HCP plus four
+suit lengths. It deliberately carries no honour placement — see `notes` in
+constraints.py for how rules outside this model are handled.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from functools import cache
+
+SUITS: tuple[str, str, str, str] = ("C", "D", "H", "S")
+STRAINS: tuple[str, str, str, str, str] = ("C", "D", "H", "S", "N")
+
+#: Suit index within a shape tuple.
+SUIT_INDEX = {s: i for i, s in enumerate(SUITS)}
+
+MAX_HCP = 37
+HCP_VALUES = MAX_HCP + 1  # 0..37 inclusive
+
+
+@cache
+def shapes() -> tuple[tuple[int, int, int, int], ...]:
+    """Every ordered (C, D, H, S) length tuple summing to 13.
+
+    Ordered, not sorted: (5,3,3,2) and (2,3,3,5) are different hands and a
+    constraint like "5+ hearts" must distinguish them. 560 of them.
+    """
+    out: list[tuple[int, int, int, int]] = []
+    for c in range(14):
+        for d in range(14 - c):
+            for h in range(14 - c - d):
+                out.append((c, d, h, 13 - c - d - h))
+    return tuple(out)
+
+
+@cache
+def shape_index() -> dict[tuple[int, int, int, int], int]:
+    return {sh: i for i, sh in enumerate(shapes())}
+
+
+def n_shapes() -> int:
+    return len(shapes())
+
+
+def n_classes() -> int:
+    return n_shapes() * HCP_VALUES
+
+
+@dataclass(frozen=True, slots=True)
+class HandClass:
+    """One point in the universe: a shape plus an HCP count."""
+
+    shape: tuple[int, int, int, int]
+    hcp: int
+
+    def length(self, suit: str) -> int:
+        return self.shape[SUIT_INDEX[suit]]
+
+    @property
+    def shortest(self) -> int:
+        return min(self.shape)
+
+    @property
+    def longest(self) -> int:
+        return max(self.shape)
+
+    def length_points(self) -> int:
+        """+1 per card past four in any suit (long-hand valuation)."""
+        return sum(n - 4 for n in self.shape if n > 4)
+
+    def total_points(self) -> int:
+        return self.hcp + self.length_points()
+
+    def short_suit_points(self, trump: str) -> int:
+        """Dummy points: doubleton 1, singleton 3, void 5, trump excluded."""
+        pts = 0
+        ti = SUIT_INDEX[trump]
+        for i, n in enumerate(self.shape):
+            if i == ti:
+                continue
+            pts += (5, 3, 1)[n] if n <= 2 else 0
+        return pts
+
+    def support_points(self, trump: str) -> int:
+        return self.hcp + self.short_suit_points(trump)
+
+    def rule_of_20(self) -> int:
+        a, b = sorted(self.shape, reverse=True)[:2]
+        return self.hcp + a + b
+
+    def is_balanced(self) -> bool:
+        """4333, 4432, 5332 — no void, no singleton, at most one doubleton."""
+        s = sorted(self.shape)
+        return s[0] >= 2 and sum(1 for n in self.shape if n == 2) <= 1
+
+    def __str__(self) -> str:
+        lens = "-".join(str(n) for n in reversed(self.shape))  # S-H-D-C
+        return f"{lens} {self.hcp}hcp"
+
+
+@cache
+def universe() -> tuple[HandClass, ...]:
+    """Every hand class, in canonical index order."""
+    out: list[HandClass] = []
+    for sh in shapes():
+        for hcp in range(HCP_VALUES):
+            out.append(HandClass(sh, hcp))
+    return tuple(out)
+
+
+def class_index(hc: HandClass) -> int:
+    return shape_index()[hc.shape] * HCP_VALUES + hc.hcp
+
+
+def class_at(index: int) -> HandClass:
+    return universe()[index]
+
+
+@cache
+def full_mask() -> int:
+    """Bitset with every hand class set."""
+    return (1 << n_classes()) - 1
+
+
+def mask_from_predicate(pred) -> int:
+    """Build an exact bitset from a Python predicate on HandClass.
+
+    This is the escape hatch's engine: any judgment you can express as a
+    function of (shape, hcp) becomes a first-class constraint with the same
+    proof guarantees as a declarative one.
+    """
+    bits = 0
+    for i, hc in enumerate(universe()):
+        if pred(hc):
+            bits |= 1 << i
+        if False:  # pragma: no cover - placeholder for profiling hooks
+            pass
+    return bits
+
+
+@cache
+def hcp_ceiling_mask(max_hcp: int) -> int:
+    """Bitset of every hand class with at most `max_hcp` high-card points."""
+    bits = 0
+    for i, hc in enumerate(universe()):
+        if hc.hcp <= max_hcp:
+            bits |= 1 << i
+    return bits
+
+
+def popcount(mask: int) -> int:
+    return mask.bit_count()
+
+
+def witnesses(mask: int, limit: int = 4) -> list[HandClass]:
+    """Up to `limit` concrete hand classes in a mask, for diagnostics.
+
+    Biased toward realistic hands (balanced-ish, 8-20 HCP) so the example in
+    an error message is one an author recognises rather than a 13-0-0-0 freak.
+    """
+    if mask == 0:
+        return []
+    found: list[HandClass] = []
+    fallback: list[HandClass] = []
+    for i, hc in enumerate(universe()):
+        if not (mask >> i) & 1:
+            continue
+        if hc.shortest >= 1 and 6 <= hc.hcp <= 21 and hc.longest <= 7:
+            found.append(hc)
+            if len(found) >= limit:
+                return found
+        elif len(fallback) < limit:
+            fallback.append(hc)
+    return (found + fallback)[:limit]

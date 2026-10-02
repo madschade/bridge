@@ -1,0 +1,100 @@
+# ===========================================================================
+# Openings — the root of the system
+# ===========================================================================
+# Nothing here names what happens next. Each opening sets the situation — who
+# opened what, at which level — and the `on` rule sets elsewhere pick it up.
+#
+# `cover` demands that every one of the 21,280 hand classes reaches some call.
+# `else` on pass demands more: that pass is exactly the hands no opening claims
+# (overlap with a higher-priority opening is fine — the matcher prefers it).
+#
+# Priorities encode "when two rules both fit, which is the system's answer":
+#   10  strong, artificial          2C
+#    9  the notrump ladder          1NT / 2NT
+#  5-8  preempts                    higher suit and greater length first
+#    0  one of a suit
+#   -1  pass
+
+block openings
+  cover
+
+  # --- strong and artificial ---------------------------------------------
+  2C  hcp 22+                           priority 10   @strong-2c
+    shows 22+ HCP, or nine playing tricks
+    why   2C is the only forcing opening. Everything 22 and up starts here so
+          that the 1-level openings stay bounded at 21, which is what makes a
+          single raise by partner safe.
+    forcing game-forcing
+
+  # --- the notrump ladder -------------------------------------------------
+  2NT opening-2nt                       priority 9
+    shows 20-21 HCP; balanced
+    why   20-21 balanced is too strong for a 1-level opening (partner may pass)
+          and too weak for 2C. 2NT shows it in one bid and is not forcing.
+
+  1NT opening-1nt, H<=4, S<=4           priority 9
+    shows 15-17 HCP; balanced; no five-card major
+    why   The strong notrump. A five-card major opens the major instead, so
+          partner can count on 1NT denying one.
+
+  # --- one of a major: five-card majors, higher first when 5-5 ------------
+  1S  suit-strength, S 5+, S>=H
+    shows 13-21 HCP (or 11-12 passing the Rule of 20); five+ spades
+    denies a longer heart suit
+    why   Five-card majors: 1S guarantees five. With both majors five long,
+          open the higher and rebid the other, which lets partner raise
+          either one without guessing.
+
+  1H  suit-strength, H 5+, H>S
+    shows 13-21 HCP (or 11-12 passing the Rule of 20); five+ hearts
+    denies five+ spades
+    why   Five-card majors. Hearts are opened when longer than spades; with
+          5-5 the spade opening is preferred, so 1H promises the shorter
+          spade holding.
+
+  # --- one of a minor: longer minor, 1C on 3-3 ---------------------------
+  1D  suit-strength, H<=4, S<=4, (D 4+, D>=C | D 3, C<=2)
+    shows 13-21 HCP (or 11-12 passing the Rule of 20); three+ diamonds
+    denies a five-card major
+    why   No five-card major, and diamonds are the longer minor. With four-four
+          in the minors SAYC opens 1D, keeping 1C free to mean the three-card
+          holding.
+
+  1C  suit-strength, H<=4, S<=4, (C 4+, C>D | C 3, D<=3)
+    shows 13-21 HCP (or 11-12 passing the Rule of 20); three+ clubs
+    denies a five-card major
+    why   No five-card major, and clubs are the longer minor — or the minors
+          are three-three, where 1C is standard: opening lower leaves partner
+          room to show a major at the one level.
+
+  # --- preempts -----------------------------------------------------------
+  # A weak two is shape, not strength: six cards and not enough to open at the
+  # one level. Priority 5 puts it ahead of pass without having to negate the
+  # pass rule.
+  # Higher suit first, and seven cards ahead of six: see 15-preempts.bid.
+  use three-level(S, prio=8)
+  use three-level(H, prio=7)
+  use three-level(D, prio=6)
+  use three-level(C, prio=5)
+  use weak-two(S, prio=4)
+  use weak-two(H, prio=3)
+  use weak-two(D, prio=2)
+
+  # --- pass ---------------------------------------------------------------
+  pass  hcp <=10 | hcp 11-12, r20 <=19   priority -1
+    else
+    shows no opening bid
+    why   Fewer than 13 HCP and no shape to preempt. The 11-12 band passes only
+          when the Rule of 20 fails — that is, when the hand is flat enough
+          that the extra length does not compensate for the missing points.
+
+# The root: we are the dealer.
+open
+  use openings
+
+# Third seat. Two passes have gone by and nobody has opened, so the chance comes
+# round again. SAYC opens a shade lighter in third seat — partner is a passed hand
+# and there is less to protect — but the same rules are a sound approximation and
+# the one place the difference would show is the 11-12 Rule of 20 band.
+on dealer, uncontested
+  use openings

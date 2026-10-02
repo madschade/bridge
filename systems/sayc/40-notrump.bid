@@ -1,0 +1,164 @@
+# ===========================================================================
+# Responses to a notrump opening — Stayman and Jacoby transfers
+# ===========================================================================
+# Opener's hand is known within three points and a shape, so responder is the
+# captain: every bid here is responder deciding the contract or asking one
+# precise question.
+
+on responder, partner-opened 1NT, our-first-turn, uncontested
+  cover
+
+  2C   hcp 8+, (H 4+ | S 4+)   priority 3   @stayman
+    shows 8+ HCP; at least one four-card major
+    why   Stayman asks for a four-card major. It is artificial — clubs have
+          nothing to do with it. Worth asking only with the values for game or
+          an invitation, because opener's answer uses up a round of bidding.
+    asking stayman
+
+  2D   hcp 0+, H 5+, H>S   priority 4   @jacoby-transfer
+    shows five+ hearts, longer than spades
+    why   A transfer: opener must bid 2H, making the strong hand declarer and
+          keeping it hidden from the defence. Available at any strength, which
+          is why it outranks every other response.
+    instruction Bid 2D with five+ hearts regardless of strength; opener relays to 2H.
+    asking transfer-h
+
+  2H   hcp 0+, S 5+, S>=H   priority 4   @jacoby-transfer
+    shows five+ spades, at least as long as hearts
+    why   The spade transfer. Same logic as 2D: opener relays to 2S and plays
+          the hand. With five-five, transfer to spades — the higher suit keeps
+          3NT available if the fit turns out to be only eight cards.
+    instruction Bid 2H with five+ spades regardless of strength; opener relays to 2S.
+    asking transfer-s
+
+  3NT  hcp 10-15, H<=4, S<=4   priority 2
+    shows 10-15 HCP
+    denies a five-card major; a four-card major worth checking
+    why   Opener has 15-17, so 10 opposite is enough for game and 15 is not
+          enough for slam. With no major to find, bid the game and stop.
+
+  2NT  hcp 8-9, H<=4, S<=4   priority 2
+    shows 8-9 HCP
+    denies a four-card major
+    why   The invitation. Opener passes with 15 and bids 3NT with 17; with 16
+          it is a judgement call on where the points are.
+    forcing invitational
+
+  4NT  hcp 16-17, H<=4, S<=4   priority 2
+    shows 16-17 HCP; a quantitative slam invitation
+    why   Not Blackwood — there is no agreed suit. It asks opener to bid 6NT
+          with the top of the range.
+    forcing invitational
+
+  6NT  hcp 18-20, H<=4, S<=4   priority 2
+    shows 18-20 HCP
+    why   33 combined points is the small-slam zone and opener's range is
+          narrow enough to count it directly, without asking for aces.
+
+  7NT  hcp 21+, H<=4, S<=4   priority 2
+    shows 21+ HCP
+    why   21 opposite 15 is 36 — grand-slam values. There is nothing to ask:
+          opener's range is three points wide and every one of them is enough.
+
+  pass hcp <=7, H<=4, S<=4   priority -1
+    else
+    shows fewer than eight HCP with no major to look for
+    why   1NT is not forcing. With a flat weak hand there is nowhere better to
+          be, and bidding only tells the defence where the cards are.
+
+# Opener's answer to Stayman — reached because the asking bid set `asking
+# stayman`, not because anything named this block. One of the few places where
+# `cover` is genuinely about opener's hand rather than responder's.
+on opener, asking stayman, level <=1, uncontested
+  cover
+  2H   H 4+   priority 2
+    shows a four-card heart suit
+    why   Answer the question: four hearts, bid them. With four of each, hearts
+          first — it leaves room for responder to show spades at the two level.
+  2S   S 4+, H<=3   priority 2
+    shows a four-card spade suit
+    denies four hearts
+    why   Four spades and not four hearts.
+  2D   H<=3, S<=3
+    else
+    shows no four-card major
+    why   The negative answer. Artificial — it says nothing about diamonds.
+
+on opener, asking transfer-h, uncontested
+  cover
+  2H   any
+    alias 2♥ (transfer completed)
+    shows nothing; a forced relay
+    why   Opener has no choice. The bid carries no information, which is the
+          point: responder's hand stays hidden and opener declares.
+    agree H
+
+on opener, asking transfer-s, uncontested
+  cover
+  2S   any
+    alias 2♠ (transfer completed)
+    shows nothing; a forced relay
+    why   Forced, like the heart transfer.
+    agree S
+
+on opener, we-opened 1NT, invitational, partner-bid 2NT, no-fit, uncontested
+  cover
+  3NT  hcp 16-17
+    shows the top of the range, accepting
+    why   Responder has shown 8-9. With 16 or 17 the partnership has 24-26 and
+          game is the percentage bid.
+  pass hcp 15
+    else
+    shows a minimum, declining
+    why   15 opposite 8 is 23 — not enough.
+
+on responder, partner-opened 2NT, our-first-turn, uncontested
+  cover
+  3C   hcp 4+, (H 4+ | S 4+)   priority 3   @stayman
+    shows 4+ HCP; a four-card major
+    why   Stayman at the three level. Opener has 20-21, so four points opposite
+          is already game values; the only question is which game.
+    asking stayman
+  3NT  hcp 4-10, H<=3, S<=3   priority 2
+    shows 4-10 HCP; no four-card major
+    why   20 plus 5 is enough for game and there is no major fit to find.
+
+  4NT  hcp 11-12, H<=3, S<=3   priority 2
+    shows 11-12 HCP; a quantitative slam invitation
+    why   Not Blackwood — no suit is agreed. 31-33 combined is the borderline,
+          so opener decides on the strength of the 20 or the 21.
+    forcing invitational
+
+  6NT  hcp 13-16, H<=3, S<=3   priority 2
+    shows 13-16 HCP
+    why   33 or more combined. Count it and bid it.
+
+  7NT  hcp 17+, H<=3, S<=3   priority 2
+    shows 17+ HCP
+    why   37 combined. Every point is accounted for.
+  pass hcp <=3   priority -1
+    else
+    shows fewer than four HCP
+    why   2NT is not forcing. Below four points even 20-21 opposite is short of
+          game, and there is nothing to investigate.
+
+on opener, asking stayman, level >=2, uncontested
+  cover
+  3H   H 4+   priority 2
+    shows a four-card heart suit
+  3S   S 4+, H<=3   priority 2
+    shows a four-card spade suit
+  3NT  H<=3, S<=3
+    else
+    shows no four-card major
+
+# Responder's 4NT was quantitative, not Blackwood: there is no agreed suit, so it
+# asks opener to bid the slam on the top of the range.
+on opener, we-opened 1NT, invitational, partner-bid 4NT, uncontested
+  cover
+  6NT  hcp 17
+    shows the top of the range, accepting the invitation
+    why   17 opposite responder's 16-17 is 33 or more — the small-slam zone.
+  pass hcp 15-16   priority -1   else
+    shows a minimum, declining
+    why   32 combined is not enough for twelve tricks.

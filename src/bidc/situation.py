@@ -1,0 +1,463 @@
+"""Situations: which rules apply where, decided from the auction state.
+
+This is what replaces wiring a continuation onto every rule by hand. A rule set
+declares the *situation* it describes:
+
+    on responder, partner-opened 1-major as M, other-major as X, uncontested
+
+and the compiler, at every position it reaches, finds the situation that matches
+and applies it. Nothing names a successor; nothing has to be connected.
+
+That is the difference between a bidding sheet and a node list. "Raise partner's
+major by support points" is one rule set, and it fires wherever a hand faces a
+major opening — after 1H, after 1S, after interference, after a 2C auction lands
+in a major. Written once.
+
+A guard clause may *bind* a variable, which the rules then interpolate:
+`partner-opened 1-major as M` binds `M` to `H` or `S`, so one rule set serves
+both. Clauses are matched in order, so a later clause can refer to an earlier
+binding — `other-major as X` needs a major already bound.
+
+**Specificity.** More clauses means more specific, and the most specific match
+wins. Two situations that match the same position with the same number of
+clauses are ambiguous, and the compiler says so rather than picking by file
+order.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+from .calls import Call, Kind
+from .hands import SUITS
+from .introspect import match_keywords
+from .lines import Loc, SourceError
+from .state import Force, Role, State
+
+MAJORS = ("H", "S")
+MINORS = ("C", "D")
+
+
+# --- call classes ---------------------------------------------------------
+
+
+def _is_class(call: Call, name: str) -> bool:
+    """Does `call` belong to the named class of bids?"""
+    if name == "any":
+        return True
+    if not call.is_bid:
+        return False
+    level, strain = call.level, call.strain
+    match name:
+        case "1-major":
+            return level == 1 and strain in MAJORS
+        case "1-minor":
+            return level == 1 and strain in MINORS
+        case "1-suit":
+            return level == 1 and strain != "N"
+        case "1NT" | "1N":
+            return level == 1 and strain == "N"
+        case "2NT" | "2N":
+            return level == 2 and strain == "N"
+        case "3NT" | "3N":
+            return level == 3 and strain == "N"
+        case "4NT" | "4N":
+            return level == 4 and strain == "N"
+        case "2C":
+            return level == 2 and strain == "C"
+        case "weak-two":
+            return level == 2 and strain in ("D", "H", "S")
+        case "preempt":
+            return level >= 3 and strain != "N"
+        case "major":
+            return strain in MAJORS
+        case "minor":
+            return strain in MINORS
+        case "suit":
+            return strain != "N"
+        case "notrump":
+            return strain == "N"
+    return False
+
+
+CALL_CLASSES = frozenset(
+    {
+        "any",
+        "1-major",
+        "1-minor",
+        "1-suit",
+        "1NT",
+        "1N",
+        "2NT",
+        "2N",
+        "3NT",
+        "3N",
+        "4NT",
+        "4N",
+        "2C",
+        "weak-two",
+        "preempt",
+        "major",
+        "minor",
+        "suit",
+        "notrump",
+    }
+)
+
+
+# --- guards --------------------------------------------------------------
+
+
+@dataclass(frozen=True, slots=True)
+class Guard:
+    """A parsed situation guard: a conjunction of clauses."""
+
+    clauses: tuple[str, ...]
+    loc: Loc | None = None
+
+    @property
+    def specificity(self) -> int:
+        return len(self.clauses)
+
+    def __str__(self) -> str:
+        return ", ".join(self.clauses)
+
+
+def parse_guard(text: str, loc: Loc | None = None) -> Guard:
+    clauses = tuple(c.strip() for c in text.split(",") if c.strip())
+    if not clauses:
+        raise SourceError(loc, "`on` needs at least one condition")
+    return Guard(clauses, loc)
+
+
+class Matcher:
+    """Evaluates a guard against a state, collecting bindings as it goes."""
+
+    def __init__(self, st: State) -> None:
+        self.st = st
+        self.bindings: dict[str, str] = {}
+
+    # -- entry --
+
+    def match(self, guard: Guard) -> dict[str, str] | None:
+        """Bindings if every clause holds, else None."""
+        self.bindings = {}
+        for clause in guard.clauses:
+            if not self._clause(clause, guard.loc):
+                return None
+        return dict(self.bindings)
+
+    # -- clauses --
+
+    def _clause(self, clause: str, loc: Loc | None) -> bool:
+        words = clause.split()
+        match words:
+            # roles
+            case [role] if role in _ROLES:
+                return self.st.role is _ROLES[role]
+            case ["anyone"]:
+                return True
+
+            # contest
+            case ["uncontested"]:
+                return not self.st.contested
+            case ["contested"]:
+                return self.st.contested
+
+            # what partner's opening was, binding its suit
+            case ["partner-opened", cls, "as", var]:
+                return self._opened(cls, var, by_partner=True)
+            case ["partner-opened", cls]:
+                return self._opened(cls, None, by_partner=True)
+            case ["we-opened", cls, "as", var]:
+                return self._opened(cls, var, by_partner=False)
+            case ["we-opened", cls]:
+                return self._opened(cls, None, by_partner=False)
+            case ["they-opened"]:
+                return self._they_opened("any", None)
+            case ["they-opened", cls]:
+                return self._they_opened(cls, None)
+            case ["they-opened", cls, "as", var]:
+                return self._they_opened(cls, var)
+
+            # The suit an opponent has shown, and how they came in. Needed because
+            # competing is a different system from responding: the same hand bids
+            # differently over a takeout double than over a natural overcall.
+            case ["they-doubled"]:
+                # A double can only act on an opponent's bid, so "they
+                # doubled" means the standing bid is *ours* and carries a
+                # double. `we_own_contract` is what makes the double theirs;
+                # negating it was wrong and silenced the whole situation.
+                return self.st.auction.doubled_state() == 1 and self.st.we_own_contract
+            case ["they-overcalled"]:
+                return self._they_overcalled(None)
+
+            # Explicit, because `they-overcalled as T` matches suits only: a
+            # variable bound to "N" would be substituted into a constraint as a
+            # metric by that name. Leaving notrump to simply not match any guard is
+            # what severed everything after a 1NT overcall.
+            case ["they-overcalled-notrump"]:
+                return self._they_overcalled_notrump()
+            case ["they-overcalled", "as", var]:
+                return self._they_overcalled(var)
+            case ["their-suit", "as", var]:
+                if not self.st.their_suits:
+                    return False
+                return self._bind(var, self.st.their_suits[-1])
+
+            # partner's most recent bid
+            case ["partner-bid", cls, "as", var]:
+                return self._partner_bid(cls, var)
+            case ["partner-bid", cls]:
+                return self._partner_bid(cls, None)
+
+            # our own previous bid
+            case ["we-bid", cls, "as", var]:
+                return self._our_bid(cls, var)
+            case ["we-bid", cls]:
+                return self._our_bid(cls, None)
+
+            # Has this seat bid yet? Without this, "partner opened a minor" is
+            # still true at responder's *second* turn, so one rule set would try
+            # to apply where none of its calls is even legal any more.
+            case ["our-first-call"]:
+                return self.st.last_bid_by(self.st.seat) is None
+
+            # No call at all from this seat — not even a pass. A seat that has
+            # already passed has limited its hand, so a response structure that
+            # promises 8+ cannot apply there (the compiler catches it as a
+            # contradiction, which is correct but means the situation was too
+            # broad).
+            # How many calls this seat has made. A rebid structure belongs to a
+            # specific turn: applying "opener's second call" at the third, where
+            # the hand is already limited by the second, makes every rule
+            # contradict what the seat has shown.
+            case ["our-calls", spec]:
+                return _cmp(self._our_call_count(), spec)
+
+            # How many calls partner has made. Needed to tell "partner rebid a
+            # suit" from "partner's only bid was an artificial opening": 2C says
+            # nothing about clubs, but `partner-bid suit as R` reads the call, not
+            # what it promised, and would hand back C.
+            case ["partner-calls", spec]:
+                return _cmp(self._call_count(self.st.partner_seat), spec)
+
+            case ["our-first-turn"]:
+                return not any(i % 4 == self.st.seat for i in range(len(self.st.auction)))
+            case ["we-have-bid"]:
+                return self.st.last_bid_by(self.st.seat) is not None
+
+            # A double is not a bid, so `partner-bid` never sees one — and a
+            # negative double is forcing, which makes answering it mandatory.
+            case ["partner-doubled"]:
+                return self._last_call_by(self.st.partner_seat) == Kind.DOUBLE
+
+            # fit
+            case ["fit", "as", var]:
+                if self.st.agreed_trump is None:
+                    return False
+                return self._bind(var, self.st.agreed_trump)
+            case ["fit"]:
+                return self.st.has_fit
+            case ["no-fit"]:
+                return not self.st.has_fit
+
+            # derived suits
+            case ["other-major", "as", var]:
+                return self._other(var, MAJORS)
+            case ["other-minor", "as", var]:
+                return self._other(var, MINORS)
+
+            # obligations
+            case ["forcing"]:
+                return self.st.force in (Force.FORCING, Force.GAME_FORCING)
+            case ["game-forcing"]:
+                return self.st.force is Force.GAME_FORCING
+            case ["invitational"]:
+                return self.st.force is Force.INVITATIONAL
+            case ["not-forcing"]:
+                return self.st.force not in (Force.FORCING, Force.GAME_FORCING)
+            case ["unforced"]:
+                # No obligation of any kind. `not-forcing` is also true of an
+                # invitation, so it cannot tell opener's simple raise from his
+                # jump raise — and those call for different answers.
+                return self.st.force is Force.NONE
+            case ["asking", name]:
+                return self.st.asking == name
+            case ["asking"]:
+                return self.st.asking is not None
+
+            # misc
+            case ["flag", name]:
+                return name in self.st.flags
+            case ["level", spec]:
+                return _cmp(self.st.standing_level, spec)
+
+            # Game is a different height in each strain — 3NT, four of a major,
+            # five of a minor — so `level` cannot express it. This can: it is the
+            # question "has the contract reached a game bonus?", which is what
+            # decides whether there is anything left to invite.
+            case ["at-game"]:
+                sb = self.st.auction.last_bid()
+                if sb is None:
+                    return False
+                level, strain = sb[0].level, sb[0].strain
+                floor = {"N": 3, "H": 4, "S": 4, "C": 5, "D": 5}[strain]
+                return level >= floor
+            case ["below-game"]:
+                sb = self.st.auction.last_bid()
+                if sb is None:
+                    return True
+                level, strain = sb[0].level, sb[0].strain
+                floor = {"N": 3, "H": 4, "S": 4, "C": 5, "D": 5}[strain]
+                return level < floor
+            case ["depth", spec]:
+                return _cmp(self.st.depth, spec)
+            case _:
+                raise SourceError(
+                    loc,
+                    f"unknown situation condition {clause!r}",
+                    f"known conditions: {', '.join(vocabulary())}",
+                )
+
+    # -- helpers --
+
+    def _bind(self, var: str, value: str) -> bool:
+        existing = self.bindings.get(var)
+        if existing is not None and existing != value:
+            return False
+        self.bindings[var] = value
+        return True
+
+    def _opened(self, cls: str, var: str | None, *, by_partner: bool) -> bool:
+        self._check_class(cls)
+        seat = self.st.opening_seat()
+        if seat is None:
+            return False
+        want = self.st.partner_seat if by_partner else self.st.seat
+        if seat != want:
+            return False
+        call = self.st.opening_call()
+        if call is None or not _is_class(call, cls):
+            return False
+        return self._bind(var, call.strain) if var else True
+
+    def _partner_bid(self, cls: str, var: str | None) -> bool:
+        self._check_class(cls)
+        call = self.st.last_bid_by(self.st.partner_seat)
+        if call is None or not _is_class(call, cls):
+            return False
+        return self._bind(var, call.strain) if var else True
+
+    def _our_bid(self, cls: str, var: str | None) -> bool:
+        self._check_class(cls)
+        call = self.st.last_bid_by(self.st.seat)
+        if call is None or not _is_class(call, cls):
+            return False
+        return self._bind(var, call.strain) if var else True
+
+    def _they_opened(self, cls: str, var: str | None) -> bool:
+        self._check_class(cls)
+        seat = self.st.opening_seat()
+        if seat is None or seat % 2 == self.st.seat % 2:
+            return False
+        call = self.st.opening_call()
+        if call is None or not _is_class(call, cls):
+            return False
+        return self._bind(var, call.strain) if var else True
+
+    def _they_overcalled(self, var: str | None) -> bool:
+        """An opponent bid a *suit* after our side opened.
+
+        Suit only: a notrump overcall is a different situation, and a variable
+        bound to "N" would be substituted into a constraint as a metric named N.
+        """
+        opener = self.st.opening_seat()
+        if opener is None or opener % 2 != self.st.seat % 2:
+            return False
+        for i in range(len(self.st.auction.calls) - 1, -1, -1):
+            call = self.st.auction.calls[i]
+            if i % 2 != self.st.seat % 2 and call.is_bid:
+                if call.strain == "N":
+                    return False
+                return self._bind(var, call.strain) if var else True
+        return False
+
+    def _they_overcalled_notrump(self) -> bool:
+        """An opponent bid notrump after our side opened."""
+        opener = self.st.opening_seat()
+        if opener is None or opener % 2 != self.st.seat % 2:
+            return False
+        for i in range(len(self.st.auction.calls) - 1, -1, -1):
+            call = self.st.auction.calls[i]
+            if i % 2 != self.st.seat % 2 and call.is_bid:
+                return call.strain == "N"
+        return False
+
+    def _other(self, var: str, pair: tuple[str, str]) -> bool:
+        """Bind `var` to the one of `pair` not already bound."""
+        taken = {v for v in self.bindings.values() if v in pair}
+        if len(taken) != 1:
+            return False
+        other = next(s for s in pair if s not in taken)
+        return self._bind(var, other)
+
+    def _our_call_count(self) -> int:
+        return self._call_count(self.st.seat)
+
+    def _call_count(self, seat: int) -> int:
+        """How many calls that seat has made, passes included."""
+        return sum(1 for i in range(len(self.st.auction.calls)) if i % 4 == seat)
+
+    def _last_call_by(self, seat: int):
+        """The kind of that seat's most recent call, or None if it has not called."""
+        for i in range(len(self.st.auction.calls) - 1, -1, -1):
+            if i % 4 == seat:
+                return self.st.auction.calls[i].kind
+        return None
+
+    @staticmethod
+    def _check_class(cls: str) -> None:
+        if cls not in CALL_CLASSES:
+            raise SourceError(
+                None,
+                f"unknown call class {cls!r}",
+                f"one of: {', '.join(sorted(CALL_CLASSES))}",
+            )
+
+
+def vocabulary() -> tuple[str, ...]:
+    """Every condition keyword `_clause` matches, read off its own patterns.
+
+    The roles arm is `case [role] if role in _ROLES`, a capture rather than a
+    literal, so it contributes `_ROLES` here instead of being read off.
+    """
+    return tuple(sorted(set(match_keywords(__file__, "_clause")) | set(_ROLES)))
+
+
+_ROLES = {
+    "dealer": Role.DEALER,
+    "opener": Role.OPENER,
+    "responder": Role.RESPONDER,
+    "overcaller": Role.OVERCALLER,
+    "advancer": Role.ADVANCER,
+}
+
+
+def _cmp(value: int, spec: str) -> bool:
+    spec = spec.strip()
+    for op in ("<=", ">=", "==", "<", ">"):
+        if spec.startswith(op):
+            n = int(spec[len(op) :])
+            return {
+                "<=": value <= n,
+                ">=": value >= n,
+                "==": value == n,
+                "<": value < n,
+                ">": value > n,
+            }[op]
+    return value == int(spec)
+
+
+def suits_except(*taken: str) -> tuple[str, ...]:
+    return tuple(s for s in SUITS if s not in taken)

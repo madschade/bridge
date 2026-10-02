@@ -1,0 +1,268 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "name": "Bid",
+  "scopeName": "source.bid",
+  "fileTypes": ["bid"],
+  "patterns": [
+    { "include": "#comment" },
+    { "include": "#promise-block" },
+    { "include": "#prose-block" },
+    { "include": "#decl-system" },
+    { "include": "#decl-def" },
+    { "include": "#decl-ladder" },
+    { "include": "#decl-bare" },
+    { "include": "#decl-on" },
+    { "include": "#alias-line" },
+    { "include": "#call-head" },
+    { "include": "#body" }
+  ],
+  "repository": {
+    "comment": {
+      "match": "#.*$",
+      "name": "comment.line.number-sign.bid"
+    },
+
+    "string": {
+      "match": "\"[^\"]*\"",
+      "name": "string.quoted.double.bid"
+    },
+
+    "interpolation": {
+      "match": "(\\{)([\\w-]+)(?:(:)(name|sym))?(\\})",
+      "name": "meta.interpolation.bid",
+      "captures": {
+        "1": { "name": "punctuation.definition.interpolation.begin.bid" },
+        "2": { "name": "variable.other.parameter.bid" },
+        "3": { "name": "punctuation.separator.bid" },
+        "4": { "name": "support.function.format.bid" },
+        "5": { "name": "punctuation.definition.interpolation.end.bid" }
+      }
+    },
+
+    "prose-content": {
+      "patterns": [
+        { "include": "#comment" },
+        { "include": "#interpolation" },
+        { "match": ";", "name": "punctuation.separator.list.bid" }
+      ]
+    },
+
+    "promise-block": {
+      "comment": "`shows` / `denies` at the start of a line. Deeper-indented lines that follow are continuations, exactly as lines.py folds them.",
+      "begin": "^(\\s*)(shows|denies)(?=\\s|$)",
+      "beginCaptures": { "2": { "name": "keyword.other.prose.bid" } },
+      "end": "^(?!\\1\\s+\\S)",
+      "contentName": "string.unquoted.promise.bid",
+      "patterns": [{ "include": "#prose-content" }]
+    },
+
+    "prose-block": {
+      "comment": "`why`, `instruction`, `summary`, `name`: free prose, left in the default colour so the rules stand out.",
+      "begin": "^(\\s*)(why|instruction|summary|name)(?=\\s|$)",
+      "beginCaptures": { "2": { "name": "keyword.other.prose.bid" } },
+      "end": "^(?!\\1\\s+\\S)",
+      "contentName": "meta.prose.bid",
+      "patterns": [{ "include": "#prose-content" }]
+    },
+
+    "inline-prose": {
+      "patterns": [
+        {
+          "match": "(?<=\\s)(shows|denies)(?=\\s)([^#]*)",
+          "captures": {
+            "1": { "name": "keyword.other.prose.bid" },
+            "2": { "name": "string.unquoted.promise.bid", "patterns": [{ "include": "#prose-content" }] }
+          }
+        },
+        {
+          "match": "(?<=\\s)(why|instruction)(?=\\s)([^#]*)",
+          "captures": {
+            "1": { "name": "keyword.other.prose.bid" },
+            "2": { "name": "meta.prose.bid", "patterns": [{ "include": "#prose-content" }] }
+          }
+        }
+      ]
+    },
+
+    "decl-system": {
+      "match": "^(system)\\s+([\\w-]+)",
+      "captures": {
+        "1": { "name": "keyword.control.declaration.bid" },
+        "2": { "name": "entity.name.namespace.bid" }
+      }
+    },
+
+    "decl-def": {
+      "match": "^(def)\\s+([\\w-]+)",
+      "captures": {
+        "1": { "name": "keyword.control.declaration.bid" },
+        "2": { "name": "entity.name.function.def.bid" }
+      }
+    },
+
+    "decl-ladder": {
+      "match": "^(ladder|block)\\s+([\\w-]+)(?:\\s*(\\()([^)]*)(\\)))?",
+      "captures": {
+        "1": { "name": "keyword.control.declaration.bid" },
+        "2": { "name": "entity.name.function.block.bid" },
+        "3": { "name": "punctuation.definition.parameters.begin.bid" },
+        "4": {
+          "patterns": [
+            { "match": "[\\w-]+", "name": "variable.parameter.bid" },
+            { "match": ",", "name": "punctuation.separator.parameter.bid" }
+          ]
+        },
+        "5": { "name": "punctuation.definition.parameters.end.bid" }
+      }
+    },
+
+    "decl-bare": {
+      "match": "^(open|interference|wrong|import)(?![\\w-])",
+      "captures": { "1": { "name": "keyword.control.declaration.bid" } }
+    },
+
+    "decl-on": {
+      "comment": "A situation guard. Everything on the line is a guard clause.",
+      "begin": "^(on)(?=\\s)",
+      "beginCaptures": { "1": { "name": "keyword.control.declaration.bid" } },
+      "end": "$",
+      "name": "meta.guard.bid",
+      "patterns": [
+        { "include": "#comment" },
+        { "include": "#guard" }
+      ]
+    },
+
+    "guard": {
+      "patterns": [
+        {
+          "match": "(?<![\\w-])(dealer|opener|responder|overcaller|advancer)(?![\\w-])",
+          "name": "storage.type.role.bid"
+        },
+        {
+          "match": "(?<![\\w-])(as)\\s+([A-Za-z]\\w*)",
+          "captures": {
+            "1": { "name": "keyword.other.as.bid" },
+            "2": { "name": "variable.parameter.binding.bid" }
+          }
+        },
+        { "include": "#flag-ref" },
+        { "include": "#call-literal" },
+        {
+          "match": "(?<![\\w-])(1-major|1-minor|1-suit|weak-two|preempt|major|minor|suit|notrump|any)(?![\\w-])",
+          "name": "constant.language.call-class.bid"
+        },
+        {
+          "match": "(?<![\\w-])(anyone|at-game|below-game|contested|uncontested|depth|fit|no-fit|forcing|game-forcing|invitational|not-forcing|unforced|level|other-major|other-minor|our-calls|our-first-call|our-first-turn|partner-bid|partner-calls|partner-doubled|partner-opened|their-suit|they-doubled|they-opened|they-overcalled-notrump|they-overcalled|we-bid|we-have-bid|we-opened|asking)(?![\\w-])",
+          "name": "support.function.situation.bid"
+        },
+        { "match": "!", "name": "keyword.operator.logical.not.bid" },
+        { "include": "#interpolation" },
+        { "include": "#number" },
+        { "include": "#operator" }
+      ]
+    },
+
+    "flag-ref": {
+      "match": "(?<![\\w-])(asking|sets|flag)\\s+([A-Za-z][\\w-]*)",
+      "captures": {
+        "1": { "name": "keyword.other.attribute.bid" },
+        "2": { "name": "constant.other.flag.bid" }
+      }
+    },
+
+    "call-literal": {
+      "match": "(?<![\\w-])[1-7](?:NT|N|C|D|H|S)(?![\\w-])",
+      "name": "entity.name.function.call.bid"
+    },
+
+    "alias-line": {
+      "match": "^\\s+(alias)\\s+([^#]*)",
+      "captures": {
+        "1": { "name": "keyword.other.attribute.bid" },
+        "2": { "name": "string.unquoted.alias.bid", "patterns": [{ "include": "#interpolation" }] }
+      }
+    },
+
+    "call-head": {
+      "comment": "The call a rule describes: 1NT, 4{M}, {step}{M}, pass, X, XX.",
+      "match": "^\\s+((?:[1-7]|\\{[\\w-]+\\})(?:NT|N|C|D|H|S|\\{[\\w-]+\\})|pass|P|XX|X)(?=\\s|$)",
+      "captures": {
+        "1": {
+          "name": "entity.name.function.call.bid",
+          "patterns": [{ "include": "#interpolation" }]
+        }
+      }
+    },
+
+    "body": {
+      "patterns": [
+        { "include": "#comment" },
+        { "include": "#string" },
+        { "include": "#inline-prose" },
+        { "include": "#interpolation" },
+        {
+          "match": "@[\\w-]+",
+          "name": "entity.name.tag.convention.bid"
+        },
+        {
+          "match": "(?<![\\w-])(use|then|contested)\\s+([A-Za-z][\\w-]*)(?=\\s*\\(|\\s*$)",
+          "captures": {
+            "1": { "name": "keyword.other.attribute.bid" },
+            "2": { "name": "entity.name.function.block.bid" }
+          }
+        },
+        {
+          "match": "([A-Za-z][\\w-]*)\\s*(?==)(?!==)",
+          "name": "variable.parameter.bid"
+        },
+        {
+          "match": "(?<![\\w-])(forcing)\\s+(invitational|invite|forcing|game-forcing|gf|signoff|none|asking)(?![\\w-])",
+          "captures": {
+            "1": { "name": "keyword.other.attribute.bid" },
+            "2": { "name": "constant.language.force.bid" }
+          }
+        },
+        { "include": "#flag-ref" },
+        {
+          "match": "(?<![\\w-])(priority|if|where|when|agree|forcing|cover|else|domain|trump|max-depth|alias|use|then|contested)(?![\\w-])",
+          "name": "keyword.other.attribute.bid"
+        },
+        {
+          "match": "(?<![\\w-])(any|never)(?![\\w-])",
+          "name": "constant.language.bid"
+        },
+        {
+          "match": "(?<![\\w-])(hcp|tp|totalpoints|sp|supportpoints|r20|ruleof20|short|shortness|note)(?![\\w-])",
+          "name": "support.function.metric.bid"
+        },
+        {
+          "match": "(?<![\\w-])[CDHSN](?![\\w-])",
+          "name": "support.type.suit.bid"
+        },
+        { "include": "#call-literal" },
+        { "include": "#number" },
+        { "include": "#operator" },
+        {
+          "comment": "Anything left in rule position is a reference to a `def` shorthand.",
+          "match": "(?<![\\w-])[a-z][a-z0-9]*(?:-[a-z0-9]+)*(?![\\w-])",
+          "name": "entity.name.function.def.bid"
+        }
+      ]
+    },
+
+    "number": {
+      "match": "(?<![\\w-])-?\\d+(?:-\\d+)?\\+?(?![\\w-])",
+      "name": "constant.numeric.bid"
+    },
+
+    "operator": {
+      "patterns": [
+        { "match": "<=|>=|!=|==|<|>|=", "name": "keyword.operator.comparison.bid" },
+        { "match": "\\|", "name": "keyword.operator.logical.or.bid" },
+        { "match": ",", "name": "punctuation.separator.and.bid" },
+        { "match": "[()]", "name": "punctuation.section.group.bid" }
+      ]
+    }
+  }
+}

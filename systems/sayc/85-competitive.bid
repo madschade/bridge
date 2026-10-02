@@ -1,0 +1,230 @@
+# ===========================================================================
+# Competing — when the opponents come in
+# ===========================================================================
+# Responding to an opening and competing against interference are different
+# systems, and this is where the situation dispatch earns the most: the same hand
+# bids differently over a natural overcall than over a takeout double, and each
+# of those is one rule set rather than a wiring job per opening.
+#
+# `O` is our opened suit, `T` theirs. Both bound by the guard.
+
+# --- they overcalled in a suit ---------------------------------------------
+
+on responder, partner-opened 1-suit as O, they-overcalled as T, our-first-turn, contested
+  cover
+  trump {O}
+
+  # A fit is still the first thing worth saying, and now a raise competes for the
+  # contract as well as describing the hand.
+  4{O}  sp 14+, {O} 3+   priority 10   agree {O}
+    shows three+ {O:name}; 14+ support points
+    why   Game values with a fit. Bid it before the opponents find theirs.
+  3{O}  sp 10-13, {O} 3+   priority 10   agree {O}
+    shows three+ {O:name}; 10-13 support points
+    why   Over interference a raise is worth more than it was: it competes for
+          the contract and denies the opponents a cheap exchange.
+    forcing invitational
+  2{O}  sp 6-9, {O} 3+   priority 10   agree {O}
+    shows three+ {O:name}; 6-9 support points
+    why   The competitive single raise.
+
+  X  hcp 8+, {O} <=2   priority 9   @negative-double
+    alias X (negative double)
+    shows 8+ HCP; length in the suits their overcall took away
+    denies three-card {O:name} support
+    why   A negative double shows the unbid suits — most often the other major.
+          Without it, a hand with four of them and no fit would have nothing to
+          bid once the natural response is gone. Because the double is takeout, a
+          genuinely strong defensive hand has to pass and hope partner reopens.
+    forcing forcing
+
+  # A cuebid of their suit is the strong hand: it cannot be natural, so it is
+  # reserved for the one meaning that has nowhere else to go.
+  use cuebid-their-suit({T}, {O})
+
+  # A new suit of our own at the cheapest level — a free bid, so it promises more
+  # than it would have uncontested.
+  use free-bid({O}, {T})
+
+  1NT  hcp 8-11, {O} <=2   priority 4
+    shows 8-11 HCP; a stopper in {T:name}
+    denies three-card {O:name} support
+    why   One point more than the uncontested 1NT response: it has to be able to
+          stand a lead through the overcaller's suit.
+  2NT  hcp 12-14, {O} <=2   priority 5
+    shows 12-14 HCP; a stopper in {T:name}
+    why   Invitational, and it denies both a fit and a suit worth showing.
+    forcing invitational
+
+  pass  any   priority -1   else
+    shows no call worth making over the interference
+    why   Their bid took away the cheap descriptive options. With no fit, nothing
+          to double for and not enough for notrump, passing beats inventing a bid
+          at a level the hand cannot support.
+
+# A cuebid is artificial — their suit is the one call that cannot mean itself —
+# so it carries the hand that has no other way to force.
+#
+# `if {T} != {O}` because the opponents may legally overcall the suit we opened.
+# When they do, that call is a raise of our own suit, not a cuebid, and the raise
+# ladder above owns it. Without the guard the two rules collide and file order
+# decides which survives.
+ladder cuebid-their-suit(T, O)
+  2{T}  hcp 12+, {T} <=2   priority 8   if {T} != {O}
+    alias 2{T:sym} (cuebid)
+    shows 12+ HCP; a game-forcing hand with no fit and no clear suit
+    denies a stopper worth bidding notrump on
+    why   Bidding the suit they just bid cannot be natural, which is exactly why
+          it is useful: it is the one bid available to a hand too strong for
+          anything else the structure offers.
+    forcing game-forcing
+  3{T}  hcp 12+, {T} <=2   priority 7   if {T} != {O}
+    alias 3{T:sym} (cuebid)
+    shows 12+ HCP; a game-forcing hand
+    why   The same meaning one level higher, when the auction has outrun 2.
+    forcing game-forcing
+
+# Our own suit, bid freely over their overcall. The comparisons pick exactly one:
+# the longest suit, and the higher-ranking of two equal ones — so the lower suits
+# need a strict inequality over the higher. `if` keeps it off our suit and theirs.
+ladder free-bid(O, T)
+  1S  hcp 10+, S 5+, S>=H, S>=D, S>=C   priority 6   if S != {O}, S != {T}
+    shows 10+ HCP; five+ spades
+    why   A free bid: we could have passed, so bidding promises real values and
+          real length.
+    forcing forcing
+  2H  hcp 10+, H 5+, H>S, H>=D, H>=C   priority 6   if H != {O}, H != {T}
+    shows 10+ HCP; five+ hearts
+    forcing forcing
+  2D  hcp 10+, D 5+, D>S, D>H, D>=C   priority 6   if D != {O}, D != {T}
+    shows 10+ HCP; five+ diamonds
+    forcing forcing
+  2C  hcp 10+, C 5+, C>S, C>H, C>D   priority 6   if C != {O}, C != {T}
+    shows 10+ HCP; five+ clubs
+    forcing forcing
+
+# --- they made a takeout double --------------------------------------------
+# Redouble is available here and nowhere else, which changes the whole structure:
+# because it announces the strong hands, every other call becomes limited.
+
+on responder, partner-opened 1-suit as O, they-doubled, our-first-turn, contested
+  cover
+  trump {O}
+
+  XX  hcp 10+, {O} <=2   priority 9
+    alias XX (redouble)
+    shows 10+ HCP
+    denies three-card {O:name} support
+    why   Redouble announces the balance of strength and asks partner to compete
+          or defend. It is the one call that says "we own this hand", and
+          reserving it for that meaning is what lets every other response below
+          be limited.
+    why   Recorded as invitational rather than forcing: it creates a
+          forcing-pass auction, where opener may correctly pass to let responder
+          double the opponents. Calling it forcing would oblige opener to bid,
+          which is not the rule.
+    forcing invitational
+
+  3{O}  sp 10+, {O} 4+   priority 8   agree {O}
+    shows four+ {O:name}; 10+ support points
+    why   A jump raise over a double is preemptive, not strong — the strong hands
+          redouble. Taking away a level is the point.
+  2{O}  sp 6-9, {O} 3+   priority 8   agree {O}
+    shows three+ {O:name}; 6-9 support points
+    why   The competitive raise, limited because redouble covers the strong hands.
+
+  1NT  hcp 6-9, {O} <=2   priority 4
+    shows 6-9 HCP
+    why   Limited, since a stronger balanced hand would redouble.
+
+  use free-bid({O}, {O})
+
+  pass  any   priority -1   else
+    shows a weak hand with no fit and nothing to show
+    why   With redouble available for strength and a raise for a fit, a pass here
+          is genuinely weak — which is useful information for partner.
+
+# --- opener, after the opponents came in -----------------------------------
+# Scoped to opener's *second* call with `our-calls 1`. Without it the same rules
+# would apply at the third, where the second call has already limited the hand —
+# and then every branch contradicts what the seat has shown.
+#
+# No `cover`: opener's options in competition depend on what partner's call
+# promised, and only the common cases are described. Claiming totality would be a
+# false guarantee.
+
+on opener, we-opened 1-suit as O, our-calls 1, they-overcalled as T, contested
+  4{O}  {O} 6+, hcp 16+   priority 4
+    shows six+ {O:name}; 16+ HCP
+    why   A long suit and extra values: bid the game rather than letting them
+          push us there one step at a time.
+  3{O}  {O} 6+, hcp 13-15   priority 4
+    shows six+ {O:name}; a minimum with length
+    why   Competing on length, not strength. Six cards is what makes it safe.
+  2NT  hcp 18-19, balanced   priority 3
+    shows 18-19 HCP; balanced; a stopper in {T:name}
+    why   The hand too strong for a 1NT opening, now with their suit held.
+    forcing invitational
+  X  hcp 16+, {T} <=2   priority 2   if {T} != {O}
+    alias X (penalty)
+    shows 16+ HCP; defensive values
+    why   Once partner has shown nothing and the opponents have bid, a double by
+          opener is a penalty suggestion rather than a takeout.
+  pass  any   priority -1
+    shows a minimum with nothing to add
+    why   Partner is still to speak and the hand has no extra values. Passing
+          keeps the auction low and lets partner decide.
+
+# --- they overcalled in notrump --------------------------------------------
+# A different hand from a suit overcall and a different problem for us. They have
+# claimed 15-18 balanced, and partner opened, so between us we hold most of what is
+# left — which makes a double a penalty suggestion rather than a request to bid.
+#
+# A separate situation because `they-overcalled as T` binds a suit, and there is no
+# suit here to cuebid or to keep off our own bids.
+
+on responder, partner-opened 1-suit as O, they-overcalled-notrump, our-first-turn, contested
+  cover
+  trump {O}
+
+  X   hcp 9+   priority 10
+    alias X (penalty)
+    shows 9+ HCP
+    why   Partner opened and they claim 15-18. Nine opposite thirteen leaves them
+          short of what they said, so the double says we expect to collect rather
+          than asking partner to pick a suit.
+
+  4{O}  sp 14+, {O} 3+   priority 8   agree {O}
+    shows three+ {O:name}; 14+ support points
+  3{O}  sp 10-13, {O} 3+   priority 8   agree {O}
+    shows three+ {O:name}; 10-13 support points
+    forcing invitational
+  2{O}  sp 6-9, {O} 3+   priority 8   agree {O}
+    shows three+ {O:name}; 6-9 support points
+    why   A fit is still worth showing. Their notrump bid says nothing about
+          distribution, so our eight-card fit is as good as it ever was.
+
+  use free-bid({O}, {O})
+
+  pass  any   priority -1   else
+    shows no fit, no suit and not the values to double
+    why   With fewer than nine and nothing to show, passing lets partner decide
+          whether to reopen. He knows his own hand and has not heard ours.
+
+# --- opener, after they overcalled in notrump ------------------------------
+# No `cover`: opener's options depend on what responder's call promised, and only
+# the common shapes are described.
+
+on opener, we-opened 1-suit as O, our-calls 1, they-overcalled-notrump, contested
+  X   hcp 16+   priority 8
+    alias X (penalty)
+    shows 16+ HCP
+    why   They have claimed 15-18 and we hold 16 or more. One of those is wrong and
+          it is not ours.
+  3{O}  {O} 6+, hcp 13-16   priority 6
+    shows six+ {O:name}
+    why   Competing on length. Six cards is what makes it safe at the three level.
+  pass  any   priority -1
+    shows a minimum with nothing to add
+    why   Partner has yet to speak and this hand has no extra. Passing keeps the
+          auction low and leaves the decision with the hand that still has one.
