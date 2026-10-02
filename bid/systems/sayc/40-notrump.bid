@@ -66,9 +66,7 @@ on responder, partner-opened 1NT, our-first-turn, uncontested
     why   1NT is not forcing. With a flat weak hand there is nowhere better to
           be, and bidding only tells the defence where the cards are.
 
-# Opener's answer to Stayman — reached because the asking bid set `asking
-# stayman`, not because anything named this block. One of the few places where
-# `cover` is genuinely about opener's hand rather than responder's.
+# Opener's answer to Stayman.
 on opener, asking stayman, level <=1, uncontested
   cover
   2H   H 4+   priority 2

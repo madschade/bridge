@@ -34,8 +34,7 @@ on responder, partner-opened 2C, our-first-turn, uncontested
     shows 8+ HCP; five+ clubs
   3D   hcp 8+, D 5+, H<=4, S<=4, C<=4   priority 2
     shows 8+ HCP; five+ diamonds
-  # No `pass` rule: 2C is forcing to game, so passing is not a call this system
-  # makes, and a call the system does not make is not in the graph.
+  # No `pass` rule: 2C is forcing to game.
 
 # Opener's rebid after 2C. The suit rebids live in a ladder offering two heights,
 # because responder's reply may already have used up the cheap one: over a 2D

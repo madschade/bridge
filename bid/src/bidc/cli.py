@@ -1,17 +1,4 @@
-"""`bidc` — the command line.
-
-    bidc check              compile and report; non-zero exit on any error
-    bidc build              compile and write artifacts to out/<system>/
-    bidc export --to <dir>  write one system's artifacts where a consumer reads
-    bidc explain <auction>  show what the system says at one position
-    bidc stats              size and shape of the compiled graph
-    bidc editor install     .bid syntax highlighting for VS Code (or --editor cursor, ...)
-
-`check` is the gate. Every proof obligation in the language is enforced there,
-so a green `check` means: every `cover` is total, every `else` is exactly its
-siblings' complement, and no rule is self-contradictory. Positions no situation
-describes are reported as a warning, not an error.
-"""
+"""`bidc` — the command line. Each command is described by its argparse help."""
 
 from __future__ import annotations
 
@@ -25,9 +12,8 @@ from .expand import Graph
 from .lines import SourceError, read_file
 
 ROOT = Path(__file__).resolve().parents[2]
-#: One directory per bidding system: `systems/<id>/*.bid`. The app's
-#: `systems/` registry already expects several (Precision, 2-over-1), so the
-#: source is laid out the same way and each compiles to its own `out/<id>/`.
+#: One directory per bidding system, `systems/<id>/*.bid`, each compiled to its
+#: own `out/<id>/`.
 DEFAULT_SRC = ROOT / "systems"
 DEFAULT_OUT = ROOT / "out"
 
@@ -69,8 +55,8 @@ def read_sources(src_dir: Path) -> tuple[Program, list[Path]]:
         raise SourceError(None, f"no .bid files under {src_dir}")
     forests = [read_file(f, src_dir) for f in files]
     program = parse_program(forests)
-    # The directory name is the system's identity — it is what `out/<id>/` and
-    # the app's registry key off — so a mismatch is a mistake worth catching.
+    # The directory name is the system's identity — `out/<id>/` is keyed off
+    # it — so a mismatch is a mistake worth catching.
     if program.system_id != src_dir.name:
         raise SourceError(
             None,
@@ -155,8 +141,6 @@ def cmd_build(args) -> int:
         if failed and not args.force:
             print("\nnot writing artifacts (compile errors). --force to write anyway.")
             continue
-        # One directory per system, named by its id, so `out/<id>/` matches the
-        # app's registry key.
         out = args.out / program.system_id
         stats = write_all(
             graph,
@@ -203,11 +187,8 @@ def _one_system(args) -> Path:
 def cmd_export(args) -> int:
     """Write one system's artifacts into a directory a consumer owns.
 
-    Separate from `build` because the destination is someone else's tree: the
-    website reads `bids.json` and `bids.db` from its own data directory, and that
-    path has nothing to do with where this compiler happens to live. Keeping it a
-    flag means moving this project to its own repo changes nothing on either
-    side — the website keeps calling `bidc export --to <its own dir>`.
+    Separate from `build` because the destination is someone else's tree, and
+    that path has nothing to do with where this compiler lives.
 
     Refuses to write anything if the system does not compile, since a
     half-updated data directory is worse than a stale one.

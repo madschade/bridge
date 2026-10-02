@@ -41,6 +41,6 @@ stats:
 test:
     uv run pytest -q
 
-# Compile every real system under systems/ and check it as data (slow: minutes)
+# Integration tests: compile every real system under systems/ and check it as data
 test-systems:
     uv run pytest -q -m integration

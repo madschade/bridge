@@ -10,9 +10,7 @@
 #                                                       both are the same suit)
 #   fit as F, we-bid suit as F                          opener raised ours
 #
-# `our-calls 1` scopes every one of these to responder's *second* call: at the
-# third, the second has already limited the hand and every rule below would
-# contradict what the seat has shown.
+# `our-calls 1` scopes every one of these to responder's *second* call.
 
 # --- opener raised the suit we responded in --------------------------------
 # We promised 6+ and four cards; opener has shown three or four of them and a
@@ -30,19 +28,24 @@ on responder, our-calls 1, fit as F, we-bid suit as F, unforced, level <=3, unco
     why   Opener raised on a minimum, so game needs extra from us. Ten to twelve
           is the band where it depends on which minimum opener holds.
     forcing invitational
+  # A bare `else` rather than a point range: opener may raise straight to the
+  # level our invitation wanted, and then the invitational step is gone and
+  # passing is all that is left.
   pass  priority -1   else
     shows no reason to go further
     why   Two minimums have no play for game and the fit is already in the right
-          strain. Written as a bare `else` rather than a point range because
-          opener may raise straight to the level our invitation wanted: when he
-          has, the invitational step is gone and passing is all that is left. The
-          compiler works out which hands that leaves.
+          strain.
 
 # --- partner placed the contract at game -----------------------------------
 # `at-game` rather than a level, because game is 3NT in notrump, four of a major
 # and five of a minor. Once it is reached there is nothing left to invite.
+#
+# `we-own-contract` rather than `uncontested`: whether the opponents bid earlier
+# does not change it. If our side holds the standing game and partner asked
+# nothing, it is still pass — and that covers a game they have doubled too.
+# When they bid *over* our game the contract is theirs, and this does not apply.
 
-on anyone, unforced, at-game, uncontested
+on anyone, unforced, at-game, we-own-contract
   cover
   pass  any   priority -1   else
     shows no reason to disturb the contract

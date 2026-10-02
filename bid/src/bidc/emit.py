@@ -7,11 +7,8 @@ This is the compiled system: one entry per *distinct* node, so a shared subtree
 appears once however many auctions reach it. It is the artifact to ship.
 
 **`bids.json` — the flat expansion.** The same graph with every node written out
-once per path that reaches it, in the exact `NodeRow` shape
-`src/components/bridge/graph/schema.ts` already defines. This is a
-compatibility artifact: it drops into the existing app with no code change, and
-it is what you read when you want to see a specific auction spelled out. It is
-also, necessarily, much bigger — writing a shared subtree once per occurrence is
+once per path that reaches it, one row per path. It is what you read when you
+want to see a specific auction spelled out. It is also, necessarily, much bigger — writing a shared subtree once per occurrence is
 precisely the duplication the DAG exists to avoid, so expansion is capped and
 reports what it had to leave out.
 
@@ -48,13 +45,11 @@ class EmitStats:
 
 
 def node_payload(n: OutNode, *, include_path: bool = False) -> dict:
-    """The fields of one node, in `NodeRow` spelling.
+    """The fields of one node as a `bids.json` row.
 
     Whose seat a call belongs to is deliberately *not* emitted. Seats alternate,
-    so an opponent's call is exactly one at odd `path.count("/")` — derivable by
-    any reader, and the UI already identifies the dimmed pass layer by its empty
-    rule and empty promises (`isOppPass()`). Storing it would also collide
-    confusingly with `call.kind`, which means something else entirely.
+    so an opponent's call is exactly one at odd `path.count("/")`, derivable by
+    any reader.
     """
     row: dict = {
         "call": n.call.to_json(),
@@ -83,8 +78,7 @@ def emit_graph(graph: Graph, program: Program) -> dict:
     """The DAG: one entry per distinct node, children by id.
 
     This is the graph with its sharing kept explicit — a subtree reached by
-    several auctions appears once and is referenced from each. `bids.json` is the
-    same graph flattened to one row per path, which is what the app reads today.
+    several auctions appears once and is referenced from each.
     """
     nodes: dict[str, dict] = {}
     for i, n in sorted(graph.nodes.items()):
@@ -183,11 +177,7 @@ CREATE INDEX ix_convention ON bids(convention_id) WHERE convention_id IS NOT NUL
 
 
 def parent_of(path: str) -> str:
-    """The parent auction path. Root openings return ''.
-
-    Mirrors `graph/schema.ts::parentOf`, which is what the app's loader groups
-    rows by.
-    """
+    """The parent auction path. Root openings return ''."""
     i = path.rfind("/")
     return "" if i < 0 else path[:i]
 

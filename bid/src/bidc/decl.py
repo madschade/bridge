@@ -1,20 +1,7 @@
-"""Declarations: the things an author writes at the top level of a `.bid` file.
-
-    system   <id>                 metadata for the compiled system
-    def      <name> <constraint>  a named constraint shorthand
-    ladder   <name>(params)       a total partition of hand space, reusable
-    block    <name>(params)       a named set of call rules, reusable anywhere
-    open                          the root: what we do as dealer
-    on       <guard>              the rules for every position matching a situation
-
-The compression comes from `on`, `block` and `ladder`. A raise structure is
-written once and instantiated wherever it applies; the Stayman answers are
-written once and reached from every position that asks.
+"""Parsing declarations and call rules.
 
 Parameters are bound by textual substitution of `{name}` before the constraint
-and call pattern are parsed, so a single `ladder major-raise(M, step)` covers
-hearts and spades at whatever level the context needs, and `{M}` interpolates
-into prose too.
+and call pattern are parsed.
 """
 
 from __future__ import annotations
@@ -230,14 +217,8 @@ class Program:
 
 
 def subst(text: str, bindings: dict[str, str]) -> str:
-    """Replace `{name}` with its binding.
-
-    Three forms, because a suit parameter has to read as a letter in a rule and
-    as a word in prose:
-
-        {M}        the binding itself   -> "H"     (constraints, call patterns)
-        {M:name}   the suit's name      -> "hearts"  (prose)
-        {M:sym}    the suit's symbol    -> "♥"       (display strings)
+    """Replace `{M}` with its binding, `{M:name}` with the suit's name and
+    `{M:sym}` with its symbol.
 
     Unknown placeholders are left alone so a nested instantiation can fill them
     in later.

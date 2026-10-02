@@ -3,30 +3,22 @@
 A constraint has two faces and the compiler relies on both agreeing:
 
   * **Symbolic** — a disjunctive normal form (a list of `Term`s, each a
-    conjunction of atoms). This is what gets emitted as the `when` field, so it
-    must land in exactly the shape `graph/matcher.ts::handMatches` already
-    understands. Nothing is invented at export time.
+    conjunction of atoms), written out by `to_json` as a row's `when`.
 
-  * **Bitset** — an exact mask over the 21,280 hand classes, derived by
-    evaluating the symbolic form against every class. All proof obligations
-    (satisfiable, total, disjoint) are bitwise ops on these.
+  * **Bitset** — an exact mask over the 21,280 hand classes: the union of the
+    term masks, each the intersection of cached per-atom masks. All proof
+    obligations are bitwise ops on these.
 
 The two faces are derived from one source, so a rule cannot say one thing to
-the author and another to the matcher.
-
-### Notes are not constraints
-
-`handMatches` deliberately ignores `when.notes`, because a `Hand` is HCP plus
-four lengths and carries no honour placement — "two keycards", "an outside
-ace" are real rules this model cannot evaluate. A `Note` atom therefore
-contributes nothing to the mask (it is transparent to proofs) and is carried
-through to the output verbatim. That keeps an unevaluatable rule *documented*
-rather than hidden behind a predicate that silently matches everything.
+the author and another to a consumer. `notes` record what the model cannot
+check (honour placement): they contribute nothing to the mask and are carried
+through to `when` as text.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass, field, replace
+from functools import cache
 
 from .hands import SUITS, HandClass, full_mask, universe
 
@@ -128,8 +120,7 @@ class Term:
                 return False
         if self.shortness and not self.shortness.contains(hc.shortest):
             return False
-        # `notes` are intentionally transparent — see the soundness invariant
-        # in README.md.
+        # `notes` contribute nothing: they describe what this model cannot check.
         return all(lg.holds(hc) for lg in self.longer)
 
     # -- algebra --
@@ -283,11 +274,10 @@ class Constraint:
     def catchall(mask: int) -> Constraint:
         """The hands no sibling claims.
 
-        Carries the computed mask so proofs are exact, but exports as `{}`, an
-        empty rule. That is correct for the matcher: `findBid` sorts by priority, so an empty
-        rule at the bottom is reached only when nothing else matched. Writing out
-        the symbolic complement instead would produce an unreadable `when` that
-        said nothing a reader could use.
+        Carries the computed mask so proofs are exact, but exports as `{}`. A
+        consumer picks the highest-priority match, so an empty rule at the
+        lowest priority is reached only when nothing else matched. Writing out
+        the symbolic complement instead would produce an unreadable `when`.
         """
         return Constraint((ANY_TERM,), mask)
 
@@ -320,19 +310,12 @@ class Constraint:
     # -- proof face --
 
     def mask(self) -> int:
-        """Exact bitset over the hand universe. Cached."""
+        """Exact bitset over the hand universe: the union of the term masks."""
         if self._mask is not None:
             return self._mask
         bits = 0
-        if self.terms:
-            if self.is_any():
-                bits = full_mask()
-            else:
-                for i, hc in enumerate(universe()):
-                    for t in self.terms:
-                        if t.holds(hc):
-                            bits |= 1 << i
-                            break
+        for t in self.terms:
+            bits |= _term_mask(t)
         object.__setattr__(self, "_mask", bits)
         return bits
 
@@ -354,12 +337,11 @@ class Constraint:
     # -- export --
 
     def to_json(self) -> dict:
-        """Emit in the exact shape `handMatches` consumes.
+        """Emit as `when`.
 
         One term exports flat. Several export as `anyOf`, with atoms common to
-        every term hoisted to the top level — `handMatches` ANDs the top-level
-        fields with the `anyOf`, so hoisting is sound and keeps the emitted
-        rule readable.
+        every term hoisted to the top level — top-level keys are ANDed with the
+        `anyOf`, so hoisting is sound and keeps the emitted rule readable.
         """
         if not self.terms:
             # Unsatisfiable. Should never reach emission; the compiler errors
@@ -378,6 +360,70 @@ class Constraint:
         if not self.terms:
             return "never"
         return " | ".join(str(t) for t in self.terms)
+
+
+# --- Masks ----------------------------------------------------------------
+# A term's mask is the intersection of its atoms' masks, and each atom's mask is
+# computed once over the universe and cached. That makes `Term.holds` the
+# definition and these the fast path: same set, no per-hand loop per constraint.
+
+
+@cache
+def _buckets(metric: str, arg: str = "") -> dict[int, int]:
+    """Classes grouped by one metric's value: value -> bitset."""
+    get = {
+        "hcp": lambda hc: hc.hcp,
+        "tp": HandClass.total_points,
+        "r20": HandClass.rule_of_20,
+        "short": lambda hc: hc.shortest,
+        "len": lambda hc: hc.length(arg),
+        "sp": lambda hc: hc.support_points(arg),
+    }[metric]
+    out: dict[int, int] = {}
+    for i, hc in enumerate(universe()):
+        v = get(hc)
+        out[v] = out.get(v, 0) | (1 << i)
+    return out
+
+
+@cache
+def _range_mask(metric: str, rng: Range, arg: str = "") -> int:
+    bits = 0
+    for v, m in _buckets(metric, arg).items():
+        if rng.contains(v):
+            bits |= m
+    return bits
+
+
+@cache
+def _longer_mask(lg: Longer) -> int:
+    bits = 0
+    for i, hc in enumerate(universe()):
+        if lg.holds(hc):
+            bits |= 1 << i
+    return bits
+
+
+@cache
+def _term_mask(t: Term) -> int:
+    bits = full_mask()
+    if t.hcp:
+        bits &= _range_mask("hcp", t.hcp)
+    if t.total_points:
+        bits &= _range_mask("tp", t.total_points)
+    if t.support_points:
+        trump, rng = t.support_points
+        bits &= _range_mask("sp", rng, trump)
+    if t.rule_of_20:
+        bits &= _range_mask("r20", t.rule_of_20)
+    for suit, rng in t.length:
+        bits &= _range_mask("len", rng, suit)
+    if t.shortness:
+        bits &= _range_mask("short", t.shortness)
+    for lg in t.longer:
+        bits &= _longer_mask(lg)
+    # `notes` are transparent, exactly as in `Term.holds`.
+    return bits
 
 
 def _factor(terms: tuple[Term, ...]) -> tuple[Term, list[Term]]:

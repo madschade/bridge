@@ -9,8 +9,8 @@ promise about how carefully someone typed.
 Three things keep that tractable:
 
 1. **Only the system's own calls become nodes.** A legal call with no rule is
-   not part of the system, so it is not in the graph. Of the 33 calls legal
-   after `1H` `Pass`, SAYC produces 11, and only those branch.
+   not part of the system, so it is not in the graph, and only the calls a
+   rule produces branch.
 
 2. **Subtrees are shared.** Positions with equal `State.key()` under the same
    rule set are compiled once and referenced, making the output a DAG rather
@@ -422,9 +422,7 @@ class Expander:
 
         Both partnerships play the same system, so the same situations apply at
         every seat and the roles in a guard are read relative to whoever is to
-        call. The one asymmetry is whose hand the graph describes: a seat on the
-        dealer's side gets a `when` the matcher can evaluate, and the other side
-        does not, because we cannot see those cards.
+        call.
 
         `active` is the matching situation's rule set, or None when no situation
         describes this position — a gap in the system, not the end of the auction.
@@ -532,11 +530,8 @@ class Expander:
         node = OutNode(
             id=self._id(),
             call=call,
-            # Emitted for every seat. A constraint states the hand the bidder
-            # holds, which is what the call means — it does not stop being true
-            # because the hand is not the reader's. Keeping the matcher from
-            # testing it against the wrong cards is the matcher's job, and
-            # `findBid` already only looks at children at the user's own seat.
+            # Emitted at every seat: the constraint is what the call showed,
+            # whichever side made it.
             when=promise,
             display=r.alias or call.display,
             promises=list(r.shows),
@@ -648,9 +643,9 @@ class Expander:
             mine = promise.mask() & reachable_all
 
             # Nothing may be left unclaimed. Overlap with a *higher*-priority
-            # sibling is fine — `findBid` sorts by priority and would never
-            # choose this rule for such a hand — so a low-priority catch-all
-            # is allowed to be broad without being wrong.
+            # sibling is fine — the higher priority wins, so this rule is never
+            # chosen for such a hand — so a low-priority catch-all is allowed
+            # to be broad without being wrong.
             unclaimed = reachable_all & ~(mine | peers | betters)
             if unclaimed:
                 self.error(
@@ -735,9 +730,7 @@ class Expander:
         fixed: over a 1H overcall a spade raise is 2S, over 2H it is still 2S,
         and over 2S a club raise is 3C. The level depends on the standing bid's
         *rank*, not just its level, so writing it out means either getting it
-        wrong somewhere or splitting one rule set into one per level. This is the
-        same reason the openings can hardcode `2{O}`: an opening is always at the
-        one level, and an overcall is not.
+        wrong somewhere or splitting one rule set into one per level.
 
         Each extra caret steps one level higher, which is what distinguishes a
         simple raise from a jump.

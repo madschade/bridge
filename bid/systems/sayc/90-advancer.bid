@@ -8,9 +8,8 @@
 # constructive and a new suit is not forcing. The one call that still means
 # "I have a real hand" is the cuebid of their suit.
 #
-# Raises are written `^{T}` — the cheapest bid in partner's strain — because the
-# level is not fixed: over a 1S overcall a spade raise is 2S, and over a 2C
-# overcall a club raise is 3C. `^^{T}` is the jump, one level higher.
+# Raises are written `^{T}` because the level is not fixed: over a 1S overcall a
+# spade raise is 2S, and over a 2C overcall a club raise is 3C.
 #
 # The jumps carry `if level <=2`, because a jump is only a jump while there is
 # room for one: over a 3C overcall `^^C` is 5C, which is not an invitation but a

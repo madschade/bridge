@@ -2,9 +2,8 @@
 # Competing — when the opponents come in
 # ===========================================================================
 # Responding to an opening and competing against interference are different
-# systems, and this is where the situation dispatch earns the most: the same hand
-# bids differently over a natural overcall than over a takeout double, and each
-# of those is one rule set rather than a wiring job per opening.
+# systems: the same hand bids differently over a natural overcall than over a
+# takeout double.
 #
 # `O` is our opened suit, `T` theirs. Both bound by the guard.
 
@@ -145,9 +144,7 @@ on responder, partner-opened 1-suit as O, they-doubled, our-first-turn, conteste
           is genuinely weak — which is useful information for partner.
 
 # --- opener, after the opponents came in -----------------------------------
-# Scoped to opener's *second* call with `our-calls 1`. Without it the same rules
-# would apply at the third, where the second call has already limited the hand —
-# and then every branch contradicts what the seat has shown.
+# Scoped to opener's *second* call with `our-calls 1`.
 #
 # No `cover`: opener's options in competition depend on what partner's call
 # promised, and only the common cases are described. Claiming totality would be a
@@ -230,3 +227,73 @@ on opener, we-opened 1-suit as O, our-calls 1, they-overcalled-notrump, conteste
     shows a minimum with nothing to add
     why   Partner has yet to speak and this hand has no extra. Passing keeps the
           auction low and leaves the decision with the hand that still has one.
+
+# --- responder, after opener's penalty double -------------------------------
+# Opener has doubled their contract: 16+ and short in their suit (see above). The
+# question is the classic one — leave the double in, or take it out. Responder
+# has already described the hand once, so these rules only add what the double
+# changes: whether this hand can defend.
+#
+# Pass is the default and the usual answer. The double is a statement that the
+# defence is ours; overruling it takes a reason, and the reason is shortness in
+# their suit — a hand with no trump tricks contributes nothing to beating them,
+# and partner's sixteen may be in the wrong place to do it alone.
+#
+# No `contested` clause: binding their suit already implies they bid. Leaving it
+# out lets the notrump situation below, which is otherwise the same shape, be
+# the more specific one when their last bid was notrump.
+
+ladder pull-to-suit(V, T, O, prio)
+  ^{V}  {V} 6+, {T} <=1, {O} <=2   priority {prio}   if {V} != {T}, {V} != {O}
+    shows six+ {V:name}; a singleton or void in {T:name}
+    denies three-card {O:name} support
+    why   A long suit and nothing in theirs. The double may well fail with this
+          dummy, while six cards of our own is a contract at the cheapest level.
+
+on responder, partner-opened 1-suit as O, partner-doubled, their-suit as T, our-calls >=1
+  cover
+  trump {O}
+
+  ^{O}  {O} 3+, {T} <=1   priority 10   agree {O}   if {T} != {O}
+    shows three+ {O:name}; a singleton or void in {T:name}
+    why   A fit for partner and no trump tricks. Opener's double counts on some
+          help in their suit; with none, our own fit is the safer contract.
+
+  use pull-to-suit(V=S, T={T}, O={O}, prio=4)
+  use pull-to-suit(V=H, T={T}, O={O}, prio=3)
+  use pull-to-suit(V=D, T={T}, O={O}, prio=2)
+  use pull-to-suit(V=C, T={T}, O={O}, prio=1)
+
+  pass  any   priority -1   else
+    alias Pass (penalty)
+    shows something in {T:name}, or nothing to say
+    why   Leave the double in. Partner has sixteen or more and short in their
+          suit, so the trump holding that matters is ours; with two or more of
+          them, the defence is the better score.
+
+# After a notrump overcall there is no suit to be short in, so the only reason to
+# take the double out is a long suit of our own and nothing to defend with.
+on responder, partner-opened 1-suit as O, partner-doubled, they-overcalled-notrump, our-calls >=1, contested
+  cover
+  trump {O}
+
+  ^{O}  {O} 3+, hcp <=4   priority 10   agree {O}
+    shows three+ {O:name}; almost nothing in high cards
+    why   Opener's sixteen and our near-blank cannot beat a balanced fifteen to
+          eighteen on their lead; the fit plays better than the defence.
+
+  ^S  S 6+, hcp <=4, {O} <=2   priority 4   if S != {O}
+    shows six+ spades; almost nothing in high cards
+  ^H  H 6+, hcp <=4, {O} <=2   priority 3   if H != {O}
+    shows six+ hearts; almost nothing in high cards
+  ^D  D 6+, hcp <=4, {O} <=2   priority 2   if D != {O}
+    shows six+ diamonds; almost nothing in high cards
+  ^C  C 6+, hcp <=4, {O} <=2   priority 1   if C != {O}
+    shows six+ clubs; almost nothing in high cards
+
+  pass  any   priority -1   else
+    alias Pass (penalty)
+    shows enough to help defend
+    why   Leave it in. Partner has sixteen and they have claimed fifteen to
+          eighteen: one of those claims is wrong, and every point we hold makes
+          it theirs.

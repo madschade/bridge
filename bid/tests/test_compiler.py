@@ -73,7 +73,7 @@ def test_export_matches_the_matcher_schema():
 
 
 def test_disjunction_hoists_common_factors():
-    """`handMatches` ANDs the top-level fields with `anyOf`, so a factor shared
+    """Top-level `when` keys are ANDed with `anyOf`, so a factor shared
     by every branch belongs outside it — that is what keeps a generated `when`
     readable."""
     c = parse_constraint("C 3+, (hcp 13-14 | hcp 18-19)", Env(defs={}))
@@ -94,6 +94,27 @@ def test_notes_are_transparent_to_proofs():
     assert noted.to_json()["notes"] == ["two keycards"]
 
 
+def test_cached_masks_agree_with_evaluating_every_hand():
+    """`Constraint.mask` intersects cached per-atom masks rather than testing each
+    hand class; it must yield exactly the set `Term.holds` defines."""
+    from bidc.hands import universe
+
+    for src in (
+        "hcp 15-17, short 2+, H<=4, S<=4",
+        "sp(H) 6-9, H 3+",
+        "tp 13+ | r20 20+, hcp 11-12",
+        "H>S, S>=D, C<=2",
+        'hcp 12+, note "two keycards"',
+        "any",
+    ):
+        c = parse_constraint(src, Env(defs={}))
+        slow = 0
+        for i, hc in enumerate(universe()):
+            if any(t.holds(hc) for t in c.terms):
+                slow |= 1 << i
+        assert c.mask() == slow, src
+
+
 def test_suit_comparison_is_not_a_length_bound():
     """`H>S` compares two suits; `H>=5` bounds one. Same operator, and getting
     the disambiguation wrong silently changes the rule."""
@@ -104,8 +125,8 @@ def test_suit_comparison_is_not_a_length_bound():
 
 
 def test_only_metrics_the_matcher_evaluates_are_expressible():
-    """The soundness invariant: nothing can narrow the compile-time mask that
-    the TypeScript matcher cannot also evaluate.
+    """The soundness invariant: nothing can narrow the compile-time mask that a
+    consumer cannot also evaluate.
 
     If this ever fails, the compiler is proving coverage over a rule that ships
     as something wider — the exact failure the proofs exist to prevent."""
@@ -705,6 +726,7 @@ _ARGS = {
     "other-major": "as X",
     "other-minor": "as X",
     "our-calls": ">=1",
+    "our-calls-since-opening": ">=1",
     "partner-calls": ">=1",
     "level": ">=1",
     "depth": ">=1",

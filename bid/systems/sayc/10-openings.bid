@@ -1,13 +1,6 @@
 # ===========================================================================
 # Openings — the root of the system
 # ===========================================================================
-# Nothing here names what happens next. Each opening sets the situation — who
-# opened what, at which level — and the `on` rule sets elsewhere pick it up.
-#
-# `cover` demands that every one of the 21,280 hand classes reaches some call.
-# `else` on pass demands more: that pass is exactly the hands no opening claims
-# (overlap with a higher-priority opening is fine — the matcher prefers it).
-#
 # Priorities encode "when two rules both fit, which is the system's answer":
 #   10  strong, artificial          2C
 #    9  the notrump ladder          1NT / 2NT

@@ -1,14 +1,12 @@
 # ===========================================================================
 # Preemptive openings — one ladder, instantiated per suit
 # ===========================================================================
-# This is the compression the language exists for. A weak two is the same bid
-# in three suits; it is written once. `trump` makes bare `sp` resolve to the
-# suit, and `domain` scopes what the set claims.
+# A weak two is the same bid in three suits, so it is written once.
 #
 # `prio` is a parameter because two six-card suits both qualify for a weak two.
 # The higher-ranking suit is preempted — it costs the opponents more — and the
-# priorities passed in at the call site are what tell the matcher so. A
-# seven-card suit outranks every six-card one.
+# priorities passed in at the call site decide it. A seven-card suit outranks
+# every six-card one.
 
 ladder weak-two(T, prio)
   domain {T} 6

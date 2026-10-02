@@ -1,9 +1,6 @@
 # ===========================================================================
 # Opener's rebid
 # ===========================================================================
-# "Partner raised my major and invited" is one rule set, and it fires wherever
-# that is true, however the auction got there.
-#
 # `O` is opener's own suit, `R` the suit partner responded in, both bound by the
 # guard rather than passed in.
 
@@ -83,8 +80,7 @@ on opener, our-calls 1, fit as M, game-forcing, uncontested
 #     at the two level                  to prefer our first suit, so it needs 16+
 #   a jump in a new suit                a jump shift: 19+, forcing to game
 #
-# `^X` is the cheapest bid in a strain and `^^X` the jump, so one rule serves a
-# one-level and a two-level response alike.
+# `^X` and `^^X` let one rule serve a one-level and a two-level response alike.
 #
 # Priorities, highest first: a major fit · a jump shift · a new suit at the one
 # level · a minor fit · a long suit with extras · a reverse · notrump · a

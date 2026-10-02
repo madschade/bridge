@@ -1,10 +1,7 @@
 # ===========================================================================
 # Facing a one-level major opening
 # ===========================================================================
-# Nothing here is wired to a position. `on` states the *situation* these rules
-# describe, and the compiler applies them wherever a hand is in it — after 1H,
-# after 1S, and at any depth the same situation recurs. `M` is opener's major,
-# `X` the other one, both bound by the guard.
+# `M` is opener's major, `X` the other one.
 
 # The raise structure, by support points rather than HCP: a singleton opposite a
 # known five-card fit is worth more than its high cards suggest. One ladder,

@@ -48,7 +48,7 @@
     },
 
     "promise-block": {
-      "comment": "`shows` / `denies` at the start of a line. Deeper-indented lines that follow are continuations, exactly as lines.py folds them.",
+      "comment": "`shows` / `denies` at the start of a line. Deeper-indented lines that follow are continuations.",
       "begin": "^(\\s*)(shows|denies)(?=\\s|$)",
       "beginCaptures": { "2": { "name": "keyword.other.prose.bid" } },
       "end": "^(?!\\1\\s+\\S)",

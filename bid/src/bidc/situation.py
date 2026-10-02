@@ -1,27 +1,9 @@
-"""Situations: which rules apply where, decided from the auction state.
+"""Matching `on` guards against the auction state.
 
-No rule is wired to a continuation by hand. A rule set declares the *situation*
-it describes:
-
-    on responder, partner-opened 1-major as M, other-major as X, uncontested
-
-and the compiler, at every position it reaches, finds the situation that matches
-and applies it. Nothing names a successor; nothing has to be connected.
-
-That is the difference between a bidding sheet and a node list. "Raise partner's
-major by support points" is one rule set, and it fires wherever a hand faces a
-major opening — after 1H, after 1S, after interference, after a 2C auction lands
-in a major. Written once.
-
-A guard clause may *bind* a variable, which the rules then interpolate:
-`partner-opened 1-major as M` binds `M` to `H` or `S`, so one rule set serves
-both. Clauses are matched in order, so a later clause can refer to an earlier
-binding — `other-major as X` needs a major already bound.
-
-**Specificity.** More clauses means more specific, and the most specific match
-wins. Two situations that match the same position with the same number of
-clauses are ambiguous, and the compiler says so rather than picking by file
-order.
+A guard is a comma-separated conjunction of clauses. Clauses are matched in
+order and may bind a variable (`as M`), so a later clause can refer to an
+earlier binding — `other-major as X` needs a major already bound. A guard's
+specificity is its clause count.
 """
 
 from __future__ import annotations
@@ -173,6 +155,13 @@ class Matcher:
                 return self._opened(cls, var, by_partner=False)
             case ["we-opened", cls]:
                 return self._opened(cls, None, by_partner=False)
+            # Whose contract is standing. `contested` cannot say this: it is true
+            # for the rest of the auction once the opponents have bid anything,
+            # including when they have since gone quiet and our side has bid over
+            # them.
+            case ["we-own-contract"]:
+                return self.st.we_own_contract
+
             case ["they-opened"]:
                 return self._they_opened("any", None)
             case ["they-opened", cls]:
@@ -228,6 +217,21 @@ class Matcher:
             # contradict what the seat has shown.
             case ["our-calls", spec]:
                 return _cmp(self._our_call_count(), spec)
+
+            # How many calls this seat has made since the opening bid. A dealer who
+            # passed before anyone opened has called once but has not yet had a
+            # chance to act over the opening, so `our-calls` cannot tell "coming
+            # in over their opening" from "a later turn" for that seat. This can.
+            case ["our-calls-since-opening", spec]:
+                opening = next((i for i, c in enumerate(self.st.auction.calls) if c.is_bid), None)
+                if opening is None:
+                    return False
+                n = sum(
+                    1
+                    for i in range(opening + 1, len(self.st.auction.calls))
+                    if i % 4 == self.st.seat
+                )
+                return _cmp(n, spec)
 
             # How many calls partner has made. Needed to tell "partner rebid a
             # suit" from "partner's only bid was an artificial opening": 2C says

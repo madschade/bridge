@@ -21,8 +21,8 @@
 - **One gap signature can hide several situations.** `responder, contested,
   turn 2` says which `on` guard to write, but may cover genuinely different
   auctions.
-- **`doubletons` range.** Add it to `HandConstraint` and `handMatches`
-  together, so `balanced` can exclude 5-4-2-2.
+- **`doubletons` range.** Add a `when` key for it, in bidc and in the app's
+  matcher together, so `balanced` can exclude 5-4-2-2.
 
 ## bid — the SAYC system
 
@@ -30,8 +30,14 @@
   situation describes, grouped by the situation to write.
 - **Slam bidding.** Blackwood / keycard asks and cuebidding have no rules, so no
   auction reaches a 5-level ask; Jacoby 2NT and 2C auctions settle in game.
-- **Opener's rebid over a forcing new suit** (`60-opener-rebid.bid`) does not
-  account for every hand; complete it and add `cover`.
+- **Responder's second call after opener's new-suit rebid** (preference,
+  raising the second suit, answering a reverse or a jump shift). Opener's rebid
+  is complete; what follows it is the largest uncontested gap.
+- **A defender's later turns** (`80-competitive.bid`) default to pass. Write the
+  real exceptions as more specific situations: balancing in the pass-out seat,
+  and lead-directing doubles of artificial bids. Also the overcaller's answer
+  when advancer's call is forcing (a cuebid, a new suit), which is reported as a
+  gap.
 - **Opener after the opponents come in** (`85-competitive.bid`, both after a
   suit overcall and after a notrump overcall) describes only the common cases;
   complete them and add `cover`.

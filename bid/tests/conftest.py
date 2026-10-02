@@ -1,9 +1,8 @@
 """Shared fixtures: a small fixture system, compiled once per test session.
 
 The unit tests run on `fixtures/mini`, not on SAYC. A real system is data, and
-tests that depend on data break when the data changes for good reasons — and
-SAYC takes minutes to compile. `mini` exercises every feature the artifact tests
-check and compiles in well under a second.
+tests that depend on data break when the data changes for good reasons. `mini`
+exercises every feature the artifact tests check.
 
 SAYC is compiled only by the opt-in integration tests in `test_systems.py`.
 """

@@ -1,16 +1,13 @@
 # ===========================================================================
 # Coming in over their opening
 # ===========================================================================
-# There is no separate table for "what the opponents do". Both partnerships play
-# the same system, so these rules describe the seat that comes in over an opening
-# whichever side of the table it sits on, and each call carries the same rule and
-# prose at every seat.
+# These rules describe the seat that comes in over an opening, whichever side of
+# the table it sits on.
 #
 # `they-opened suit` rather than `1-suit`: a weak two and a three-level preempt are
 # openings too, and scoping this to the one level would leave them with no
-# continuation. The ladder below offers calls at three heights and
-# the compiler drops whichever are no longer legal, so one rule set covers a 1C
-# opening and a 3S preempt alike.
+# continuation. The ladder below offers calls at three heights, of which only the
+# legal ones apply, so one rule set covers a 1C opening and a 3S preempt alike.
 
 # `one`, `two` and `jump` are priorities supplied at the call site: see the
 # comment there for the bands and why they descend by rank.
@@ -39,7 +36,11 @@ ladder overcall(V, T, one, two, jump)
           worth taking two levels away, because the hand is not worth defending
           with and the opponents have the balance of points.
 
-on overcaller, they-opened suit as T, contested
+# `our-calls-since-opening 0`: these rules are for the first chance to act over
+# the opening. Later turns are a different question, answered at the end of this
+# file. (Not `our-first-turn`: a dealer who passed before the opening still gets
+# that first chance, with a hand limited by the pass.)
+on overcaller, they-opened suit as T, our-calls-since-opening 0, contested
   cover
 
   X   hcp 12+, {T} <=2   priority 20
@@ -82,7 +83,7 @@ on overcaller, they-opened suit as T, contested
 # in, so a double cannot be takeout. It is a penalty suggestion instead, and it is
 # the one double in the system that means "I think they are going down".
 
-on overcaller, they-opened notrump, contested
+on overcaller, they-opened notrump, our-calls-since-opening 0, contested
   cover
 
   X   hcp 15+   priority 20
@@ -118,3 +119,29 @@ ladder nt-overcall(V, one, two)
     why   At the two level over a strong notrump, six cards is the floor. Five
           would be bidding into the teeth of a hand that knows it has the balance
           of points.
+
+# --- a defender's later turns ----------------------------------------------
+# A defender who has already acted over the opening — passed, overcalled or
+# doubled — and whose partner has not forced. Re-applying the overcall rules here
+# would be wrong: a hand with the values to overcall did so the first time, and a
+# double deep in the opening side's auction is lead-directing or penalty, not
+# takeout.
+#
+# Pass is a deliberate simplification, not a claim that defenders never bid
+# again. The real exceptions are written as more specific situations, which win
+# over this one wherever they apply.
+# TODO: balancing in the pass-out seat (1H P P ?, 1H P 2H P P ?), and
+# lead-directing doubles of artificial bids (Stayman, transfers, 2C waiting).
+#
+# No `contested` clause: for an overcaller it always holds, since the other side
+# opened. Leaving it out keeps this the least specific description of a
+# defender's position, so `at-game, we-own-contract` (70-responder-rebid.bid) wins
+# when the defenders have bid a game of their own.
+on overcaller, our-calls-since-opening >=1, not-forcing
+  cover
+  pass  any   priority -1   else
+    shows nothing further to say
+    why   The first chance to come in has passed, and this hand either took it or
+          had nothing to come in with. The opening side is describing its hands to
+          each other; interfering now, without a reason this system defines, only
+          helps them place the contract.

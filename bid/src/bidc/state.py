@@ -6,8 +6,7 @@ whether the opponents are in. That is deliberate. Guarding on semantic state
 instead of on a path is what lets one rule serve every auction that arrives at
 the same situation, instead of one rule per path.
 
-Seats follow the site's convention (`src/components/bridge/docs/architecture.md`),
-dealer is seat 0:
+Dealer is seat 0:
 
     seat 0  You (dealer)      seat 2  Partner
     seat 1  LHO               seat 3  RHO
@@ -107,12 +106,11 @@ class State:
 
     @property
     def is_dealer_side(self) -> bool:
-        """Is this a seat whose hand the graph describes?
+        """Is the seat to call on the dealer's side?
 
-        The graph is written from the dealer's side, so only those seats carry a
-        `when` the matcher can evaluate. It is *not* the same question as "whose
-        turn is it in the system" — both partnerships bid the same system, and
-        every role below is computed relative to whichever seat is to call.
+        Decides only whether a node is labelled `system` or `opponent`. Both
+        partnerships bid the same system, and every role below is computed
+        relative to whichever seat is to call.
         """
         return self.side == 0
 

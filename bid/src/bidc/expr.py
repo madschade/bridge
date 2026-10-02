@@ -1,29 +1,5 @@
-"""The constraint expression mini-language.
-
-This is the notation an author types to the right of a call. It is a
-disjunction of conjunctions over a small, fixed metric vocabulary:
-
-    hcp 13+                high-card points, at least 13
-    hcp 15-17              a closed range
-    hcp <=10               an upper bound only
-    H 5+                   five or more hearts
-    S 4-5                  exactly four or five spades
-    short 2+               shortest suit is 2+ (no singleton or void)
-    sp 6-9                 support points, trump taken from context
-    sp(H) 6-9              support points with an explicit trump
-    tp 13+                 total points (HCP + length)
-    r20 20+                rule of 20
-    H>S                    strictly longer hearts than spades
-    H>=S                   at least as long
-    balanced               a named shorthand declared with `def`
-    note "two keycards"    documented but not machine-checkable
-
-Conjunction is `,` and disjunction is `|`; `|` binds loosest. Parentheses
-group. `any` is the constraint every hand satisfies.
-
-Every metric here is one `graph/matcher.ts` already evaluates, so a parsed
-expression exports to `when` with nothing invented or dropped. That is a hard
-limit, not a starting point: see the soundness invariant in README.md.
+"""Parser for the constraint mini-language: the notation an author types to the
+right of a call. `,` is AND, `|` is OR and binds loosest, parentheses group.
 """
 
 from __future__ import annotations

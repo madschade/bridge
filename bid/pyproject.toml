@@ -16,7 +16,7 @@ build-backend = "hatchling.build"
 packages = ["src/bidc"]
 
 [tool.pytest.ini_options]
-# The real systems under systems/ are data, and compiling one takes minutes. The
-# unit tests run on tests/fixtures/mini; `just test-systems` runs the rest.
-markers = ["integration: compiles a real system from systems/ (slow; `just test-systems`)"]
+# The real systems under systems/ are data, not test fixtures. The unit tests
+# run on tests/fixtures/mini; `just test-systems` runs the integration tests.
+markers = ["integration: compiles a real system from systems/ (`just test-systems`)"]
 addopts = "-m 'not integration'"

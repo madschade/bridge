@@ -2,8 +2,8 @@
 
 A bidding system is written as rules in `.bid` files under `systems/<id>/`.
 `bidc` compiles them into the bidding graph, and **proves** the system is
-complete while doing it. One directory per system, matching the app's `systems/`
-registry, so adding Precision or 2-over-1 means adding a directory.
+complete while doing it. One directory per system, named by the system's id, so
+adding Precision or 2-over-1 means adding a directory.
 
 ## Install
 
@@ -27,8 +27,8 @@ just check             # compile and report; non-zero exit on any error
 just build             # compile and write out/
 just explain 1H-P-1S
 just stats
-just test              # unit tests, on a small fixture system (under a second)
-just test-systems      # integration: compile every real system as data (minutes)
+just test              # unit tests, on a small fixture system
+just test-systems      # integration: compile every real system as data
                        # `just lint` / `just fmt` live in the repo-root Justfile
 ```
 
@@ -42,8 +42,8 @@ error rather than something an audit has to find.
 
 At any position, the laws of bridge permit a fixed set of calls — after `1H`
 `Pass`, exactly 33. The compiler walks forward from the deal, asks
-`legal_calls()` what is permitted, and asks the rules what each one *means*. A
-hand with no answer is a compile error, so comprehensiveness is a property of the
+`legal_calls()` what is permitted, and asks the rules what each one *means*.
+Nothing is enumerated by hand, so which positions exist is a property of the
 algorithm rather than a claim about how carefully someone typed.
 
 **The graph holds only the calls the system makes.** Of those 33 legal calls,
@@ -81,8 +81,9 @@ The other obligations:
   over. This is the obligation that carries weight where `cover` goes vacuous:
   `pass` claims every hand, so totality there proves nothing, but "pass is
   precisely the hands no opening wants" is checkable. Overlap with a
-  *higher-priority* sibling is allowed, because `findBid` sorts by priority and
-  would never choose the catch-all for such a hand.
+  *higher-priority* sibling is allowed, because a consumer picks the
+  highest-priority match (see [Output](#output)) and would never choose the
+  catch-all for such a hand.
 - **termination** — a leaf must be a finished auction (three passes after a
   bid). Anything else is reported as a gap: a position no situation describes.
   Gaps are a **warning, not an error**, so a green `bidc check` proves every
@@ -186,10 +187,8 @@ H>S                  H>=S                 balanced          any
 note "two keycards"
 ```
 
-Every metric is one `graph/matcher.ts::handMatches` already evaluates — `hcp`,
-`totalPoints`, `supportPoints`, `ruleOf20`, `length`, `shortness`, `longer`,
-`anyOf`, `notes` — so a parsed constraint exports to `when` verbatim. Nothing is
-invented at emission time, and factors shared by every branch of a disjunction
+Each metric maps to one `when` key (see [Output](#output)), so a parsed
+constraint exports verbatim. Factors shared by every branch of a disjunction
 are hoisted out of the `anyOf` so the result stays readable.
 
 `sp` takes its trump from the enclosing `trump`, which is what lets one raise
@@ -239,54 +238,62 @@ calls, passes included, come from the same situations.
 | file | what it is |
 |---|---|
 | `graph.json` | the DAG: one entry per *distinct* node, children by id. Anything derivable is left out — an empty rule, an empty promise list, a display string that is just the call. |
-| `bids.json` | the same graph expanded to one row per path, in the `NodeRow` shape `graph/schema.ts` already defines. Drops into the app with no code change. |
-| `bids.db` | a SQLite mirror of `bids.json`: one `bids` table keyed by path. Built here so the whole pipeline is one command. |
+| `bids.json` | the same graph expanded to one row per path, one JSON object per line. |
+| `bids.db` | a SQLite mirror of `bids.json`: one `bids` table keyed by path. |
 
 `bidc stats` prints the size and shape of the current build.
 
-### Integrating with the site
+### Rows
 
-The website (madschade.com, a separate repo) reads
-`src/components/bridge/data/bids.json`, and that file is written by `bidc`,
-never by hand. With `bidc` installed, after any `.bid` edit run this from the
-website repo:
+A row of `bids.json` has `path`, `call`, `when`, `display` and `promises`, and
+optionally `denies`, `why`, `followUp`, `conventionId`, `instruction` and
+`priority`. `path` is the auction as `/`-joined segments — `1C`, `3N`, `P`, `X`,
+`XX` — and a row's parent is the row at its path minus the last segment.
 
-```sh
-just bridge-export   # = bidc export --system sayc --to src/components/bridge/data --yes
-```
+### `when`
 
-`export` refuses to write anything if the system does not compile, so the site's
-data is never half-updated. It also writes `graph.json` and `bids.db` alongside;
-the app does not read either.
+`when` is the hand a call promises, using exactly these keys: `hcp`,
+`totalPoints`, `supportPoints`, `ruleOf20`, `length`, `shortness`, `longer`,
+`anyOf`, `notes`. A consumer evaluates it as follows:
 
-A call not in the graph is simply not part of the system, and nothing explains
-it.
+- top-level keys are ANDed with each other and with the `anyOf`
+- `notes` are documentation and never evaluated
+- `{}` matches every hand
+- among the calls at a position, the highest-priority match is chosen, at the
+  user's own seat only
+
+Every seat's calls carry a `when`, the opponents' included: it is the record of
+what their call showed.
+
+### Exporting
+
+`bidc export --to <dir>` writes one system's `bids.json`, `bids.db` and
+`graph.json` into a directory a consumer owns. It refuses to write anything if
+the system does not compile, so the consumer's data is never half-updated, and
+asks before overwriting unless given `--yes`.
 
 ## The soundness invariant
 
 **Every rule must mean the same thing at compile time and at run time.**
 
-The constraint vocabulary is exactly what `graph/matcher.ts::handMatches`
-evaluates — `hcp`, `totalPoints`, `supportPoints`, `ruleOf20`, `length`,
-`shortness`, `longer`, `anyOf`, `notes` — and that is a hard ceiling, not a
-starting point. Anything that narrowed the compile-time hand set but could not be
-expressed in `when` would let the compiler prove coverage over a rule that ships
-as something much wider. A proof about a different rule than the one that runs is
-worse than no proof.
+The constraint vocabulary is exactly the set of [`when`](#when) keys, and that
+is a hard ceiling, not a starting point. Anything that narrowed the compile-time
+hand set but could not be expressed in `when` would let the compiler prove
+coverage over a rule that ships as something much wider. A proof about a
+different rule than the one that runs is worse than no proof.
 
 That rules out arbitrary predicates on the hand: one would narrow the mask here
-but could not cross into TypeScript, so the rule would match every hand at run
-time. `tests/test_emit.py` asserts over a whole compiled system that no `when`
-carries a key the matcher cannot read.
+but could not be exported, so the rule would match every hand at run time. The
+tests assert that no emitted `when` carries any other key.
 
 ### Modelling limits
 
-A `Hand` is HCP plus four suit lengths. It carries no honour placement, so some
+A hand is HCP plus four suit lengths. It carries no honour placement, so some
 real rules cannot be *checked* by either side:
 
 - **"two of the top three honours", "an outside ace", "three kings".** These go
-  in `note "..."`, which contributes nothing to the mask *and* which
-  `handMatches` ignores. Transparent on both sides, so the invariant holds: it is
+  in `note "..."`, which contributes nothing to the mask *and* which a consumer
+  never evaluates. Transparent on both sides, so the invariant holds: it is
   documentation, and it is honest about being documentation.
 - **"at most one doubleton".** `balanced` is approximated as
   `short 2+, C<=5, D<=5, H<=5, S<=5`, which admits 5-4-2-2.
@@ -297,10 +304,9 @@ real rules cannot be *checked* by either side:
   the 15-18 balanced overcall — so which seat a consumer treats as the user
   decides which hands it can look up.
 
-Widening what can be checked therefore means widening `HandConstraint` and
-`handMatches` **together** — add a `doubletons` range to the type and three lines
-to the matcher, then the compiler can use it. That is the only sound way to grow
-the vocabulary.
+Widening what can be checked therefore means adding a `when` key that consumers
+evaluate **and** a metric here, together. That is the only sound way to grow the
+vocabulary.
 
 ## Layout
 

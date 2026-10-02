@@ -1,8 +1,8 @@
 """Tests for the compiled artifacts.
 
 `test_compiler.py` checks that the proof obligations fire. This file checks the
-other half: that what gets *written* is valid, self-consistent, and in the shape
-the app already reads. A compiler that proves a beautiful graph and then emits a
+other half: that what gets *written* is valid, self-consistent, and in the
+documented row format. A compiler that proves a beautiful graph and then emits a
 malformed one has done nothing.
 
 The structural invariants of the emitted rows (reachability, legality, how
@@ -21,8 +21,8 @@ from bidc.calls import Auction, parse_call, parse_path
 from bidc.emit import emit_flat, emit_graph, parent_of, write_db, write_json_lines
 from bidc.expand import OPPONENT
 
-#: Exactly the fields `graph/schema.ts::NodeRow` declares. `bids.json` must not
-#: carry anything else, or consuming it would mean editing that type.
+#: Exactly the fields a `bids.json` row may carry. Anything else would be a
+#: change to the output format.
 NODE_ROW_KEYS = {
     "path",
     "call",
@@ -38,8 +38,8 @@ NODE_ROW_KEYS = {
 }
 REQUIRED_KEYS = {"path", "call", "when", "display", "promises"}
 
-#: Exactly what `handMatches` evaluates. A `when` key outside this set would be
-#: silently ignored at runtime, making the compile-time proof meaningless.
+#: Exactly the keys a consumer evaluates in `when`. Any other key would be
+#: ignored at run time, making the compile-time proof meaningless.
 WHEN_KEYS = {
     "hcp",
     "totalPoints",
@@ -62,8 +62,7 @@ def rows(compiled) -> list[dict]:
 
 @pytest.fixture(scope="session")
 def app_rows(rows) -> list[dict]:
-    """The rows the app reads. Identical to `rows`: `bids.json` is exactly
-    `NodeRow`, with nothing added or withheld."""
+    """The rows a consumer reads: `bids.json`, with nothing added or withheld."""
     return rows
 
 
@@ -72,7 +71,7 @@ def dag(compiled, program) -> dict:
     return emit_graph(compiled, program)
 
 
-# --- the flat rows: NodeRow conformance -----------------------------------
+# --- the flat rows: format conformance ------------------------------------
 
 
 def test_every_row_has_the_required_fields(app_rows):
@@ -111,7 +110,7 @@ def test_call_objects_are_well_formed(app_rows):
 
 
 def test_the_call_object_agrees_with_the_last_path_segment(app_rows):
-    """The path is how the app addresses a node; a mismatch would route a
+    """The path is how a consumer addresses a node; a mismatch would route a
     lookup to the wrong rule."""
     for r in app_rows:
         segment = r["path"].rsplit("/", 1)[-1]
@@ -138,9 +137,8 @@ def test_paths_are_unique(rows):
 
 
 def test_every_row_is_reachable_from_a_root(rows):
-    """Invariant A. `graph/loader.ts` groups rows by parent path, so a row whose
-    parent is absent is silently dropped along with its whole subtree — present
-    in the file, invisible in the app."""
+    """Invariant A. A consumer groups rows by parent path, so a row whose parent
+    is absent is unreachable along with its whole subtree."""
     known = {r["path"] for r in rows}
     for r in rows:
         parent = parent_of(r["path"])
@@ -194,15 +192,14 @@ def test_the_gap_count_matches_what_the_report_claims(compiled, gaps):
 
 
 def test_our_own_calls_carry_a_rule_the_matcher_can_act_on(rows):
-    """Invariant D. `handMatches(hand, {})` is true for every hand, so an empty
-    rule at our own seat swallows everything and the matcher cannot tell it from
-    its siblings.
+    """Invariant D. An empty `when` matches every hand, so an empty rule
+    swallows everything and the matcher cannot tell it from its siblings.
 
     Two exemptions, both real. A node that is its parent's only child has no
     sibling to be distinguished from — completing a Jacoby transfer is the
     standard case. And a deliberate catch-all is fine *provided* its `priority`
-    is strictly below every sibling's, because `findBid` sorts by priority
-    descending and so only reaches it once nothing else has matched. What is not
+    is strictly below every sibling's, because the highest-priority match wins,
+    so it is reached only once nothing else has matched. What is not
     fine is an empty rule that ties with a sibling, where the tie falls to file
     order.
     """
@@ -232,9 +229,8 @@ def test_an_opponents_call_carries_the_rule_that_produced_it(rows):
 
     The constraint is the only record of what their bid showed, which is
     precisely what a player reads a bidding sheet to learn — a 15-18 balanced
-    overcall should say so. Keeping it away from the wrong hand is the matcher's
-    job, not the emitter's: `findBid` only ever looks at children at the user's
-    own seat.
+    overcall should say so. A consumer only evaluates `when` at the user's own
+    seat, so it is never tested against the wrong hand.
 
     A proportion rather than an absolute, because a bare `else` exports `{}` on
     purpose — it is the branch the matcher takes when nothing else fits, and
@@ -425,8 +421,7 @@ def test_ordinal_preserves_sibling_display_order(db_path, rows):
 
 def test_structured_columns_round_trip(db_path, rows):
     """`when`, `promises` and `denies` live as JSON in TEXT columns, so they have
-    to survive the trip intact — a consumer reading the db must see the same
-    rule the app reads from the JSON."""
+    to survive the trip intact — the db must carry the same rule as the JSON."""
     by_path = {r["path"]: r for r in rows}
     db = sqlite3.connect(db_path)
     try:

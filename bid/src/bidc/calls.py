@@ -10,8 +10,7 @@ compiler never guesses which calls exist at a position — it asks
   * pass is always legal
   * the auction ends on three passes after a bid, or four passes from the start
 
-Segment spelling matches `graph/path.ts::callToSegment` exactly — `1C`, `3N`,
-`P`, `X`, `XX` — so a compiled path is directly usable as a `?a=` URL.
+A call's `segment` is its spelling in an emitted path: `1C`, `3N`, `P`, `X`, `XX`.
 """
 
 from __future__ import annotations

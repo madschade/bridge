@@ -1,8 +1,7 @@
 """The hand universe.
 
-Everything the compiler proves — coverage, disjointness, satisfiability — is
-proved by exhaustive evaluation over a finite universe of hand *classes*, not
-by a solver. A hand class is the pair (shape, hcp):
+Every proof obligation is evaluated exhaustively over a finite universe of hand
+*classes*. A hand class is the pair (shape, hcp):
 
     shape  an ordered 4-tuple (clubs, diamonds, hearts, spades) summing to 13
     hcp    0..37
@@ -15,13 +14,8 @@ small enough to represent any predicate over hand space as an exact bitset
     total(parent, kids) union(bits(k) for k in kids) == bits(parent)
     disjoint(a, b)      bits(a) & bits(b) == 0
 
-No approximation, no sampling, no solver. When an obligation fails we can hand
-the author a concrete witness hand class, which is what makes the diagnostics
-actionable.
-
-This mirrors `src/components/bridge/auction/types.ts`'s `Hand`: HCP plus four
-suit lengths. It deliberately carries no honour placement — see `notes` in
-constraints.py for how rules outside this model are handled.
+When an obligation fails, `witnesses` gives the author concrete hand classes.
+A class carries no honour placement.
 """
 
 from __future__ import annotations

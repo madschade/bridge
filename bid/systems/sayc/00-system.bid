@@ -1,12 +1,6 @@
 # ===========================================================================
 # Standard American Yellow Card
 # ===========================================================================
-# Read the language reference in ../README.md before editing.
-#
-# The whole system is defined here and in the sibling .bid files. Nothing is
-# enumerated per-auction: `bidc check` walks every legal call at every
-# reachable position and asks the rules what it means. A position no situation
-# describes is reported as a gap.
 
 system sayc
   name Standard American Yellow Card
@@ -15,20 +9,15 @@ system sayc
   max-depth 16
 
 # --- shorthands ------------------------------------------------------------
-# `def` names a constraint so a judgment is written once. Every metric below is
-# one `graph/matcher.ts::handMatches` already evaluates, so these export
-# verbatim — nothing is invented at emission time.
+# `def` names a constraint so a judgment is written once.
 
-# NOTE (modelling limit): a `Hand` is HCP plus four suit lengths, so "at most
-# one doubleton" is not expressible. This admits 5-4-2-2, which a purist opens
-# as unbalanced. See README "Modelling limits".
-# TODO: add a `doubletons` range to HandConstraint and handMatches, then exclude
-# 5-4-2-2 here.
+# "At most one doubleton" is not expressible, so this admits 5-4-2-2, which a
+# purist opens as unbalanced.
+# TODO: exclude 5-4-2-2 once constraints can count doubletons.
 def balanced     short 2+, C<=5, D<=5, H<=5, S<=5
 def long-suit    C 6+ | D 6+ | H 6+ | S 6+
 def five-major   H 5+ | S 5+
 # The exact complement of `balanced`: a singleton or void, or a six-card suit.
-# `bidc check` proves the two partition hand space wherever both are used.
 def unbalanced   short <=1 | long-suit
 
 # Opening strength. 11-12 opens only when the Rule of 20 succeeds (HCP plus the

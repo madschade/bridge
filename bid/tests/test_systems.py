@@ -1,8 +1,9 @@
 """Integration tests: the real systems under `systems/`.
 
-Opt-in, because each compile takes minutes: `just test-systems`. Everything that
-can be checked on a small fixture is checked in the unit tests instead; what is
-here is only meaningful over a real system's own content.
+Opt-in, with `just test-systems`, because a real system is data rather than a
+test fixture. Everything that can be checked on a small fixture is checked in
+the unit tests instead; what is here is only meaningful over a real system's
+own content.
 """
 
 from __future__ import annotations
