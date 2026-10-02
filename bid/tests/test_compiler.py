@@ -192,20 +192,6 @@ open
     assert [c.head for c in rule.children] == ["why", "then"]
 
 
-def test_compiled_prose_is_never_truncated(sayc):
-    """Across the real system: every `why` ends in sentence punctuation.
-
-    A truncated sentence is the only visible symptom of a line-reader fault, so
-    it is worth asserting over the whole system rather than on one example.
-    """
-    bad = [
-        (n.sample_path, n.why[-40:])
-        for n in sayc.nodes.values()
-        if n.why and not n.why.rstrip().endswith((".", "!", "?", ":"))
-    ]
-    assert not bad, f"prose stops mid-sentence: {bad[:3]}"
-
-
 # --- the laws of bridge ---------------------------------------------------
 
 
@@ -597,16 +583,13 @@ def test_the_graph_holds_only_calls_the_system_makes():
     assert len(Auction().legal_calls()) == 36
 
 
-def test_the_dag_is_smaller_than_its_path_expansion():
+def test_the_dag_is_smaller_than_its_path_expansion(compiled):
     """Sharing is the whole point of compiling to a DAG: a subtree reached by
-    several auctions is stored once. Measured on the real system, because
-    convergence needs genuinely equal semantic state, which a two-bid toy does
-    not produce."""
+    several auctions is stored once. Convergence needs genuinely equal semantic
+    state, which the fixture system builds on purpose (see its overcalls)."""
     from bidc.emit import emit_flat
 
-    from .conftest import compile_sayc
-
-    g = compile_sayc()
+    g = compiled
     rows, truncated = emit_flat(g)
     assert truncated is None
     assert g.reused > 0
@@ -709,27 +692,6 @@ def test_an_unknown_condition_is_offered_the_derived_list():
         assert word in hint
 
 
-def test_every_condition_the_shipped_system_uses_is_recognised(program):
-    """The other direction: nothing in `systems/` relies on a condition that has
-    quietly stopped being matched.
-
-    Read off the parsed guards rather than grepping the sources — a prose line can
-    wrap onto one that begins "on whether this hand is a maximum", and the parser
-    is the only thing that knows which `on` is a declaration.
-    """
-    from bidc.situation import parse_guard, vocabulary
-
-    vocab = set(vocabulary())
-    used = {
-        words[0]
-        for rs in program.situations
-        for clause in parse_guard(rs.guard, rs.loc).clauses
-        if (words := clause.split())
-    }
-    assert used, "no situations in the shipped system"
-    assert used <= vocab, f"conditions used but not matched: {sorted(used - vocab)}"
-
-
 #: A minimal argument for each condition that takes one, so the recognition test
 #: above can form a well-shaped clause. Conditions taking no argument are absent.
 _ARGS = {
@@ -813,3 +775,26 @@ def test_the_if_guard_vocabulary_is_also_read_off_its_matcher():
 
     vocab = if_vocabulary()
     assert {"contested", "fit", "level", "depth", "role", "flag"} <= set(vocab)
+
+
+def test_an_if_guard_can_compare_suit_rank():
+    """`{V} > {O}` compares rank, C < D < H < S — what decides whether a new
+    suit is a reverse. A rule whose rank guard fails is skipped like any other."""
+    g = compile_src(
+        """
+open
+  cover
+  1D  hcp 12+   priority 1
+  1H  hcp 0-11
+on overcaller
+  pass any   priority -1
+on responder, partner-opened 1-suit as O
+  2S  any   priority 1   if S > {O}
+  2C  any   priority 1   if C > {O}
+  pass any   priority -1   else
+"""
+    )
+    paths = {n.sample_path for n in g.nodes.values()}
+    assert "1D/P/2S" in paths and "1H/P/2S" in paths
+    assert "1D/P/2C" not in paths and "1H/P/2C" not in paths
+    assert not g.errors

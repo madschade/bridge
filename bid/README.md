@@ -27,7 +27,9 @@ just check             # compile and report; non-zero exit on any error
 just build             # compile and write out/
 just explain 1H-P-1S
 just stats
-just test              # `just lint` / `just fmt` live in the repo-root Justfile
+just test              # unit tests, on a small fixture system (under a second)
+just test-systems      # integration: compile every real system as data (minutes)
+                       # `just lint` / `just fmt` live in the repo-root Justfile
 ```
 
 ## The model
@@ -201,7 +203,8 @@ situation:
 
 ```
 contested  uncontested  fit  fit H  forcing  asking  asking stayman
-flag <name>  level <=3  depth >=8  role responder  A == B  A != B  !<any of these>
+flag <name>  level <=3  depth >=8  role responder  A == B  A != B
+{V} > {O}  (suit rank, C < D < H < S; also <, <=, >=)  !<any of these>
 ```
 
 ### Compression
@@ -273,7 +276,7 @@ worse than no proof.
 
 That rules out arbitrary predicates on the hand: one would narrow the mask here
 but could not cross into TypeScript, so the rule would match every hand at run
-time. `tests/test_emit.py` asserts over the whole compiled system that no `when`
+time. `tests/test_emit.py` asserts over a whole compiled system that no `when`
 carries a key the matcher cannot read.
 
 ### Modelling limits
@@ -335,7 +338,9 @@ bid/
 │       └── 90-advancer.bid            partner overcalled
 ├── editors/vscode/        syntax highlighting for .bid (symlink into ~/.vscode/extensions)
 ├── tests/
+│   ├── fixtures/mini/     a small system the unit tests compile (not SAYC)
 │   ├── test_compiler.py   the proof obligations fire when they should
-│   └── test_emit.py       the artifacts are valid and agree with each other
+│   ├── test_emit.py       the artifacts are valid and agree with each other
+│   └── test_systems.py    integration, opt-in: the real systems as data
 └── out/<id>/              ← compiled artifacts (gitignored)
 ```

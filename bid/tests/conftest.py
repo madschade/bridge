@@ -1,8 +1,11 @@
-"""Shared fixtures: the real compiled system, built once per test session.
+"""Shared fixtures: a small fixture system, compiled once per test session.
 
-Compiling SAYC takes a moment (every constraint is evaluated over 21,280 hand
-classes), so the integration tests share one build rather than each doing their
-own.
+The unit tests run on `fixtures/mini`, not on SAYC. A real system is data, and
+tests that depend on data break when the data changes for good reasons — and
+SAYC takes minutes to compile. `mini` exercises every feature the artifact tests
+check and compiles in well under a second.
+
+SAYC is compiled only by the opt-in integration tests in `test_systems.py`.
 """
 
 from __future__ import annotations
@@ -14,31 +17,34 @@ import pytest
 
 from bidc.cli import read_sources
 from bidc.decl import Program
-from bidc.expand import Graph, compile_program
+from bidc.expand import Expander, Graph
 
-SYSTEMS = Path(__file__).resolve().parents[1] / "systems"
-SAYC = SYSTEMS / "sayc"
+HERE = Path(__file__).resolve().parent
+MINI = HERE / "fixtures" / "mini"
+SYSTEMS = HERE.parents[0] / "systems"
 
 
 @cache
-def _built() -> tuple[Program, Graph]:
-    program, _ = read_sources(SAYC)
-    return program, compile_program(program)
-
-
-def compile_sayc() -> Graph:
-    return _built()[1]
-
-
-def sayc_program() -> Program:
-    return _built()[0]
-
-
-@pytest.fixture(scope="session")
-def sayc() -> Graph:
-    return compile_sayc()
+def build(src: Path) -> tuple[Program, Graph, frozenset[str]]:
+    """Compile a system directory once: the program, the graph, and the paths
+    the compiler reported as gaps — all from the same run."""
+    program, _ = read_sources(src)
+    ex = Expander(program)
+    graph = ex.run()
+    return program, graph, frozenset(path for _, path in ex.unfinished)
 
 
 @pytest.fixture(scope="session")
 def program() -> Program:
-    return sayc_program()
+    return build(MINI)[0]
+
+
+@pytest.fixture(scope="session")
+def compiled() -> Graph:
+    return build(MINI)[1]
+
+
+@pytest.fixture(scope="session")
+def gaps() -> frozenset[str]:
+    """Positions the compiler reports as having no rule."""
+    return build(MINI)[2]

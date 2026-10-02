@@ -810,12 +810,20 @@ class Expander:
                 return a.upper() == b.upper()
             case [a, "!=", b]:
                 return a.upper() != b.upper()
+            # Suit rank, C < D < H < S. Some rules turn on what a suit *outranks*,
+            # not on which suit it is: a two-level new suit by opener is a
+            # reverse exactly when it ranks above the suit opened.
+            case [a, ("<" | ">" | "<=" | ">=") as op, b] if (
+                a.upper() in STRAIN_RANK and b.upper() in STRAIN_RANK
+            ):
+                return self._cmp(STRAIN_RANK[a.upper()], op + str(STRAIN_RANK[b.upper()]))
             case _:
                 self.warn(
                     f"unknown guard {c!r} — treated as false",
                     None,
                     st.auction.path,
-                    f"guards: {', '.join(if_vocabulary())}, or the form A == B "
+                    f"guards: {', '.join(if_vocabulary())}, or the forms A == B, "
+                    f"A != B and, comparing suit rank, A < B / A > B / A <= B / A >= B "
                     f"(and each may be negated with ! or `not`)",
                 )
                 return False

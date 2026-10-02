@@ -37,6 +37,10 @@ explain auction="":
 stats:
     uv run bidc stats
 
-# Run the compiler's test suite
+# Run the compiler's test suite (on a small fixture system; seconds)
 test:
     uv run pytest -q
+
+# Compile every real system under systems/ and check it as data (slow: minutes)
+test-systems:
+    uv run pytest -q -m integration

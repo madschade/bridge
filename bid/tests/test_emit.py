@@ -54,23 +54,9 @@ WHEN_KEYS = {
 
 
 @pytest.fixture(scope="session")
-def gaps() -> set[str]:
-    """Positions the compiler reports as having no rule."""
-    from bidc.cli import read_sources
-    from bidc.expand import Expander
-
-    from .conftest import SAYC
-
-    program, _ = read_sources(SAYC)
-    ex = Expander(program)
-    ex.run()
-    return {path for _, path in ex.unfinished}
-
-
-@pytest.fixture(scope="session")
-def rows(sayc) -> list[dict]:
-    out, truncated = emit_flat(sayc)
-    assert truncated is None, "the real system should not hit the expansion cap"
+def rows(compiled) -> list[dict]:
+    out, truncated = emit_flat(compiled)
+    assert truncated is None, "the fixture system should not hit the expansion cap"
     return out
 
 
@@ -82,8 +68,8 @@ def app_rows(rows) -> list[dict]:
 
 
 @pytest.fixture(scope="session")
-def dag(sayc, program) -> dict:
-    return emit_graph(sayc, program)
+def dag(compiled, program) -> dict:
+    return emit_graph(compiled, program)
 
 
 # --- the flat rows: NodeRow conformance -----------------------------------
@@ -173,7 +159,7 @@ def test_every_path_is_a_legal_call_sequence(rows):
             auction = auction.then(call)
 
 
-def test_every_leaf_is_either_a_finished_auction_or_a_recorded_gap(sayc, gaps):
+def test_every_leaf_is_either_a_finished_auction_or_a_recorded_gap(compiled, gaps):
     """Invariant C. A leaf is one of exactly two things: an auction that really
     ended, or a position the system does not describe — and the second kind must
     appear in the compiler's gap report. A leaf that stops for neither reason is
@@ -184,7 +170,7 @@ def test_every_leaf_is_either_a_finished_auction_or_a_recorded_gap(sayc, gaps):
     reaches it.
     """
     unexplained = []
-    for n in sayc.nodes.values():
+    for n in compiled.nodes.values():
         if n.children:
             continue
         if parse_path(n.sample_path).finished:
@@ -198,10 +184,10 @@ def test_every_leaf_is_either_a_finished_auction_or_a_recorded_gap(sayc, gaps):
     )
 
 
-def test_the_gap_count_matches_what_the_report_claims(sayc, gaps):
+def test_the_gap_count_matches_what_the_report_claims(compiled, gaps):
     """The number in the warning has to be the number of gaps in the graph, or
     the report is decoration."""
-    reported = [d for d in sayc.warnings if "have no rule" in d.message]
+    reported = [d for d in compiled.warnings if "have no rule" in d.message]
     assert len(reported) == 1
     claimed = int(reported[0].message.split()[0])
     assert claimed == len(gaps)
@@ -276,10 +262,10 @@ def test_our_own_calls_do_carry_a_rule(rows):
     assert withrule > ours // 2, f"only {withrule} of {ours} of our calls carry a rule"
 
 
-def test_seat_is_derivable_so_it_is_not_stored(rows, sayc):
+def test_seat_is_derivable_so_it_is_not_stored(rows, compiled):
     """The compiler knows whose seat each node is; the artifact does not need to
     be told. If these ever disagree, one of them has the seat wrong."""
-    by_path = {n.sample_path: n for n in sayc.nodes.values()}
+    by_path = {n.sample_path: n for n in compiled.nodes.values()}
     for r in rows:
         node = by_path.get(r["path"])
         if node is None:
@@ -312,13 +298,13 @@ def test_no_row_promises_something_unsatisfiable(rows):
 # --- the DAG -------------------------------------------------------------
 
 
-def test_every_node_is_emitted_including_leaves(dag, sayc):
+def test_every_node_is_emitted_including_leaves(dag, compiled):
     """Every compiled node reaches the artifact, leaves included.
 
     Leaves are most of the graph, and a DAG that references ids it does not
     contain is not something to notice by eye.
     """
-    assert len(dag["nodes"]) == len(sayc.nodes)
+    assert len(dag["nodes"]) == len(compiled.nodes)
     leaves = [k for k, v in dag["nodes"].items() if "next" not in v]
     assert leaves, "a finished auction ends in a leaf; there should be many"
 
@@ -380,10 +366,10 @@ def test_the_dag_and_the_flat_rows_describe_the_same_graph(dag, rows):
     assert paths == [r["path"] for r in rows]
 
 
-def test_sharing_actually_happens(sayc, rows):
+def test_sharing_actually_happens(compiled, rows):
     """The DAG exists so a subtree reached by several auctions is stored once."""
-    assert sayc.reused > 0
-    assert len(sayc.nodes) < len(rows)
+    assert compiled.reused > 0
+    assert len(compiled.nodes) < len(rows)
 
 
 # --- the SQLite mirror ---------------------------------------------------
@@ -521,7 +507,7 @@ def test_the_flat_file_is_one_row_per_line(tmp_path, rows):
     assert len(lines) == len(rows) + 2
 
 
-def test_the_completeness_figures_agree_with_the_flat_expansion(sayc, rows):
+def test_the_completeness_figures_agree_with_the_flat_expansion(compiled, rows):
     """`bidc stats` counts root-to-leaf auctions by recursion over the DAG; this
     counts them by grouping the flat rows by parent path. Two independent routes
     to the same four numbers.
@@ -542,14 +528,14 @@ def test_the_completeness_figures_agree_with_the_flat_expansion(sayc, rows):
     leaves = [r["path"] for r in rows if not kids.get(r["path"])]
     finished = [p for p in leaves if parse_path(p).finished]
 
-    t = path_totals(sayc)
+    t = path_totals(compiled)
     assert t["positions"] == len(rows)
     assert t["paths"] == len(leaves)
     assert t["finished"] == len(finished)
     assert t["gaps"] == len(leaves) - len(finished)
 
 
-def test_a_shared_leaf_is_finished_on_every_path_that_reaches_it(sayc):
+def test_a_shared_leaf_is_finished_on_every_path_that_reaches_it(compiled):
     """What makes the DAG count legitimate. `path_totals` decides whether a leaf
     is a finished auction from its `sample_path` alone, which is only sound if
     every path arriving at that node agrees. `State.key()` includes the trailing
@@ -559,7 +545,7 @@ def test_a_shared_leaf_is_finished_on_every_path_that_reaches_it(sayc):
     by_node: dict[int, set[bool]] = {}
 
     def walk(i: int, path: list) -> None:
-        node = sayc.nodes[i]
+        node = compiled.nodes[i]
         here = [*path, node.call]
         if not node.children:
             auction = Auction(tuple(here))
@@ -568,10 +554,10 @@ def test_a_shared_leaf_is_finished_on_every_path_that_reaches_it(sayc):
         for c in node.children:
             walk(c, here)
 
-    for r in sayc.roots:
+    for r in compiled.roots:
         walk(r, [])
     disagree = [i for i, vals in by_node.items() if len(vals) > 1]
     assert not disagree, (
         f"{len(disagree)} shared leaf/leaves are finished on one path and not on "
-        f"another, e.g. {[sayc.nodes[i].sample_path for i in disagree[:3]]}"
+        f"another, e.g. {[compiled.nodes[i].sample_path for i in disagree[:3]]}"
     )

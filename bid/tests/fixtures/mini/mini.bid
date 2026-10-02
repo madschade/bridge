@@ -1,0 +1,108 @@
+# A deliberately small system for the test suite: enough of the language to give
+# every artifact test something to check — `cover` and `else`, a parameterised
+# ladder, a `^` pattern, a forced relay, opponents' calls, a gap and shared
+# subtrees — and small enough to compile in about a second.
+#
+# Not a bidding system anyone should play. The real one is systems/sayc.
+
+system mini
+  name Mini
+  summary A test fixture.
+  max-depth 8
+
+def balanced  short 2+, C<=5, D<=5, H<=5, S<=5
+
+block openings
+  cover
+  1NT  hcp 15-17, balanced, S<=4   priority 2
+    shows 15-17 HCP; balanced
+    why   The strong notrump.
+  1S   hcp 12+, S 5+   priority 1
+    shows 12+ HCP; five+ spades
+    why   Five-card spades.
+  pass  priority -1   else
+    shows no opening
+    why   Nothing else fits.
+
+open
+  use openings
+
+on dealer, uncontested
+  use openings
+
+ladder raise(T)
+  trump {T}
+  ^^{T}  sp 10+, {T} 3+   priority 3
+    shows three+ {T:name}; 10+ support points
+    agree {T}
+    forcing invitational
+  ^{T}   sp 6-9, {T} 3+   priority 3
+    shows three+ {T:name}; 6-9 support points
+    agree {T}
+
+on responder, partner-opened 1-major as M, our-first-turn, uncontested
+  cover
+  use raise(T={M})
+  pass  priority -1   else
+    shows no fit or no values
+    why   Nothing to say.
+
+on responder, partner-opened 1NT, our-first-turn, uncontested
+  cover
+  2D  H 5+   priority 2   @jacoby-transfer
+    shows five+ hearts
+    why   A transfer.
+    asking transfer-h
+  pass  priority -1   else
+    shows no five-card heart suit
+    why   Nothing to transfer.
+
+on opener, asking transfer-h, uncontested
+  cover
+  2H  any
+    alias 2♥ (transfer completed)
+    shows nothing; a forced relay
+    why   Forced.
+    agree H
+
+# Artificial on purpose: neither overcall names a suit, so after 1S 2D 2S and
+# 1S 2H 2S our side has shown exactly the same things and the two auctions share
+# one subtree. That is what the DAG tests need to see.
+on overcaller, they-opened suit as T, contested
+  cover
+  2D  hcp 10-12   priority 1
+    shows 10-12 HCP
+    why   An artificial overcall.
+  2H  hcp 13-16   priority 1
+    shows 13-16 HCP
+    why   An artificial overcall.
+  pass  priority -1   else
+    shows nothing to overcall
+    why   Nothing to say.
+
+on responder, partner-opened 1-major as M, our-first-turn, contested
+  cover
+  use raise(T={M})
+  pass  priority -1   else
+    shows no fit or no values
+    why   Nothing to say.
+
+on anyone, unforced, at-game, uncontested
+  cover
+  pass  any   priority -1   else
+    shows no reason to disturb the contract
+    why   Game is reached.
+
+on advancer, our-first-turn, contested
+  cover
+  pass  any   priority -1   else
+    shows nothing to add
+    why   Partner's overcall said it all.
+
+# Opener after the raise in competition. This is where 1S 2D 2S P and 1S 2H 2S P
+# converge, so its subtree is compiled once and reached twice.
+on opener, our-calls 1, fit, contested
+  cover
+  pass  any   priority -1   else
+    shows nothing more to say
+    why   The fit is found and partner's raise was limited.
