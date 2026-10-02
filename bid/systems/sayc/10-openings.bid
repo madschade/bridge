@@ -81,13 +81,9 @@ block openings
           when the Rule of 20 fails — that is, when the hand is flat enough
           that the extra length does not compensate for the missing points.
 
-# The root: we are the dealer.
+# The root: whoever opens. Opening does not depend on how many players passed
+# before, so a pass here ends the tree — the next seat is at this same root.
+# (SAYC opens a shade lighter in third and fourth seat; these rules are the same
+# in every seat, which only shows in the 11-12 Rule of 20 band.)
 open
-  use openings
-
-# Third seat. Two passes have gone by and nobody has opened, so the chance comes
-# round again. SAYC opens a shade lighter in third seat — partner is a passed hand
-# and there is less to protect — but the same rules are a sound approximation and
-# the one place the difference would show is the 11-12 Rule of 20 band.
-on dealer, uncontested
   use openings

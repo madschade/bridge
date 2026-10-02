@@ -27,9 +27,6 @@ block openings
 open
   use openings
 
-on dealer, uncontested
-  use openings
-
 ladder raise(T)
   trump {T}
   ^^{T}  sp 10+, {T} 3+   priority 3
@@ -101,8 +98,11 @@ on advancer, our-first-turn, contested
 
 # Opener after the raise in competition. This is where 1S 2D 2S P and 1S 2H 2S P
 # converge, so its subtree is compiled once and reached twice.
-on opener, our-calls 1, fit, contested
+on opener, our-calls 1, fit as M, contested
   cover
-  pass  any   priority -1   else
+  4{M}  hcp 17+   priority 1
+    shows 17+ HCP
+    why   Enough for game opposite a limited raise.
+  pass  priority -1   else
     shows nothing more to say
     why   The fit is found and partner's raise was limited.

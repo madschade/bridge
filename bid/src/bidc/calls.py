@@ -176,6 +176,16 @@ class Auction:
             return True
         return n == 4 and all(c.kind is Kind.PASS for c in self.calls)
 
+    @property
+    def only_passes(self) -> bool:
+        """One to three passes and nothing else: no one has opened yet.
+
+        Opening does not depend on how many players passed before, so this
+        position is the root again from the next seat. The graph stops here
+        rather than compiling the whole system once more per leading pass.
+        """
+        return 0 < len(self.calls) < 4 and all(c.kind is Kind.PASS for c in self.calls)
+
     # -- legality --
 
     def is_legal(self, call: Call) -> bool:

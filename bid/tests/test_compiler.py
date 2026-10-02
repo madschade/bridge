@@ -820,3 +820,20 @@ on responder, partner-opened 1-suit as O
     assert "1D/P/2S" in paths and "1H/P/2S" in paths
     assert "1D/P/2C" not in paths and "1H/P/2C" not in paths
     assert not g.errors
+
+
+def test_a_pass_before_anyone_opens_ends_the_tree_without_a_gap():
+    """Opening does not depend on earlier passes, so `P` is the root again from
+    the next seat: no subtree under it, and not reported as a gap."""
+    g, ex = compile_with_expander(
+        """
+open
+  cover
+  1S  hcp 12+
+  pass  priority -1   else
+"""
+    )
+    passed = [n for n in g.nodes.values() if n.sample_path == "P"]
+    assert len(passed) == 1 and passed[0].children == []
+    assert "P" not in {path for _, path in ex.unfinished}
+    assert not any(n.sample_path.startswith("P/") for n in g.nodes.values())

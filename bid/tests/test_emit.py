@@ -158,9 +158,10 @@ def test_every_path_is_a_legal_call_sequence(rows):
 
 
 def test_every_leaf_is_either_a_finished_auction_or_a_recorded_gap(compiled, gaps):
-    """Invariant C. A leaf is one of exactly two things: an auction that really
-    ended, or a position the system does not describe — and the second kind must
-    appear in the compiler's gap report. A leaf that stops for neither reason is
+    """Invariant C. A leaf is one of exactly three things: an auction that really
+    ended, a pass before anyone has opened (the next seat is at the root again),
+    or a position the system does not describe — and that last kind must appear
+    in the compiler's gap report. A leaf that stops for none of these reasons is
     an auction trailing off for no stated cause.
 
     Asserted on the DAG rather than the flat expansion: a gap is recorded once per
@@ -171,7 +172,7 @@ def test_every_leaf_is_either_a_finished_auction_or_a_recorded_gap(compiled, gap
     for n in compiled.nodes.values():
         if n.children:
             continue
-        if parse_path(n.sample_path).finished:
+        if parse_path(n.sample_path).finished or parse_path(n.sample_path).only_passes:
             continue
         if n.sample_path in gaps:
             continue
@@ -521,7 +522,7 @@ def test_the_completeness_figures_agree_with_the_flat_expansion(compiled, rows):
         if "/" in p:
             kids[parent_of(p)] = kids.get(parent_of(p), 0) + 1
     leaves = [r["path"] for r in rows if not kids.get(r["path"])]
-    finished = [p for p in leaves if parse_path(p).finished]
+    finished = [p for p in leaves if parse_path(p).finished or parse_path(p).only_passes]
 
     t = path_totals(compiled)
     assert t["positions"] == len(rows)

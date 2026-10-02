@@ -297,12 +297,13 @@ real rules cannot be *checked* by either side:
   documentation, and it is honest about being documentation.
 - **"at most one doubleton".** `balanced` is approximated as
   `short 2+, C<=5, D<=5, H<=5, S<=5`, which admits 5-4-2-2.
-- **A seat that has passed is limited by it.** The graph roots at the dealer,
-  and `P` carries a real constraint (≤10, or 11-12 failing the Rule of 20), so
-  from the dealer's chair you cannot face an opening holding 15. That hand
-  exists in the graph at the seats that actually face an opening — `1H/1N` is
-  the 15-18 balanced overcall — so which seat a consumer treats as the user
-  decides which hands it can look up.
+- **The tree starts at the opening.** Opening does not depend on how many
+  players passed first, so a pass at the root is a leaf: the next seat is at
+  the root again. The cost is that a passed hand's later calls do not change
+  meaning — in real SAYC a passed responder's new suit is not forcing, here it
+  means what it means for an unpassed one. A passed hand's *limit* is not lost
+  to this: the rules are hand constraints, and a hand that could not open
+  simply matches none of the 13+ ones.
 
 Widening what can be checked therefore means adding a `when` key that consumers
 evaluate **and** a metric here, together. That is the only sound way to grow the

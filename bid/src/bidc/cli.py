@@ -310,7 +310,10 @@ def path_totals(graph: Graph) -> dict[str, int]:
         kids = nodes[i].children
         if not kids:
             total, leaves = 1, 1
-            done = 1 if parse_path(nodes[i].sample_path).finished else 0
+            # A pass before anyone opens is resolved too: the next seat is at
+            # the root again.
+            a = parse_path(nodes[i].sample_path)
+            done = 1 if a.finished or a.only_passes else 0
         else:
             total, leaves, done = 1, 0, 0
             for c in kids:
@@ -360,7 +363,7 @@ def cmd_stats(args) -> int:
     print()
     print(f"positions     {t['positions']} (path-expanded; {len(graph.nodes)} distinct)")
     print(f"auctions      {t['paths']} root-to-leaf")
-    print(f"  finished    {t['finished']}  ({pct:.1f}%) reach a legal end")
+    print(f"  finished    {t['finished']}  ({pct:.1f}%) reach a legal end (or the root again)")
     print(f"  stop short  {t['gaps']}  ({100 - pct:.1f}%) hit a position with no rule")
     return 0
 

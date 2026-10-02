@@ -359,7 +359,9 @@ class Expander:
 
     def _expand(self, st: State, active: RuleSet | None) -> list[int]:
         """Compile the children of `st`, sharing an already-compiled subtree."""
-        if st.auction.finished:
+        if st.auction.finished or st.auction.only_passes:
+            # `only_passes` is not a gap: nobody has opened, so the next seat is
+            # at the root. It is resolved there, not compiled again here.
             return []
         if st.depth >= self.p.max_depth:
             self.depth_capped.append(st.auction.path)
