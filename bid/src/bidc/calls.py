@@ -139,7 +139,7 @@ class Auction:
         return len(self.calls) % 4
 
     def then(self, call: Call) -> Auction:
-        return Auction(self.calls + (call,))
+        return Auction((*self.calls, call))
 
     @property
     def path(self) -> str:

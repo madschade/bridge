@@ -5,9 +5,9 @@ other half: that what gets *written* is valid, self-consistent, and in the shape
 the app already reads. A compiler that proves a beautiful graph and then emits a
 malformed one has done nothing.
 
-The five invariants the old hand-written corpus was audited for are asserted
-here against the emitted rows, so they are regression tests rather than
-a report someone has to read.
+The structural invariants of the emitted rows (reachability, legality, how
+leaves end, and that the matcher can act on every rule) are asserted here
+rather than left to a report someone has to read.
 """
 
 from __future__ import annotations
@@ -148,7 +148,7 @@ def test_paths_are_unique(rows):
     assert len(paths) == len(set(paths))
 
 
-# --- the audited invariants, as assertions -------------------------------
+# --- structural invariants -----------------------------------------------
 
 
 def test_every_row_is_reachable_from_a_root(rows):
@@ -174,15 +174,10 @@ def test_every_path_is_a_legal_call_sequence(rows):
 
 
 def test_every_leaf_is_either_a_finished_auction_or_a_recorded_gap(sayc, gaps):
-    """Invariant C, restated honestly.
-
-    The original form was "every leaf is a finished auction", and it held only
-    because a placeholder `pass` closed every branch. With the placeholders gone a
-    leaf is one of exactly two things: an auction that really ended, or a position
-    the system does not describe — and the second kind must appear in the
-    compiler's gap report. A leaf that stops for neither reason is an auction
-    trailing off for no stated cause, which is the defect the original invariant
-    was aimed at.
+    """Invariant C. A leaf is one of exactly two things: an auction that really
+    ended, or a position the system does not describe — and the second kind must
+    appear in the compiler's gap report. A leaf that stops for neither reason is
+    an auction trailing off for no stated cause.
 
     Asserted on the DAG rather than the flat expansion: a gap is recorded once per
     distinct state, while the expansion repeats a shared leaf at every path that
@@ -213,7 +208,7 @@ def test_the_gap_count_matches_what_the_report_claims(sayc, gaps):
 
 
 def test_our_own_calls_carry_a_rule_the_matcher_can_act_on(rows):
-    """Invariant D1. `handMatches(hand, {})` is true for every hand, so an empty
+    """Invariant D. `handMatches(hand, {})` is true for every hand, so an empty
     rule at our own seat swallows everything and the matcher cannot tell it from
     its siblings.
 
@@ -231,9 +226,8 @@ def test_our_own_calls_carry_a_rule_the_matcher_can_act_on(rows):
 
     offenders = []
     for r in rows:
-        # Checked at every seat. This used to skip the opponents', on the grounds
-        # that their rule was empty by design; it no longer is, so the exemption
-        # would only hide a hole on half the graph.
+        # Checked at every seat: the opponents' calls carry rules too, so
+        # exempting them would hide a hole on half the graph.
         if r["when"]:
             continue
         peers = [s for s in siblings[parent_of(r["path"])] if s is not r]
@@ -250,19 +244,17 @@ def test_an_opponents_call_carries_the_rule_that_produced_it(rows):
     """Both sides bid the same system, so their calls come from the same rules —
     and the constraint on one describes the hand that made it, same as ours.
 
-    This used to assert the opposite: that `when` was blank at the opponents'
-    seats, on the theory that a constraint there would be tested against the
-    wrong hand. But the constraint is the only record of what their bid showed,
-    which is precisely what a player reads a bidding sheet to learn, and blanking
-    it left the UI printing "conditions (none)" under a 15-18 balanced overcall.
-    Keeping it away from the wrong hand is the matcher's job, not the emitter's:
-    `findBid` only ever looks at children at the user's own seat.
+    The constraint is the only record of what their bid showed, which is
+    precisely what a player reads a bidding sheet to learn — a 15-18 balanced
+    overcall should say so. Keeping it away from the wrong hand is the matcher's
+    job, not the emitter's: `findBid` only ever looks at children at the user's
+    own seat.
 
     A proportion rather than an absolute, because a bare `else` exports `{}` on
     purpose — it is the branch the matcher takes when nothing else fits, and
     whether it is reached cannot depend on a constraint. The sibling-by-sibling
     form of this is `test_our_own_calls_carry_a_rule_the_matcher_can_act_on`,
-    which now covers both sides.
+    which covers both sides.
 
     Seats alternate and the graph is written from the dealer's side, so the
     opponents call at even depths.
@@ -321,12 +313,10 @@ def test_no_row_promises_something_unsatisfiable(rows):
 
 
 def test_every_node_is_emitted_including_leaves(dag, sayc):
-    """Every compiled node reaches the artifact.
+    """Every compiled node reaches the artifact, leaves included.
 
-    Regression: an edit once left the write nested inside `if n.children:`, so
-    every leaf was silently dropped and the DAG referenced ids that were not
-    there. Leaves are most of the graph, so "a few nodes short" is not a
-    plausible failure mode to notice by eye.
+    Leaves are most of the graph, and a DAG that references ids it does not
+    contain is not something to notice by eye.
     """
     assert len(dag["nodes"]) == len(sayc.nodes)
     leaves = [k for k, v in dag["nodes"].items() if "next" not in v]
@@ -519,7 +509,7 @@ def test_compilation_is_deterministic(tmp_path, program):
 
 
 def test_the_flat_file_is_one_row_per_line(tmp_path, rows):
-    """The corpus is kept line-diffable in git and greppable from the shell;
+    """The output is kept line-diffable in git and greppable from the shell;
     both depend on exactly one JSON object per line."""
     path = tmp_path / "bids.json"
     write_json_lines(path, rows)
@@ -570,7 +560,7 @@ def test_a_shared_leaf_is_finished_on_every_path_that_reaches_it(sayc):
 
     def walk(i: int, path: list) -> None:
         node = sayc.nodes[i]
-        here = path + [node.call]
+        here = [*path, node.call]
         if not node.children:
             auction = Auction(tuple(here))
             by_node.setdefault(i, set()).add(auction.finished)

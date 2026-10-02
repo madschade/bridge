@@ -246,8 +246,8 @@ def write_db(path: Path, rows: list[dict]) -> tuple[int, int]:
 def write_json_lines(path: Path, rows: list[dict]) -> int:
     """Write a JSON array with one object per line.
 
-    One row per line is what keeps the corpus diffable in git and greppable
-    from the shell, which the existing authoring guide relies on.
+    One row per line is what keeps the output diffable in git and greppable
+    from the shell.
     """
     parts = [json.dumps(r, ensure_ascii=False, separators=(",", ":")) for r in rows]
     text = "[\n" + ",\n".join(parts) + "\n]\n" if parts else "[]\n"
@@ -302,16 +302,16 @@ def fmt_bytes(n: int) -> str:
 
 
 __all__ = [
+    "DB_SCHEMA",
     "OPPONENT",
     "SYSTEM",
     "EmitStats",
-    "DB_SCHEMA",
     "emit_flat",
     "emit_graph",
-    "parent_of",
-    "write_db",
     "fmt_bytes",
     "node_payload",
+    "parent_of",
     "write_all",
+    "write_db",
     "write_json_lines",
 ]

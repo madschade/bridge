@@ -5,11 +5,10 @@ then have to tell an author what that vocabulary is: `situation._clause` for the
 conditions on an `on` guard, and `expand.Expander._clause_value` for the ones on
 a rule's `if`.
 
-Both used to carry the list written out by hand beside the match. That is a
-second copy with nothing keeping it honest: a keyword added to the match but not
-to the list turns the diagnostic into a lie, telling an author that a condition
-the compiler does support is unknown. Reading the patterns means there is only
-ever one copy of the vocabulary — the implementation.
+Reading the patterns means there is only ever one copy of the vocabulary — the
+implementation. A list written out beside the match would be a second copy with
+nothing keeping it honest: a keyword added to the match but not to the list
+would make the diagnostic tell an author that a supported condition is unknown.
 """
 
 from __future__ import annotations

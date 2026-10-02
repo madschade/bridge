@@ -3,16 +3,12 @@
 # ===========================================================================
 # There is no separate table for "what the opponents do". Both partnerships play
 # the same system, so these rules describe the seat that comes in over an opening
-# whichever side of the table it sits on — and the compiler drops the hand rule at
-# the seats whose cards we cannot see, keeping the prose as what that call showed.
-#
-# That is the whole reason the interference table is gone: it was this chapter,
-# written a second time and worse, with `when: {}` everywhere because it was only
-# ever read from one direction.
+# whichever side of the table it sits on, and each call carries the same rule and
+# prose at every seat.
 #
 # `they-opened suit` rather than `1-suit`: a weak two and a three-level preempt are
-# openings too, and scoping this to the one level left ten of the fifteen openings
-# with no continuation at all. The ladder below offers calls at three heights and
+# openings too, and scoping this to the one level would leave them with no
+# continuation. The ladder below offers calls at three heights and
 # the compiler drops whichever are no longer legal, so one rule set covers a 1C
 # opening and a 3S preempt alike.
 

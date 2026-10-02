@@ -1,7 +1,7 @@
 """Situations: which rules apply where, decided from the auction state.
 
-This is what replaces wiring a continuation onto every rule by hand. A rule set
-declares the *situation* it describes:
+No rule is wired to a continuation by hand. A rule set declares the *situation*
+it describes:
 
     on responder, partner-opened 1-major as M, other-major as X, uncontested
 
@@ -186,16 +186,15 @@ class Matcher:
             case ["they-doubled"]:
                 # A double can only act on an opponent's bid, so "they
                 # doubled" means the standing bid is *ours* and carries a
-                # double. `we_own_contract` is what makes the double theirs;
-                # negating it was wrong and silenced the whole situation.
+                # double. `we_own_contract` is what makes the double theirs.
                 return self.st.auction.doubled_state() == 1 and self.st.we_own_contract
             case ["they-overcalled"]:
                 return self._they_overcalled(None)
 
             # Explicit, because `they-overcalled as T` matches suits only: a
             # variable bound to "N" would be substituted into a constraint as a
-            # metric by that name. Leaving notrump to simply not match any guard is
-            # what severed everything after a 1NT overcall.
+            # metric by that name. A notrump overcall needs its own condition so
+            # that some situation still describes what follows it.
             case ["they-overcalled-notrump"]:
                 return self._they_overcalled_notrump()
             case ["they-overcalled", "as", var]:
@@ -223,11 +222,6 @@ class Matcher:
             case ["our-first-call"]:
                 return self.st.last_bid_by(self.st.seat) is None
 
-            # No call at all from this seat — not even a pass. A seat that has
-            # already passed has limited its hand, so a response structure that
-            # promises 8+ cannot apply there (the compiler catches it as a
-            # contradiction, which is correct but means the situation was too
-            # broad).
             # How many calls this seat has made. A rebid structure belongs to a
             # specific turn: applying "opener's second call" at the third, where
             # the hand is already limited by the second, makes every rule
@@ -242,6 +236,9 @@ class Matcher:
             case ["partner-calls", spec]:
                 return _cmp(self._call_count(self.st.partner_seat), spec)
 
+            # No call at all from this seat — not even a pass. A seat that has
+            # already passed has limited its hand, so a response structure that
+            # promises 8+ cannot apply there.
             case ["our-first-turn"]:
                 return not any(i % 4 == self.st.seat for i in range(len(self.st.auction)))
             case ["we-have-bid"]:

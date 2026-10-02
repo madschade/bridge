@@ -8,14 +8,17 @@ registry, so adding Precision or 2-over-1 means adding a directory.
 ## Install
 
 ```sh
-just install           # puts `bidc` on your PATH (uv tool, editable); `just bid install` from the repo root
-just uninstall
-just editor-install    # .bid syntax highlighting (vscode, cursor, insiders, vscodium)
+just install           # `bidc` on your PATH (uv tool, editable) + .bid highlighting in VS Code
+just install cursor    # same, highlighting in cursor / insiders / vscodium instead
+just install no        # `bidc` only, no editor extension
+just uninstall         # takes the same editor argument
+just editor-install    # just the highlighting, for another editor
 ```
 
-The install is editable on purpose: `bidc` reads `systems/` from this checkout,
-so `.bid` edits take effect without reinstalling, and any consumer can run
-`bidc export` from its own directory.
+From the repo root these are `just bid install`, and so on. The install is
+editable on purpose: `bidc` reads `systems/` from this checkout, so `.bid` edits
+take effect without reinstalling, and any consumer can run `bidc export` from
+its own directory.
 
 ## Develop
 
@@ -24,24 +27,16 @@ just check             # compile and report; non-zero exit on any error
 just build             # compile and write out/
 just explain 1H-P-1S
 just stats
-just test
+just test              # `just lint` / `just fmt` live in the repo-root Justfile
 ```
 
-## Why a compiler
-
-The previous corpus was 9,865 path-keyed JSON rows. Three things made it
-unmaintainable, and all three are structural rather than a matter of effort:
-
-| | |
-|---|---|
-| **4,332 rows (44%)** were content-free `(pass)` layers, existing only to keep seats aligned | mechanics, not knowledge |
-| only **1,013 distinct** `(display, promises, why)` triples across 9,865 rows | shared structures were physically copied under every occurrence |
-| every node restated its seat's whole constraint conjunction | so a contradiction four levels deep was invisible until an audit found it |
-
-None of that is fixable by writing the rows more carefully. The fix is to write
-each *rule* once and let a compiler produce the rows.
-
 ## The model
+
+Each *rule* is written once, and the compiler produces the per-auction rows:
+shared structures are not copied under every occurrence, the opponents' calls
+need no hand-written layer, and a contradiction four levels deep is a compile
+error rather than something an audit has to find.
+
 
 At any position, the laws of bridge permit a fixed set of calls — after `1H`
 `Pass`, exactly 33. The compiler walks forward from the deal, asks
@@ -52,7 +47,7 @@ algorithm rather than a claim about how carefully someone typed.
 **The graph holds only the calls the system makes.** Of those 33 legal calls,
 SAYC produces 11. The other 22 are not nodes: a call no hand produces is not part
 of the system, and putting it in the graph would mix the system up with its
-complement. Explaining one is a *rule*, not a node — see `wrong.json` below.
+complement.
 
 **One valid call per hand, not per position.** A position branches because the
 *hand* varies, not because the system is undecided. The 11 calls SAYC produces
@@ -76,10 +71,10 @@ reachable hand classes match no call here
 
 The other obligations:
 
-- **satisfiable** — a call's promise, conjoined with everything that seat has
-  already shown, must admit a hand. A hand does not change during an auction, so
-  a rebid cannot promise what the opening denied. *(The old corpus audited this
-  as D2, after the fact.)*
+- **satisfiable** — a rule's constraint must admit a hand, or it is an error. A
+  hand does not change during an auction, so where a rule contradicts what its
+  seat has already shown, it does not apply at that position; `cover` then
+  reports any hands the skip leaves without a call.
 - **`else`** — a rule marked `else` must be *exactly* what its siblings leave
   over. This is the obligation that carries weight where `cover` goes vacuous:
   `pass` claims every hand, so totality there proves nothing, but "pass is
@@ -87,7 +82,11 @@ The other obligations:
   *higher-priority* sibling is allowed, because `findBid` sorts by priority and
   would never choose the catch-all for such a hand.
 - **termination** — a leaf must be a finished auction (three passes after a
-  bid). Anything else is reported as an unfinished position.
+  bid). Anything else is reported as a gap: a position no situation describes.
+  Gaps are a **warning, not an error**, so a green `bidc check` proves every
+  position the system *does* describe, not that the system is complete. The
+  report groups gaps by the situation an `on` guard would have to name, with
+  gaps after a forcing call first.
 
 ## Syntax
 
@@ -101,9 +100,25 @@ def <name> <constraint>  a named shorthand
 ladder <name>(params)    a reusable partition of hand space
 block <name>(params)     a reusable set of call rules
 open                     the root: what we do as dealer
-interference             what the opponents do, written once
-wrong                    why-wrong text for calls the system never makes
+on <guard>               the rules for every position in a situation
 ```
+
+### Situations
+
+Nothing names what happens after a call. An `on` rule set declares the
+*situation* it describes, and at every position the compiler applies the one
+whose guard matches the auction state:
+
+```
+on responder, partner-opened 1-major as M, other-major as X, our-first-turn, uncontested
+```
+
+A clause may bind a variable (`as M`) that the rules then interpolate, so one
+rule set serves 1♥ and 1♠ alike. More clauses means more specific, and the most
+specific match wins; two equally specific matches are an error. Both
+partnerships bid the same system, so the same situations apply at every seat
+and roles are read relative to whoever is to call. `bidc check` lists the full
+condition vocabulary when it meets an unknown one.
 
 ### A call rule
 
@@ -118,15 +133,12 @@ then attributes on indented lines. A trailing `@name` tags a convention.
         to investigate slam. Prose wraps freely on deeper lines.
   agree {M}
   forcing game-forcing
-  then  jacoby-answers(M={M})
 ```
 
 | attribute | meaning |
 |---|---|
 | `shows` / `denies` | `;`-separated bullet points → `promises` / `denies` |
 | `why` | free prose, the teaching layer |
-| `then` | the block for **our side's next turn** (two seats on) |
-| `contested` | used instead of `then` when the opponents have come in |
 | `use` | splice a ladder's branches in place |
 | `if` | a guard on abstract auction state |
 | `priority` | tiebreak when several rules fit one hand; may be a `{param}` |
@@ -137,7 +149,6 @@ then attributes on indented lines. A trailing `@name` tags a convention.
 | `sets` | free-form flags later rules can test with `if flag <name>` |
 | `instruction` | how to derive the call when it depends on the hand |
 | `else` | assert this rule is exactly its siblings' complement |
-| `wrong` | declare this call wrong *here*, with the reason |
 | `cover` | (set level) assert the set is total |
 | `domain` / `trump` | (set level) scope the set, and supply `sp`'s trump |
 
@@ -170,7 +181,7 @@ hcp 13+              hcp 15-17            hcp <=10          hcp 15
 H 5+                 S 4-5                short 2+          short <=1
 sp 6-9               sp(H) 6-9            tp 13+            r20 20+
 H>S                  H>=S                 balanced          any
-note "two keycards"  py no_wasted_values
+note "two keycards"
 ```
 
 Every metric is one `graph/matcher.ts::handMatches` already evaluates — `hcp`,
@@ -184,13 +195,13 @@ ladder serve hearts and spades.
 
 ### Guards
 
-`if` conditions test the *abstract auction state*, never the literal path —
+A rule's `if` tests the *abstract auction state*, never the literal path —
 which is what lets one rule serve every auction that arrives at the same
 situation:
 
 ```
 contested  uncontested  fit  fit H  forcing  asking  asking stayman
-flag <name>  level <=3  depth >=8  role responder  A == B  !<any of these>
+flag <name>  level <=3  depth >=8  role responder  A == B  A != B  !<any of these>
 ```
 
 ### Compression
@@ -215,34 +226,20 @@ ladder major-raise(M, step)
   {step}{M}  sp 6-9, {M} 3+    shows simple raise
 ```
 
-The opponents are written once in `interference` and consulted at every opponent
-seat. The compiler inserts the `(pass)` layer itself — the 4,332 rows nobody
-should ever have typed.
+The opponents need no rules of their own: they bid the same system, so their
+calls, passes included, come from the same situations.
 
 ## Output
 
-`bidc build` writes to `out/`:
+`bidc build` writes to `out/<system-id>/`:
 
 | file | what it is |
 |---|---|
 | `graph.json` | the DAG: one entry per *distinct* node, children by id. Anything derivable is left out — an empty rule, an empty promise list, a display string that is just the call. |
 | `bids.json` | the same graph expanded to one row per path, in the `NodeRow` shape `graph/schema.ts` already defines. Drops into the app with no code change. |
-| `wrong.json` | the why-wrong **rules**: patterns matched against a call in order, first hit wins. Eight rules, evaluated on demand, instead of a leaf node per legal call per position. |
 | `bids.db` | a SQLite mirror of `bids.json`: one `bids` table keyed by path. Built here so the whole pipeline is one command. |
-| `conventions.json` | every `@convention` id the graph uses. |
 
-Current SAYC build:
-
-Written to `out/<system-id>/`:
-
-```
-1,748 distinct nodes    909 system · 839 opponent
-  286 shared subtrees
-graph.json  263 KB   bids.json  502 KB (2,863 rows)   bids.db  660 KB   wrong.json  2 KB
-```
-
-For scale: the corpus this replaces was 9,865 rows and 1.8 MB, of which 4,332
-rows were content-free pass layers.
+`bidc stats` prints the size and shape of the current build.
 
 ### Integrating with the site
 
@@ -257,11 +254,10 @@ just bridge-export   # = bidc export --system sayc --to src/components/bridge/da
 
 `export` refuses to write anything if the system does not compile, so the site's
 data is never half-updated. It also writes `graph.json` and `bids.db` alongside;
-the app does not read either yet.
+the app does not read either.
 
-A call not in the graph is simply not part of the system. Nothing explains it;
-that was a feature I added and removed, because mixing the system with its
-complement made 95% of the graph "don't".
+A call not in the graph is simply not part of the system, and nothing explains
+it.
 
 ## The soundness invariant
 
@@ -275,11 +271,10 @@ expressed in `when` would let the compiler prove coverage over a rule that ships
 as something much wider. A proof about a different rule than the one that runs is
 worse than no proof.
 
-An earlier version of this had a Python predicate hook. It was removed for
-exactly that reason: a predicate narrows the mask here, cannot cross into
-TypeScript, and so exported as a `note` — which `handMatches` ignores. The rule
-would have matched every hand at run time. `tests/test_emit.py` now asserts over
-the whole compiled corpus that no `when` carries a key the matcher cannot read.
+That rules out arbitrary predicates on the hand: one would narrow the mask here
+but could not cross into TypeScript, so the rule would match every hand at run
+time. `tests/test_emit.py` asserts over the whole compiled system that no `when`
+carries a key the matcher cannot read.
 
 ### Modelling limits
 
@@ -292,6 +287,12 @@ real rules cannot be *checked* by either side:
   documentation, and it is honest about being documentation.
 - **"at most one doubleton".** `balanced` is approximated as
   `short 2+, C<=5, D<=5, H<=5, S<=5`, which admits 5-4-2-2.
+- **A seat that has passed is limited by it.** The graph roots at the dealer,
+  and `P` carries a real constraint (≤10, or 11-12 failing the Rule of 20), so
+  from the dealer's chair you cannot face an opening holding 15. That hand
+  exists in the graph at the seats that actually face an opening — `1H/1N` is
+  the 15-18 balanced overcall — so which seat a consumer treats as the user
+  decides which hands it can look up.
 
 Widening what can be checked therefore means widening `HandConstraint` and
 `handMatches` **together** — add a `doubletons` range to the type and three lines
@@ -302,97 +303,39 @@ the vocabulary.
 
 ```
 bid/
-├── README.md
-├── Justfile               install / check / build / test (`just bid <recipe>` from the repo root)              this file
-├── pyproject.toml
+├── README.md              this file
+├── Justfile               install / check / build / test (`just bid <recipe>` from the repo root)
+├── pyproject.toml         the `bidc` package (a member of the repo-root uv workspace)
 ├── src/bidc/
 │   ├── hands.py           the 21,280-class universe; bitsets
 │   ├── constraints.py     symbolic for export, bitsets for proof
 │   ├── calls.py           calls, auctions, the laws of bridge
 │   ├── state.py           abstract auction state; the sharing key
+│   ├── situation.py       `on` guards: matching a situation to the state
+│   ├── introspect.py      reads a `match`'s keywords for diagnostics
 │   ├── lines.py           indentation reader, source locations
 │   ├── expr.py            the constraint mini-language
 │   ├── decl.py            declarations and rules
-│   ├── expand.py          forward closure, sharing, the proofs
-│   ├── emit.py            graph.json / bids.json
-│   └── cli.py             check / build / explain / stats
+│   ├── expand.py          forward closure, dispatch, sharing, the proofs
+│   ├── emit.py            graph.json / bids.json / bids.db
+│   └── cli.py             check / build / export / explain / stats / editor
 ├── systems/
 │   └── sayc/              ← the bidding system, as rules
-│       ├── 00-system.bid      metadata and shorthands
-│       ├── 10-openings.bid    the root, with `cover` and `else`
-│       ├── 15-preempts.bid    weak twos and 3-level, one ladder each
+│       ├── 00-system.bid              metadata and shorthands
+│       ├── 10-openings.bid            the openings, with `cover` and `else`
+│       ├── 15-preempts.bid            weak twos and 3-level, one ladder each
 │       ├── 20-responses-major.bid
 │       ├── 30-responses-minor.bid
-│       ├── 40-notrump.bid     Stayman, Jacoby transfers
-│       ├── 50-strong-and-preempts.bid
-│       ├── 80-competitive.bid the interference table
-│       ├── 85-competitive-responses.bid
-│       └── 90-wrong.bid       why-wrong text
+│       ├── 40-notrump.bid             Stayman, Jacoby transfers
+│       ├── 50-strong-and-preempts.bid responding to 2C and to preempts
+│       ├── 60-opener-rebid.bid
+│       ├── 70-responder-rebid.bid
+│       ├── 80-competitive.bid         coming in over their opening
+│       ├── 85-competitive.bid         when the opponents come in over ours
+│       └── 90-advancer.bid            partner overcalled
 ├── editors/vscode/        syntax highlighting for .bid (symlink into ~/.vscode/extensions)
 ├── tests/
 │   ├── test_compiler.py   the proof obligations fire when they should
 │   └── test_emit.py       the artifacts are valid and agree with each other
 └── out/<id>/              ← compiled artifacts (gitignored)
 ```
-
-## What is not written yet
-
-`bidc check` passes with no errors, which means every position the system *does*
-describe has a proved answer: every `cover` is total, every `else` is exactly its
-siblings' complement, and no node promises something its own seat has denied.
-
-It does not mean the system is complete, and the distinction matters because the
-incompleteness is a **warning, not an error** — an unwritten situation ships:
-
-```
-20086 distinct nodes (9064 system, 11022 opponent) · 4220 shared subtrees
-warning: 11868 position(s) have no rule (30 distinct situations to write)
-```
-
-Every one of those 11,868 is recorded, not estimated. A leaf is either an auction
-that really ended or a position in that list; the test
-`test_every_leaf_is_either_a_finished_auction_or_a_recorded_gap` is exhaustive
-over the graph and passes with zero unexplained. So nothing stops silently — but
-nothing stops you shipping it either.
-
-The queue, by whose turn it is and how many calls that seat has already made.
-Gaps after a forcing call are ranked first regardless of count, because an
-auction cannot legitimately end there:
-
-| positions | situation |
-|---|---|
-| 5961 | responder, contested, turn 2 |
-| 2439 | responder, contested, with a fit, turn 2 |
-| 1116 | advancer, contested, turn 2 |
-| 441 | opener, contested, turn 3 |
-| 399 | responder, contested, with a fit, turn 3 |
-| 391 | responder, contested, turn 3 |
-| 287 | advancer, contested, with a fit, turn 2 |
-
-Each layer written reveals the next, and the ratio is steep: writing the advancer
-chapter (three situations, ~150 lines) took the graph from 7,082 nodes to 20,086
-and *raised* the gap count, because 11,000 newly reachable positions arrived
-behind it. That is the shape of the work, not a defect — but it means the gap
-count is not a progress bar, and a falling count is not the goal.
-
-### Known weaknesses in the report
-
-- **It ranks by position count, not by severed subtree.** A hole at depth 2 cuts
-  off far more than one at depth 10, but counts the same. Two bugs found by
-  clicking around the site rather than by reading the report — no continuation
-  after `1NT`, and none after `1H 1NT` — sat 16th and lower in it.
-- **The situation signature is the work list.** `responder, contested, turn 2`
-  tells you what `on` guard to write, which is the useful form, but one signature
-  can hide several genuinely different situations.
-
-### Modelling limits, structural rather than incremental
-
-- **Nothing asks for slam.** Blackwood and the cuebidding machinery have no
-  rules, so no auction reaches a 5-level ask. This is a missing chapter, not a
-  limitation of the model.
-- **A seat that has passed is limited by it.** The graph roots at the dealer, and
-  `P` carries a real constraint (≤10, or 11-12 failing the Rule of 20). So from
-  the dealer's chair you cannot face an opening holding 15. That hand exists in
-  the graph at the seats that actually face an opening — `1H/1N` is the 15-18
-  balanced overcall — so it is a question of which seat a consumer treats as the
-  user, not a hole in the system.

@@ -23,7 +23,7 @@ group. `any` is the constraint every hand satisfies.
 
 Every metric here is one `graph/matcher.ts` already evaluates, so a parsed
 expression exports to `when` with nothing invented or dropped. That is a hard
-limit, not a starting point: see the soundness invariant in constraints.py.
+limit, not a starting point: see the soundness invariant in README.md.
 """
 
 from __future__ import annotations

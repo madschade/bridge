@@ -40,7 +40,7 @@ on responder, partner-opened 2C, our-first-turn, uncontested
 # Opener's rebid after 2C. The suit rebids live in a ladder offering two heights,
 # because responder's reply may already have used up the cheap one: over a 2D
 # waiting bid the majors are available at the two level, over a 2NT positive they
-# are not, and fixing them at one height left 22-count hands with no legal call.
+# are not, and a single height would leave some 22-count hands with no legal call.
 ladder strong-rebid(V, two, three)
   domain {V} 4+
   2{V}  {V} 5+ | {V} 4, short <=1, C<=4, D<=4, H<=4, S<=4   priority {two}

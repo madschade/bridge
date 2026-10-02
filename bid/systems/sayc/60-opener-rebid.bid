@@ -1,17 +1,15 @@
 # ===========================================================================
 # Opener's rebid
 # ===========================================================================
-# None of these situations existed before the compiler dispatched on state: each
-# would have had to be wired onto every rule that could reach it, so none was
-# written. Now "partner raised my major and invited" is one rule set, and it
-# fires wherever that is true.
+# "Partner raised my major and invited" is one rule set, and it fires wherever
+# that is true, however the auction got there.
 #
 # `O` is opener's own suit, `R` the suit partner responded in, both bound by the
 # guard rather than passed in.
 
 # `our-calls 1` on each of these: they answer responder's *first* call. Without
-# it they also fire at opener's third turn, where his second call has already
-# limited the hand and every branch contradicts what he has shown.
+# it they also fire at opener's third turn, where opener's second call has
+# already limited the hand and every branch contradicts what it showed.
 
 # --- partner raised, and the raise was invitational ------------------------
 
@@ -55,8 +53,7 @@ on opener, our-calls 1, fit as M, game-forcing, uncontested
   # one, which keeps the auction low enough for the next question.
   #
   # No strength condition: opener's range was set by the opening, and SAYC opens
-  # 11-12 on the Rule of 20. Requiring 13+ here left those hands unable to answer
-  # a game force at all.
+  # 11-12 on the Rule of 20. Those hands have to answer a game force too.
   3C  C <=1   priority 5
     shows a singleton or void in clubs
     why   With game certain, the useful information is where the losers are not.
@@ -72,18 +69,17 @@ on opener, our-calls 1, fit as M, game-forcing, uncontested
           whether to look further.
 
 # --- partner responded in a new suit, forcing ------------------------------
-# This is the position `1C P 1S P` landed in, where the old wiring had opener
-# passing a forcing bid. One situation covers the one- and two-level responses;
-# a bid the auction has outrun is simply skipped as illegal.
+# `1C P 1S P` and every position like it: opener must bid again. One situation
+# covers the one- and two-level responses; a bid the auction has outrun is
+# simply skipped as illegal.
 
 # Not restricted to uncontested auctions: a forcing response has to be answered
 # whether or not the opponents have spoken, and the competitive rule set in
 # 85-competitive.bid is more specific where it applies, so it wins there.
 #
-# No `cover` here, deliberately. Opener's rebid is the least finished part of the
-# system and claiming totality would be a false guarantee — the branches below do
-# not account for every hand, and saying so is better than a catch-all that
-# pretends to. `bidc stats` counts the hands that reach no rule here.
+# No `cover` here: the branches below do not account for every hand, and a
+# catch-all that pretended to would be a false guarantee.
+# TODO: complete opener's rebid over a forcing new suit, then add `cover`.
 on opener, we-opened 1-suit as O, partner-bid suit as R, forcing
 
   # Support partner's suit. Levels are offered in both the cheap and the jump

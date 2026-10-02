@@ -128,7 +128,8 @@ class Term:
                 return False
         if self.shortness and not self.shortness.contains(hc.shortest):
             return False
-        # `notes` are intentionally transparent — see the soundness invariant.
+        # `notes` are intentionally transparent — see the soundness invariant
+        # in README.md.
         return all(lg.holds(hc) for lg in self.longer)
 
     # -- algebra --
@@ -161,8 +162,8 @@ class Term:
                     return None
                 sp = (sp[0], merged)
             else:
-                # Two different trump suits: keep ours, demote theirs to a note
-                # rather than silently dropping a real rule.
+                # Support points for two different trump suits cannot be merged
+                # into one atom, so the pair is treated as unsatisfiable.
                 return None
 
         lens = self.length_map()
@@ -282,9 +283,8 @@ class Constraint:
     def catchall(mask: int) -> Constraint:
         """The hands no sibling claims.
 
-        Carries the computed mask so proofs are exact, but exports as `{}` — the
-        same empty rule the hand-written corpus used for a `priority: -1` pass.
-        That is correct for the matcher: `findBid` sorts by priority, so an empty
+        Carries the computed mask so proofs are exact, but exports as `{}`, an
+        empty rule. That is correct for the matcher: `findBid` sorts by priority, so an empty
         rule at the bottom is reached only when nothing else matched. Writing out
         the symbolic complement instead would produce an unreadable `when` that
         said nothing a reader could use.
@@ -359,7 +359,7 @@ class Constraint:
         One term exports flat. Several export as `anyOf`, with atoms common to
         every term hoisted to the top level — `handMatches` ANDs the top-level
         fields with the `anyOf`, so hoisting is sound and keeps the emitted
-        rule readable (the way `1C` reads in the hand-written corpus).
+        rule readable.
         """
         if not self.terms:
             # Unsatisfiable. Should never reach emission; the compiler errors

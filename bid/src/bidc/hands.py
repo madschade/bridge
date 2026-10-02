@@ -143,22 +143,6 @@ def full_mask() -> int:
     return (1 << n_classes()) - 1
 
 
-def mask_from_predicate(pred) -> int:
-    """Build an exact bitset from a Python predicate on HandClass.
-
-    This is the escape hatch's engine: any judgment you can express as a
-    function of (shape, hcp) becomes a first-class constraint with the same
-    proof guarantees as a declarative one.
-    """
-    bits = 0
-    for i, hc in enumerate(universe()):
-        if pred(hc):
-            bits |= 1 << i
-        if False:  # pragma: no cover - placeholder for profiling hooks
-            pass
-    return bits
-
-
 @cache
 def hcp_ceiling_mask(max_hcp: int) -> int:
     """Bitset of every hand class with at most `max_hcp` high-card points."""

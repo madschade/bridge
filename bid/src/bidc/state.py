@@ -19,7 +19,6 @@ means the dealer's side, which is the side the graph is written from.
 promised so far. A hand does not change during an auction, so this conjunction
 must stay satisfiable — when it does not, no hand can reach the position and
 the compiler reports it as an error rather than emitting an unreachable node.
-That is the D2 invariant, enforced at compile time instead of audited after.
 """
 
 from __future__ import annotations
@@ -292,9 +291,8 @@ class State:
         Deliberately excludes the auction path. Two auctions that arrive at the
         same situation — same standing contract, same promises on the table,
         same fit and obligation — have the same continuations, so they must
-        compile once and be referenced twice. Including the path is what forces
-        a path-keyed corpus to physically copy the Stayman answers under every
-        occurrence.
+        compile once and be referenced twice. Including the path would copy the
+        Stayman answers, for example, under every auction that asks.
 
         A seat's promise is identified by its *mask* rather than its spelling,
         so two different ways of writing the same constraint also share.

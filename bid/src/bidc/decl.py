@@ -5,12 +5,11 @@
     ladder   <name>(params)       a total partition of hand space, reusable
     block    <name>(params)       a named set of call rules, reusable anywhere
     open                          the root: what we do as dealer
+    on       <guard>              the rules for every position matching a situation
 
-The compression comes from `block` and `ladder`. A raise structure is written
-once and instantiated wherever it applies; the Stayman answers are written once
-and reached from every position that asks. In the old path-keyed corpus those
-same structures were physically copied under each occurrence, which is why
-9,865 rows carried only ~1,000 distinct ideas.
+The compression comes from `on`, `block` and `ladder`. A raise structure is
+written once and instantiated wherever it applies; the Stayman answers are
+written once and reached from every position that asks.
 
 Parameters are bound by textual substitution of `{name}` before the constraint
 and call pattern are parsed, so a single `ladder major-raise(M, step)` covers
@@ -99,8 +98,11 @@ class CallRule:
     convention: str = ""
     priority: str = ""  # an int, or a `{param}` resolved at expansion
 
-    then: Invocation | None = None  # continuation for the NEXT of our calls
-    contested: Invocation | None = None  # used instead of `then` if opps act
+    # TODO: `then` and `contested` are parsed but the expander never reads them;
+    # what follows a call is chosen by situation dispatch alone. Either wire
+    # them into `Expander` or remove them from the language.
+    then: Invocation | None = None
+    contested: Invocation | None = None
     use: list[Invocation] = field(default_factory=list)  # inline a ladder here
     guard: str = ""  # `if ...` state condition
 
@@ -357,8 +359,8 @@ def parse_call_rule(node: Node, program: Program) -> CallRule:
     for child in node.children:
         # A child line may carry several attributes, exactly as an inline tail
         # can: `priority 2   if C != H`. Re-split it rather than handing the
-        # whole remainder to the first keyword, which silently produced a
-        # `priority` of "2   if C != H".
+        # whole remainder to the first keyword, which would read a `priority`
+        # of "2   if C != H".
         leading, attrs = _split_inline(child.text)
         if not attrs:
             _apply_attr(rule, child.head, child.rest, child)
@@ -498,8 +500,10 @@ def parse_rule_body(nodes: list[Node], program: Program) -> tuple[list[CallRule]
 
 
 #: Blocks the compiler supplies so an author never has to spell them out.
-#: `pass-out` closes an auction: we pass, the opponents' table supplies their
-#: pass, and the recursion ends when three passes have followed a bid.
+#: `pass-out` is a block whose only call is a pass that names itself as its
+#: continuation.
+#: TODO: nothing reaches `pass-out`, since it is only reachable through `then`,
+#: which the expander does not follow (see `CallRule.then`).
 BUILTIN_BLOCKS = """
 block pass-out
   pass  any  alias (pass)  why Nothing more to say; the contract is agreed.

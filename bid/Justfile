@@ -1,12 +1,14 @@
 # --- install -----------------------------------------------------------------
 
-# Install `bidc` on your PATH (editable: it reads systems/ from this checkout, so .bid edits apply without reinstalling)
-install:
+# Install `bidc` on your PATH, plus .bid highlighting for `editor` unless `editor=no` (editable: .bid edits apply without reinstalling)
+install editor="vscode":
     uv tool install --editable --force .
     @echo "installed: $(command -v bidc)"
+    {{ if editor == "no" { "echo skipping editor extension" } else { "uv run bidc editor install --editor " + editor } }}
 
-# Remove `bidc` from your PATH
-uninstall:
+# Remove `bidc` from your PATH, and its .bid highlighting from `editor` unless `editor=no`
+uninstall editor="vscode":
+    {{ if editor == "no" { "true" } else { "uv run bidc editor uninstall --editor " + editor } }}
     uv tool uninstall bidc
 
 # Install .bid syntax highlighting, e.g. `just editor-install cursor` (then reload the window)
@@ -38,8 +40,3 @@ stats:
 # Run the compiler's test suite
 test:
     uv run pytest -q
-
-# Lint and format-check
-lint:
-    uv run ruff check .
-    uv run ruff format --check .

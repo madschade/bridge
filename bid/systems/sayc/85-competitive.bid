@@ -152,6 +152,7 @@ on responder, partner-opened 1-suit as O, they-doubled, our-first-turn, conteste
 # No `cover`: opener's options in competition depend on what partner's call
 # promised, and only the common cases are described. Claiming totality would be a
 # false guarantee.
+# TODO: describe the remaining cases, then add `cover`.
 
 on opener, we-opened 1-suit as O, our-calls 1, they-overcalled as T, contested
   4{O}  {O} 6+, hcp 16+   priority 4
@@ -214,6 +215,7 @@ on responder, partner-opened 1-suit as O, they-overcalled-notrump, our-first-tur
 # --- opener, after they overcalled in notrump ------------------------------
 # No `cover`: opener's options depend on what responder's call promised, and only
 # the common shapes are described.
+# TODO: describe the remaining shapes, then add `cover`.
 
 on opener, we-opened 1-suit as O, our-calls 1, they-overcalled-notrump, contested
   X   hcp 16+   priority 8

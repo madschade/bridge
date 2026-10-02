@@ -13,30 +13,29 @@ Three things keep that tractable:
    after `1H` `Pass`, SAYC produces 11, and only those branch.
 
 2. **Subtrees are shared.** Positions with equal `State.key()` under the same
-   rule set are compiled once and referenced, making the output a DAG. This is
-   what the path-keyed corpus could not do: it physically copied the Stayman
-   answers under every occurrence.
+   rule set are compiled once and referenced, making the output a DAG rather
+   than a copy of the Stayman answers under every auction that asks.
 
 3. **Depth is bounded** by the auction finishing (three passes) and by
    `max-depth` as a backstop.
 
-Seats alternate ours/theirs by parity (0 and 2 are ours, 1 and 3 theirs), so
-the recursion strictly alternates `_expand_ours` and `_expand_theirs`. A `then`
-on one of our calls names the block for our side's *next* turn, two seats on;
-it is carried across the intervening opponent seat as `pending`. That is the
-mechanism that keeps the opponent layer explicit without the author ever
-writing one — the 4,332 content-free `(pass)` rows in the old corpus.
+Every seat goes through `_expand_seat`. Both partnerships play the same system,
+so at each position the compiler asks which `on` situation the state is in
+(`_dispatch`) and applies that rule set, whichever side is to call. The
+opponents' calls, passes included, come out of the same rules — no author ever
+writes an opponent layer.
 
 Proof obligations, all exact over the 21,280 hand classes:
 
-  * *satisfiable* — a call's own promise, conjoined with everything that seat
-    has already shown, must admit at least one hand. Otherwise the node is
-    unreachable and the compiler errors instead of emitting it. (Audit D2.)
+  * *satisfiable* — a rule's own constraint must admit at least one hand, or
+    the compiler errors. A rule that contradicts what its seat has already
+    shown is skipped at that position; `cover` catches any hands the skip
+    leaves without a call.
   * *total* — where a rule set declares `cover`, its branches must account for
     every hand that can reach the position, intersected with the set's
-    `domain`. Failure prints witness hands. (Audit D3.)
+    `domain`. Failure prints witness hands.
   * *disjoint* — two sibling rules matching the same hand at equal priority is
-    reported, since file order is not a bidding rule. (Audit D4.)
+    reported, since file order is not a bidding rule.
 """
 
 from __future__ import annotations
@@ -238,8 +237,6 @@ class Expander:
             lines.append(f"              e.g. {paths[0]}")
         return "\n".join(lines)
 
-    # -- rule set resolution ---------------------------------------------
-
     # -- situation dispatch ------------------------------------------------
 
     def _guards(self) -> list[tuple[Guard, RuleSet]]:
@@ -258,8 +255,8 @@ class Expander:
     def _dispatch(self, st: State) -> RuleSet | None:
         """The rule set describing this position, or None if none does.
 
-        This is what replaces wiring a continuation onto every rule. Nothing
-        names a successor; the compiler asks which situation the position is in.
+        Nothing names a successor; the compiler asks which situation the
+        position is in.
         """
         best: list[tuple[Guard, RuleSet, dict[str, str]]] = []
         best_spec = -1
@@ -310,10 +307,10 @@ class Expander:
                 continue
             for inv in r.use:
                 if inv.name in seen:
-                    self.error(f"`use` cycle: {' -> '.join(seen + (inv.name,))}", inv.loc)
+                    self.error(f"`use` cycle: {' -> '.join((*seen, inv.name))}", inv.loc)
                     continue
                 sub = self._resolve(inv)
-                for child in self._splice(sub, seen + (inv.name,)):
+                for child in self._splice(sub, (*seen, inv.name)):
                     out.append(self._contextualise(child, sub.trump or rs.trump, sub.domain))
         return out
 
@@ -385,16 +382,14 @@ class Expander:
             self._record_gap(st)
         return ids
 
-    # -- our side --------------------------------------------------------
+    # -- gaps and seats ---------------------------------------------------
 
     def _record_gap(self, st: State) -> None:
         """This position has no continuation, so no node is emitted below it.
 
         The auction simply stops here and the gap is recorded. Nothing is
-        invented: an earlier version emitted a `pass` meaning "nothing further
-        described", which shipped a guess as advice, inflated the graph by more
-        than half, and converted this diagnostic into something that looked like
-        content.
+        invented: a placeholder `pass` would ship a guess as advice and make
+        this diagnostic indistinguishable from content.
 
         A gap after a *forcing* call is worse than one after a natural stopping
         point — the auction cannot legitimately end there — so the signature
@@ -775,7 +770,7 @@ class Expander:
 
         A deliberately small, fixed vocabulary: the value of guarding on state
         is that the rule stays readable, so arbitrary expressions are not
-        allowed. Anything richer belongs in a `py` predicate on the hand.
+        allowed.
         """
         return all(self._clause_holds(c.strip(), st) for c in guard.split(",") if c.strip())
 

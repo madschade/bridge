@@ -1,10 +1,7 @@
 # ===========================================================================
 # Advancing — partner came in, now what
 # ===========================================================================
-# The advancer is the overcaller's partner, and the role had no rules at all
-# until now: every auction where our side competed and the opponents then spoke
-# died one call later. It is the second-largest hole in the system by severed
-# subtree, after the takeout double.
+# The advancer is the overcaller's partner.
 #
 # Advancing is not responding. Partner's overcall is a wide, shapely range made
 # under pressure, not a 13-21 opening, so a raise is competitive rather than
@@ -94,8 +91,8 @@ ladder advance-new-suit(V, T, O, prio)
 
 
 # --- partner's overcall got doubled ----------------------------------------
-# The position the system used to die in: `1S P 2S 3C X` and everything like it.
-# Our side has bid, the opponents doubled it, and it is our turn again.
+# `1S P 2S 3C X` and everything like it: our side has bid, the opponents doubled
+# it, and it is our turn again.
 #
 # `our-calls >=1` is what separates this from the block above: on our first turn
 # the double barely changes the answer, but once we have already passed, the

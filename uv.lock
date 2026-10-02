@@ -2,10 +2,24 @@ version = 1
 revision = 3
 requires-python = ">=3.12"
 
+[manifest]
+members = [
+    "bidc",
+    "bridge",
+]
+
 [[package]]
 name = "bidc"
 version = "0.1.0"
-source = { editable = "." }
+source = { editable = "bid" }
+
+[[package]]
+name = "bridge"
+version = "0.1.0"
+source = { virtual = "." }
+dependencies = [
+    { name = "bidc" },
+]
 
 [package.dev-dependencies]
 dev = [
@@ -14,6 +28,7 @@ dev = [
 ]
 
 [package.metadata]
+requires-dist = [{ name = "bidc", editable = "bid" }]
 
 [package.metadata.requires-dev]
 dev = [

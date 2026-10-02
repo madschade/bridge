@@ -5,12 +5,13 @@
 #
 # The whole system is defined here and in the sibling .bid files. Nothing is
 # enumerated per-auction: `bidc check` walks every legal call at every
-# reachable position and demands a rule for it, so a gap is a compile error.
+# reachable position and asks the rules what it means. A position no situation
+# describes is reported as a gap.
 
 system sayc
   name Standard American Yellow Card
   summary Five-card majors, strong 1NT (15-17), strong artificial 2C,
-          weak two-bids, Stayman and Jacoby transfers, Blackwood.
+          weak two-bids, Stayman and Jacoby transfers.
   max-depth 16
 
 # --- shorthands ------------------------------------------------------------
@@ -20,8 +21,9 @@ system sayc
 
 # NOTE (modelling limit): a `Hand` is HCP plus four suit lengths, so "at most
 # one doubleton" is not expressible. This admits 5-4-2-2, which a purist opens
-# as unbalanced. Closing the gap means adding a `doubletons` range to
-# HandConstraint and three lines to handMatches; see README "Modelling limits".
+# as unbalanced. See README "Modelling limits".
+# TODO: add a `doubletons` range to HandConstraint and handMatches, then exclude
+# 5-4-2-2 here.
 def balanced     short 2+, C<=5, D<=5, H<=5, S<=5
 def long-suit    C 6+ | D 6+ | H 6+ | S 6+
 def five-major   H 5+ | S 5+

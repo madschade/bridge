@@ -8,9 +8,9 @@
     bidc editor install     .bid syntax highlighting for VS Code (or --editor cursor, ...)
 
 `check` is the gate. Every proof obligation in the language is enforced there,
-so a green `check` means: every reachable position has a rule, every `cover` is
-total, every `else` is exactly its siblings' complement, and no node promises
-something its own seat has already denied.
+so a green `check` means: every `cover` is total, every `else` is exactly its
+siblings' complement, and no rule is self-contradictory. Positions no situation
+describes are reported as a warning, not an error.
 """
 
 from __future__ import annotations
@@ -134,7 +134,7 @@ def cmd_check(args) -> int:
     code = 0
     for src in systems:
         _label(src, len(systems) > 1, not args.no_colour)
-        program, graph = build(src)
+        _program, graph = build(src)
         code |= report(graph, colour=not args.no_colour)
         if args.strict and graph.warnings:
             print("strict: warnings are errors")
@@ -155,8 +155,8 @@ def cmd_build(args) -> int:
         if failed and not args.force:
             print("\nnot writing artifacts (compile errors). --force to write anyway.")
             continue
-        # One directory per system, named by its id, so the app can import
-        # `bidding/out/<id>/bids.json` and the registry key matches.
+        # One directory per system, named by its id, so `out/<id>/` matches the
+        # app's registry key.
         out = args.out / program.system_id
         stats = write_all(
             graph,
@@ -248,7 +248,7 @@ def cmd_explain(args) -> int:
     """Walk the graph to one position and show what the system says there."""
     from .calls import parse_path
 
-    program, graph = build(_one_system(args))
+    _program, graph = build(_one_system(args))
     target = args.auction.replace("-", "/").upper().replace("NT", "N")
     want = parse_path(target) if target else None
 
@@ -279,10 +279,9 @@ def cmd_explain(args) -> int:
         print()
 
     if not level:
-        # "No children" and "the auction ended" are different facts, and printing
-        # the second for the first is the diagnostic lying: it dresses a hole in
-        # the system up as a legitimate stopping point, which is exactly the
-        # defect the placeholder `pass` rows used to cause in the data.
+        # "No children" and "the auction ended" are different facts. Printing the
+        # second for the first would dress a hole in the system up as a
+        # legitimate stopping point.
         if want is not None and want.finished:
             print(f"{DIM}the auction ends here{OFF}")
         else:

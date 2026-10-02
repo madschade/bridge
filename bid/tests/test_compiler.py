@@ -2,7 +2,7 @@
 
 What is worth pinning down here is that the proof obligations actually fail when
 they should. A compiler whose `cover` check silently passes is worse than no
-check, because it converts an unproven corpus into a trusted one.
+check, because it converts an unproven system into a trusted one.
 """
 
 from __future__ import annotations
@@ -34,9 +34,8 @@ def compile_with_expander(src: str):
 # --- the universe ---------------------------------------------------------
 
 
-def test_universe_matches_the_audit():
-    """560 shapes x 38 HCP values. The existing corpus audit uses the same
-    number, so a mismatch here would mean one of the two is wrong."""
+def test_universe_size():
+    """560 shapes x 38 HCP values = 21,280 hand classes."""
     assert n_shapes() == 560
     assert n_classes() == 21_280
 
@@ -149,10 +148,10 @@ def test_a_narrowing_rule_cannot_export_as_an_empty_one():
 def test_prose_wraps_even_when_a_line_starts_with_a_keyword():
     """Prose is English and will collide with every keyword eventually.
 
-    The continuation rule is decided by position, never by the first word. An
-    earlier version checked the word and silently dropped the rest of any
-    sentence beginning "open the higher…", "if the overcall…", "then partner…".
-    The only symptom was a `why` that stopped mid-clause.
+    The continuation rule is decided by position, never by the first word, so a
+    sentence wrapping onto "open the higher…", "if the overcall…" or "then
+    partner…" stays whole. Getting this wrong shows only as a `why` that stops
+    mid-clause.
     """
     from bidc.lines import read_nodes
 
@@ -196,8 +195,8 @@ open
 def test_compiled_prose_is_never_truncated(sayc):
     """Across the real system: every `why` ends in sentence punctuation.
 
-    A truncated sentence is the only visible symptom of a line-reader bug, so it
-    is worth asserting over the whole corpus rather than on one example.
+    A truncated sentence is the only visible symptom of a line-reader fault, so
+    it is worth asserting over the whole system rather than on one example.
     """
     bad = [
         (n.sample_path, n.why[-40:])
@@ -446,9 +445,9 @@ def test_a_binding_substitutes_into_calls_and_prose():
 def test_an_undescribed_position_emits_no_node():
     """Where no situation applies, nothing is written and the gap is recorded.
 
-    An earlier version emitted a `pass` node instead. That shipped a guess as
-    advice, more than doubled the graph, and turned the one diagnostic that
-    locates missing work into something indistinguishable from content.
+    A placeholder `pass` node would ship a guess as advice and turn the one
+    diagnostic that locates missing work into something indistinguishable from
+    content.
     """
     g, ex = compile_with_expander("""
 open
@@ -474,7 +473,7 @@ on advancer
 def test_a_gap_after_a_forcing_call_is_ranked_first():
     """Both are gaps, but an auction cannot legitimately end on a forcing bid, so
     that one has to be the first thing the report shows."""
-    g, ex = compile_with_expander("""
+    g, _ex = compile_with_expander("""
 open
   1C  hcp 13+, C 3+
   pass any   priority -1
@@ -520,9 +519,9 @@ def test_an_obligation_belongs_to_a_side_not_to_the_next_seat():
     them.
 
     So the obligation has to survive that opponent's pass — otherwise `1C P 1S P`
-    leaves opener looking at a forcing response with no obligation to answer it,
-    which is the defect that let the old data pass out a forcing bid. A bid or
-    double by the opponents is different: it changes the situation and releases us.
+    leaves opener looking at a forcing response with no obligation to answer it.
+    A bid or double by the opponents is different: it changes the situation and
+    releases us.
     """
     from bidc.calls import parse_path
     from bidc.state import Force, State
@@ -590,9 +589,7 @@ on advancer
 def test_the_graph_holds_only_calls_the_system_makes():
     """A call no hand produces is not part of the system, so it is not a node.
 
-    The graph is the system; explaining a call outside it is a lookup against
-    the `wrong` pattern table, which answers for any position without storing
-    anything per position."""
+    The graph is the system, and a legal call outside it has no node."""
     g = compile_src(MINIMAL)
     assert {n.kind for n in g.nodes.values()} <= {"system", "opponent"}
     # 1NT and pass, not all 36 legal openings.
@@ -619,6 +616,9 @@ def test_the_dag_is_smaller_than_its_path_expansion():
 def test_deck_size_bounds_what_a_seat_can_hold():
     """Opposite a 15+ opening a seat cannot hold more than 25, so `cover` must
     not demand a rule for a 30-count."""
+    # TODO: `block resp` is only reachable through `then`, which the expander
+    # does not follow, so this assertion holds vacuously. Rewrite the fixture
+    # with an `on responder, partner-opened 1NT` situation.
     g = compile_src("""
 open
   1NT  hcp 15-17, short 2+, H<=4, S<=4   then resp
@@ -675,12 +675,10 @@ on advancer
 def test_the_condition_vocabulary_is_read_off_the_matcher():
     """`vocabulary()` must come from `_clause`'s own patterns.
 
-    It replaced a list written out by hand next to the match, which was a second
-    copy of the vocabulary with nothing keeping it honest: a keyword added to the
-    match but not to the list would make the compiler tell an author that a
-    condition it does support is unknown. Asserting against a literal list here
-    would just move that copy into the tests, so this asserts the *property*
-    instead — every condition the matcher answers is in the list.
+    A list written out by hand next to the match would be a second copy of the
+    vocabulary with nothing keeping it honest. Asserting against a literal list
+    here would just move that copy into the tests, so this asserts the
+    *property* instead — every condition the matcher answers is in the list.
     """
     from bidc.situation import _ROLES, Matcher, parse_guard, vocabulary
 

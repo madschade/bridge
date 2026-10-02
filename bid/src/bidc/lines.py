@@ -83,40 +83,6 @@ def strip_comment(line: str) -> str:
 #: keeps the indentation structure unambiguous everywhere else.
 PROSE_KEYWORDS = frozenset({"why", "shows", "denies", "summary", "instruction", "name", "note"})
 
-#: Every word that can begin a body line. Kept for diagnostics; the reader no
-#: longer consults it to decide what is a continuation.
-ATTRIBUTE_KEYWORDS = frozenset(
-    {
-        "shows",
-        "denies",
-        "why",
-        "then",
-        "contested",
-        "use",
-        "if",
-        "where",
-        "when",
-        "alias",
-        "instruction",
-        "priority",
-        "forcing",
-        "asking",
-        "agree",
-        "sets",
-        "cover",
-        "else",
-        "domain",
-        "trump",
-        "note",
-        "name",
-        "summary",
-        "max-depth",
-    }
-)
-
-#: Declaration keywords, which likewise never continue prose.
-DECL_KEYWORDS = frozenset({"system", "def", "ladder", "block", "open", "import"})
-
 
 def read_nodes(text: str, filename: str) -> list[Node]:
     """Parse source text into a forest of `Node`s keyed by indentation."""
@@ -151,23 +117,16 @@ def read_nodes(text: str, filename: str) -> list[Node]:
     return roots
 
 
-#: Body attributes that take no value at all, so a line consisting only of one
-#: is an attribute rather than the start of prose.
-BARE_KEYWORDS = frozenset({"cover", "else"})
-
-
 def _is_continuation(last: Node, content: str) -> bool:
     """Is `content` a wrapped continuation of `last`?
 
     Only when `last` *begins* with a prose keyword — a dedicated `why` / `shows`
     line — and `content` is indented deeper than it.
 
-    Deliberately decided by position alone, never by `content`'s first word. An
-    earlier version rejected a continuation whose first word happened to be a
-    keyword, which silently truncated any sentence beginning "open the higher…",
-    "if the overcall…", "then partner…", or "trump shortness…". Prose is English;
-    it will collide with every keyword eventually, so the grammar must not look
-    at it.
+    Deliberately decided by position alone, never by `content`'s first word.
+    Prose is English and will collide with every keyword eventually — "open the
+    higher…", "if the overcall…", "then partner…", "trump shortness…" — so the
+    grammar must not look at it.
 
     The cost is that an *inline* prose attribute cannot wrap:
 
