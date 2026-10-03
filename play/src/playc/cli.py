@@ -1,0 +1,206 @@
+"""`playc` — the command line. Each command is described by its argparse help."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from pathlib import Path
+
+from . import editor
+from .cards import SEATS, hand_pbn, partner, random_deal
+from .compile import Compiled, compile_strategy, discover, to_json
+from .conformance import generate, verify
+from .engine import Contract, Table
+from .lines import SourceError
+from .rng import Rng
+from .runtime import Bot, BotSeat, Decision, LoadError
+
+ROOT = Path(__file__).resolve().parents[2]
+#: One directory per strategy, `strategies/<id>/*.play`, each compiled to its
+#: own `out/<id>/`.
+DEFAULT_SRC = ROOT / "strategies"
+DEFAULT_OUT = ROOT / "out"
+
+
+def _compile(src: Path, sid: str) -> Compiled:
+    compiled = compile_strategy(src, sid)
+    for d in compiled.diagnostics:
+        print(d.render(), file=sys.stderr)
+    return compiled
+
+
+def _ids(args) -> list[str]:
+    return [args.strategy] if getattr(args, "strategy", None) else discover(args.src)
+
+
+def cmd_check(args) -> int:
+    code = 0
+    for sid in _ids(args):
+        compiled = _compile(args.src, sid)
+        failed = compiled.errors or (args.strict and compiled.warnings)
+        status = "FAIL" if failed else "PASS"
+        print(
+            f"{status}  {sid}: {len(compiled.errors)} error(s), {len(compiled.warnings)} warning(s)"
+        )
+        code |= 1 if failed else 0
+    return code
+
+
+def cmd_build(args) -> int:
+    code = 0
+    for sid in _ids(args):
+        compiled = _compile(args.src, sid)
+        if compiled.errors:
+            print(f"FAIL  {sid}: not written")
+            code = 1
+            continue
+        out = args.out / sid
+        out.mkdir(parents=True, exist_ok=True)
+        data = to_json(compiled)
+        (out / "strategy.json").write_text(json.dumps(data, indent=2) + "\n")
+        cases = generate(Bot(data), seed=args.seed)
+        (out / "conformance.json").write_text(json.dumps(cases, indent=1) + "\n")
+        print(f"wrote {out}/: strategy.json, conformance.json ({len(cases['cases'])} cases)")
+    return code
+
+
+def cmd_conform(args) -> int:
+    code = 0
+    for d in sorted(p for p in args.out.iterdir() if (p / "conformance.json").exists()):
+        if args.strategy and d.name != args.strategy:
+            continue
+        bot = Bot(json.loads((d / "strategy.json").read_text()))
+        problems = verify(bot, json.loads((d / "conformance.json").read_text()))
+        for p in problems:
+            print(f"  {p}")
+        print(f"{'FAIL' if problems else 'PASS'}  {d.name}: {len(problems)} mismatch(es)")
+        code |= 1 if problems else 0
+    return code
+
+
+def _bot(src: Path, sid: str) -> Bot:
+    compiled = _compile(src, sid)
+    if compiled.errors:
+        raise SourceError(None, f"strategy {sid!r} does not compile")
+    return Bot(to_json(compiled))
+
+
+def cmd_play(args) -> int:
+    ns = _bot(args.src, args.ns)
+    ew = _bot(args.src, args.ew or args.ns)
+    contract = Contract.parse(args.contract, args.declarer)
+    rng = Rng(args.seed)
+    made = total = 0
+    print(f"{contract}: NS {ns.id}, EW {ew.id}, {args.deals} deal(s), seed {args.seed}")
+    for n in range(1, args.deals + 1):
+        table = Table(random_deal(rng), contract)
+        seats = {s: BotSeat(ns if s in "NS" else ew, rng.fork()) for s in SEATS}
+        if args.show:
+            _show_hands(table)
+        while not table.done:
+            seat = seats[table.player]
+            to_play = table.to_play
+            card = seat.choose(table.view(table.player, seat.visibility))
+            if args.show:
+                _show_decision(table, to_play, seat.last)
+            table.apply(card)
+        tricks = table.won_by("declarer")
+        made += tricks >= contract.tricks_needed
+        total += tricks
+        print(f"{n:4}  {tricks:2} tricks  {_result(tricks, contract):>4}")
+    print(f"made {made}/{args.deals}  ·  average {total / args.deals:.2f} tricks")
+    return 0
+
+
+def _result(tricks: int, contract: Contract) -> str:
+    diff = tricks - contract.tricks_needed
+    return "=" if diff == 0 else f"+{diff}" if diff > 0 else str(diff)
+
+
+def _show_hands(table: Table) -> None:
+    declarer = table.contract.declarer
+    for s in SEATS:
+        role = "declarer" if s == declarer else "dummy" if s == partner(declarer) else ""
+        print(f"      {s} {hand_pbn(table.deal[s]):<20} {role}")
+
+
+def _show_decision(table: Table, to_play: str, d: Decision) -> None:
+    """One card, the rule that chose it, and what it weighed."""
+    trick = len(table.tricks) + 1
+    head = f"{trick:2}." if not table.current.cards else "   "
+    line = f"      {head} {to_play} {d.card}  {d.at}"
+    if d.why:
+        line += f"  {d.why}"
+    print(line)
+    if len(d.values) > 1:
+        weighed = "  ".join(f"{c} {v:g}" for c, v in sorted(d.values.items(), key=lambda x: -x[1]))
+        print(f"             weighed: {weighed}")
+
+
+def cmd_editor_install(args) -> int:
+    print(editor.install(args.editor, args.extensions_dir, copy=args.copy))
+    return 0
+
+
+def cmd_editor_uninstall(args) -> int:
+    print(editor.uninstall(args.editor, args.extensions_dir))
+    return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(prog="playc", description="compile bridge card-play strategies")
+    ap.add_argument("--src", type=Path, default=DEFAULT_SRC, help="strategies directory")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+
+    c = sub.add_parser("check", help="compile and report; non-zero exit on error")
+    c.add_argument("strategy", nargs="?", help="one strategy; every one when omitted")
+    c.add_argument("--strict", action="store_true", help="treat warnings as errors")
+    c.set_defaults(fn=cmd_check)
+
+    b = sub.add_parser("build", help="write out/<id>/strategy.json and conformance.json")
+    b.add_argument("strategy", nargs="?", help="one strategy; every one when omitted")
+    b.add_argument("--out", type=Path, default=DEFAULT_OUT)
+    b.add_argument("--seed", type=int, default=1, help="seed for the conformance cases")
+    b.set_defaults(fn=cmd_build)
+
+    k = sub.add_parser("conform", help="check this runtime against the built conformance cases")
+    k.add_argument("strategy", nargs="?", help="one strategy; every one when omitted")
+    k.add_argument("--out", type=Path, default=DEFAULT_OUT)
+    k.set_defaults(fn=cmd_conform)
+
+    p = sub.add_parser("play", help="play random deals with strategies in the four seats")
+    p.add_argument("ns", help="strategy for North-South")
+    p.add_argument(
+        "ew", nargs="?", help="strategy for East-West; the same as North-South when omitted"
+    )
+    p.add_argument("--contract", default="3N", help="e.g. 3N, 4S, 4SX")
+    p.add_argument("--declarer", default="S", choices=list(SEATS))
+    p.add_argument("--deals", type=int, default=10)
+    p.add_argument("--seed", type=int, default=1)
+    p.add_argument("--show", action="store_true", help="print each deal and its tricks")
+    p.set_defaults(fn=cmd_play)
+
+    ed = sub.add_parser("editor", help="install .play syntax highlighting into an editor")
+    ed_sub = ed.add_subparsers(dest="editor_cmd", required=True)
+    for name, fn, text in (
+        ("install", cmd_editor_install, "link (or --copy) the extension into the editor"),
+        ("uninstall", cmd_editor_uninstall, "remove the extension from the editor"),
+    ):
+        e = ed_sub.add_parser(name, help=text)
+        e.add_argument("--editor", choices=sorted(editor.EDITOR_DIRS), default="vscode")
+        e.add_argument("--extensions-dir", type=Path, help="override the extensions directory")
+        if name == "install":
+            e.add_argument("--copy", action="store_true", help="copy instead of symlinking")
+        e.set_defaults(fn=fn)
+
+    args = ap.parse_args(argv)
+    try:
+        return args.fn(args)
+    except (SourceError, LoadError) as exc:
+        print(exc.render() if isinstance(exc, SourceError) else f"error: {exc}", file=sys.stderr)
+        return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

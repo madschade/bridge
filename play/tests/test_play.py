@@ -1,0 +1,494 @@
+"""Tests for the engine's laws, the language, the compiler's proofs and the
+runtime's contract.
+
+The proofs matter most: a coverage or look-ahead check that passes when it
+should fail turns an unsound strategy into a trusted one.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+from pathlib import Path
+
+import pytest
+
+from playc import facts
+from playc.cards import SEATS, parse_deal, random_deal
+from playc.compile import Compiled, cells, check, compile_strategy, discover, resolve, to_json
+from playc.conformance import generate, verify
+from playc.engine import Contract, PlayError, Table, Trick, View, Visibility
+from playc.facts import sample_deal, situation, voids
+from playc.lang import CLAUSES, parse_strategy
+from playc.lines import SourceError, read_nodes
+from playc.rng import Rng
+from playc.runtime import Bot, BotSeat, play_out
+
+STRATEGIES = Path(__file__).resolve().parents[1] / "strategies"
+
+DEAL = parse_deal("N:AKQJ.AKQ.AKQ.AKQ 432.432.432.5432 T98.T98.T98.T987 765.J765.J765.J6")
+
+
+def strategy(src: str):
+    s = parse_strategy([read_nodes(src, "t.play")])
+    s.visibility = s.visibility or Visibility.SEAT
+    return s
+
+
+def errors(src: str) -> list[str]:
+    return [d.message for d in check(strategy(src)) if d.level == "error"]
+
+
+def bot(src: str) -> Bot:
+    s = strategy(src)
+    assert not [d for d in check(s) if d.level == "error"]
+    return Bot(to_json(Compiled(s, {s.id: s})))
+
+
+def shipped(sid: str) -> Bot:
+    return Bot(to_json(compile_strategy(STRATEGIES, sid)))
+
+
+# --- the engine --------------------------------------------------------------
+
+
+def test_must_follow_suit():
+    t = Table(DEAL, Contract.parse("3N", "S"))
+    t.apply("H5")  # West leads
+    with pytest.raises(PlayError):
+        t.apply("SA")  # North holds hearts
+
+
+def test_leader_is_left_of_declarer():
+    t = Table(DEAL, Contract.parse("3N", "S"))
+    assert t.to_play == "W"
+
+
+def test_trump_wins_and_winner_leads():
+    trick = Trick("N", ("HA", "S2", "HK", "HQ"))
+    assert trick.winner("S") == ("E", "S2")
+    assert trick.winner(None) == ("N", "HA")
+
+
+def test_declarer_chooses_for_dummy():
+    t = Table(DEAL, Contract.parse("3N", "S"))
+    t.apply("H5")  # West leads
+    assert t.to_play == "N" and t.player == "S"
+    with pytest.raises(PlayError):
+        t.view("N")
+
+
+def test_seat_view_hides_hands_and_shows_dummy_after_the_lead():
+    t = Table(DEAL, Contract.parse("3N", "S"))
+    assert set(t.view("W").hands) == {"W"}
+    t.apply("H5")
+    v = t.view("S")
+    assert set(v.hands) == {"N", "S"}
+    assert v.to_play == "N"
+    assert set(t.view("S", Visibility.ALL).hands) == set(SEATS)
+
+
+def test_log_replays_to_the_same_table():
+    t = Table(random_deal(Rng(3)), Contract.parse("4S", "N"))
+    rng = Rng(9)
+    for _ in range(30):
+        t.apply(rng.choice(t.legal()))
+    again = Table.from_log(json.loads(json.dumps(t.to_log())))
+    assert again.view(again.player, Visibility.ALL) == t.view(t.player, Visibility.ALL)
+
+
+def test_view_round_trips_through_json():
+    t = Table(DEAL, Contract.parse("3N", "S"))
+    t.apply("H5")
+    v = t.view("S")
+    assert View.from_json(json.loads(json.dumps(v.to_json()))) == v
+
+
+# --- the generator ---------------------------------------------------------
+
+
+def test_rng_is_splitmix64():
+    # The reference SplitMix64 output for seed 0.
+    assert Rng(0).next_u64() == 0xE220A8397B1DCDAF
+
+
+# --- facts -------------------------------------------------------------------
+
+
+def view_after(*cards: str, contract: str = "3N", player_vis=Visibility.SEAT) -> View:
+    t = Table(DEAL, Contract.parse(contract, "S"))
+    for c in cards:
+        t.apply(c)
+    return t.view(t.player, player_vis)
+
+
+def test_masters_are_the_highest_unplayed_of_their_suit():
+    v = view_after("H5", "HA", "H2", "H8")  # N wins, N to lead; S sees N and S
+    assert facts.masters(v, set(v.hand)) == {"SA", "HK", "DA", "CA"}
+
+
+def test_heading_finds_runs():
+    assert facts.heading({"SK", "SQ", "SJ", "S2", "HQ", "HJ"}, 3) == {"SK"}
+
+
+def test_could_hold_respects_voids():
+    # West leads clubs, North wins three rounds, and West shows out on the third.
+    v = view_after("CJ", "CA", "C2", "C7", "CK", "C3", "C8", "C6", "CQ", "C4", "C9", "S5")
+    assert v.player == "S" and v.to_play == "N"
+    assert not any(c[0] == "C" for c in facts.could_hold(v, "W"))
+    assert "C5" in facts.could_hold(v, "E")
+    assert facts.could_hold(v, "N") == set(v.hands["N"])
+
+
+# --- sampling ----------------------------------------------------------------
+
+
+def test_samples_respect_shown_out_suits():
+    t = Table(DEAL, Contract.parse("3N", "S"))
+    for card in ("H5", "HA", "H2", "H8", "CA", "C2", "C7", "CJ", "SA"):
+        t.apply(card)
+    v = t.view("E")
+    for i in range(30):
+        deal = sample_deal(v, Rng(i))
+        assert all(len(deal[s]) == len(t.remaining[s]) for s in SEATS)
+        assert deal["E"] == v.hands["E"]
+        assert {c for h in deal.values() for c in h} == {c for h in t.remaining.values() for c in h}
+
+
+def test_voids_are_read_from_the_play():
+    v = View(
+        Contract.parse("4S", "S"),
+        "N",
+        "S",
+        Visibility.SEAT,
+        {},
+        (Trick("W", ("HA", "C2", "H3", "H4")),),
+        Trick("W"),
+        0,
+        1,
+    )
+    assert voids(v)["N"] == {"H"}
+
+
+# --- the language ------------------------------------------------------------
+
+
+def test_expressions_parse_to_what_was_written():
+    s = strategy("""
+strategy t
+def contest   not partner-winning, any legal winning
+on any
+  play 4th highest hand in longest-side when count hand in longest-side >= 4, contest
+  play lowest legal else
+""")
+    rule = s.situations[0].rules[0]
+    assert rule.cards == {
+        "pick": "highest",
+        "n": 4,
+        "of": {"in": {"suit": "longest-side"}, "of": {"set": "hand"}},
+    }
+    assert rule.when == {
+        "and": [
+            {
+                "cmp": ">=",
+                "args": [
+                    {"count": {"in": {"suit": "longest-side"}, "of": {"set": "hand"}}},
+                    {"num": 4},
+                ],
+            },
+            {
+                "and": [
+                    {"not": {"test": "partner-winning"}},
+                    {"any": {"filter": "winning", "of": {"set": "legal"}}},
+                ]
+            },
+        ]
+    }
+
+
+def test_defs_can_name_cards_numbers_and_tests():
+    s = strategy("""
+strategy t
+def low-side   lowest hand in longest-side
+def sure       count ours masters
+def keen       sure >= 2
+on any
+  play low-side when keen
+  play lowest legal else
+""")
+    rule = s.situations[0].rules[0]
+    assert rule.cards["pick"] == "lowest"
+    assert rule.when["cmp"] == ">=" and rule.when["args"][0] == {
+        "count": {"filter": "masters", "of": {"set": "ours"}}
+    }
+
+
+def test_it_only_after_maximizing():
+    with pytest.raises(SourceError, match="card being judged"):
+        strategy("strategy t\non any\n  play legal when count it = 1 else\n")
+    strategy("strategy t\non any\n  play legal minimizing rank it else\n")
+
+
+def test_def_cycle_is_an_error():
+    with pytest.raises(SourceError, match="refers to itself"):
+        strategy("strategy t\ndef a   b\ndef b   a\non any\n  play legal else\n")
+
+
+def test_unknown_words_fail_to_parse():
+    for line, match in (
+        ("play bestest legal else", "expected a set of cards"),
+        ("play legal in purple", "expected a suit"),
+        ("play legal when lucky", "expected a number"),
+        ("play legal when count hand", "expected a comparison"),
+        ("play legal chance 120%", "percentage"),
+        ("play legal sometimes", "unexpected"),
+    ):
+        with pytest.raises(SourceError, match=match):
+            strategy(f"strategy t\non any\n  {line}\n")
+    with pytest.raises(SourceError, match="unknown situation"):
+        strategy("strategy t\non dummy\n  play legal else\n")
+
+
+def test_else_must_always_produce_a_card():
+    with pytest.raises(SourceError, match="always produce a card"):
+        strategy("strategy t\non any\n  play lowest legal in led else\n")
+    with pytest.raises(SourceError, match="always produce a card"):
+        strategy("strategy t\non any\n  play legal chance 50% else\n")
+
+
+def test_looking_ahead_needs_a_judgement():
+    with pytest.raises(SourceError, match="maximizing"):
+        strategy("strategy t\non any\n  play legal\n    looking ahead with t\n")
+
+
+# --- proofs ------------------------------------------------------------------
+
+
+def test_uncovered_turns_are_an_error():
+    msgs = errors("strategy t\non defender\n  play lowest legal else\n")
+    assert any("no rule always produces a card" in m and "declarer" in m for m in msgs)
+
+
+def test_guarded_filtered_and_chancy_rules_do_not_cover():
+    for rule in (
+        "play lowest legal when partner-winning",
+        "play lowest legal in led",
+        "play legal chance 90%",
+        "play 2nd lowest legal",
+    ):
+        assert any(
+            "no rule always produces a card" in m for m in errors(f"strategy t\non any\n  {rule}\n")
+        )
+
+
+def test_equally_specific_overlap_is_ambiguous():
+    msgs = errors("""
+strategy t
+on declarer
+  play lowest legal else
+on leading
+  play highest legal else
+on any
+  play lowest legal else
+""")
+    assert any("neither is more specific" in m for m in msgs)
+
+
+def test_rule_after_an_unconditional_one_is_unreachable():
+    msgs = errors("strategy t\non any\n  play lowest legal\n  play highest legal else\n")
+    assert any("unreachable" in m for m in msgs)
+
+
+def test_a_seat_strategy_must_imagine_before_looking_ahead():
+    src = (
+        "strategy t\non any\n  play legal maximizing tricks-for-us else\n    looking ahead with t\n"
+    )
+    assert any("cannot play on" in m for m in errors(src))
+    assert not errors(src + "    imagining 4 deals\n")
+    assert not errors(src.replace("strategy t\n", "strategy t\n  visibility all\n"))
+
+
+def test_look_ahead_must_name_a_strategy():
+    src = strategy(
+        "strategy t\n  visibility all\non any\n  play legal maximizing tricks-for-us else\n    looking ahead with nobody\n"
+    )
+    assert any("no strategy 'nobody'" in d.message for d in check(src, {"t"}))
+
+
+def test_every_turn_kind_is_a_cell():
+    # 2 roles x 4 positions x 2 denominations, plus the opening lead in each.
+    assert len(cells()) == 18
+
+
+# --- extends -----------------------------------------------------------------
+
+
+def test_child_inherits_defs_and_overrides_situations(tmp_path):
+    (tmp_path / "parent").mkdir()
+    (tmp_path / "parent" / "a.play").write_text("""
+strategy parent
+def low   lowest legal
+on any
+  play low else
+on leading
+  play highest legal else
+""")
+    (tmp_path / "child").mkdir()
+    (tmp_path / "child" / "a.play").write_text("""
+strategy child
+  extends parent
+on leading
+  play low when trick = 1
+  play legal else
+""")
+    s = resolve(tmp_path, "child")
+    assert [r.cards for sit in s.situations for r in sit.rules] == [
+        {"pick": "lowest", "n": 1, "of": {"set": "legal"}},
+        {"pick": "lowest", "n": 1, "of": {"set": "legal"}},
+        {"set": "legal"},
+    ]
+    assert not check(s)
+
+
+def test_extends_cycle_is_an_error(tmp_path):
+    for a, b in (("x", "y"), ("y", "x")):
+        (tmp_path / a).mkdir()
+        (tmp_path / a / "a.play").write_text(f"strategy {a}\n  extends {b}\n")
+    with pytest.raises(SourceError, match="loops"):
+        resolve(tmp_path, "x")
+
+
+# --- the runtime -------------------------------------------------------------
+
+
+def test_first_applicable_rule_wins_and_says_why():
+    b = bot("""
+strategy t
+on any
+  play highest legal in led
+    why High.
+  play lowest legal else
+""")
+    d = b.choose(view_after("H5"), Rng(0))  # North, following hearts
+    assert d.card == "HA" and d.why == "High."
+
+
+def test_maximizing_judges_every_candidate():
+    b = bot("strategy t\non any\n  play legal minimizing rank it else\n")
+    d = b.choose(view_after("H5"), Rng(0))
+    assert d.card == "HQ" and d.values == {"HQ": 12, "HK": 13, "HA": 14}
+
+
+def test_chance_follows_a_rule_that_share_of_the_time():
+    b = bot("strategy t\non any\n  play highest legal chance 25%\n  play lowest legal else\n")
+    v = view_after("H5")
+    highs = sum(b.choose(v, Rng(i)).card == "HA" for i in range(400))
+    assert 70 < highs < 130
+
+
+def _minimax(t: Table, us: str) -> int:
+    """Tricks `us` (a side) ends with when both sides play perfectly from here."""
+    if t.done:
+        return sum(1 for tr in t.tricks if side_of(tr.winner(t.contract.trump)[0]) == us)
+    results = []
+    for c in t.legal():
+        t.apply(c)
+        results.append(_minimax(t, us))
+        t.undo()
+    return max(results) if side_of(t.to_play) == us else min(results)
+
+
+def side_of(seat: str) -> str:
+    return "NS" if seat in "NS" else "EW"
+
+
+@pytest.mark.parametrize("seed", range(6))
+def test_double_dummy_looks_to_the_end_like_minimax(seed):
+    b = shipped("double-dummy")
+    t = Table(random_deal(Rng(seed)), Contract.parse(["3N", "4S", "5D"][seed % 3], "S"))
+    rng = Rng(seed + 100)
+    while len(t.tricks) < 10:  # three tricks left
+        t.apply(rng.choice(t.legal()))
+    for _ in range(seed % 4):  # and partway into the trick
+        t.apply(rng.choice(t.legal()))
+    d = b.choose(t.view(t.player, Visibility.ALL), Rng(0))
+    us = side_of(t.player)
+    for card, value in d.values.items():
+        t.apply(card)
+        assert value == _minimax(t, us), card
+        t.undo()
+    assert d.values[d.card] == _minimax(t, us)
+
+
+def test_situation_of_the_opening_lead():
+    t = Table(DEAL, Contract.parse("4H", "S"))
+    assert situation(t.view("W")) == {
+        "role": "defender",
+        "position": 1,
+        "denom": "trumps",
+        "opening": True,
+    }
+
+
+# --- the shipped strategies --------------------------------------------------
+
+
+@pytest.mark.parametrize("sid", discover(STRATEGIES))
+def test_shipped_strategies_compile_clean(sid):
+    assert not compile_strategy(STRATEGIES, sid).diagnostics
+
+
+@pytest.mark.parametrize("sid", ["random", "basic", "beginner"])
+def test_shipped_strategies_play_whole_hands(sid):
+    b = shipped(sid)
+    for n in range(5):
+        seats = {s: BotSeat(b, Rng(n * 4 + i)) for i, s in enumerate(SEATS)}
+        t = play_out(Table(random_deal(Rng(n)), Contract.parse("4S", "S")), seats)
+        assert t.done and t.won_by("declarer") + t.won_by("defenders") == 13
+
+
+@pytest.mark.parametrize("sid", ["random", "basic", "beginner", "rollout"])
+def test_conformance_round_trips(sid):
+    b = shipped(sid)
+    cases = json.loads(json.dumps(generate(b, deals=2, per_deal=3)))
+    assert cases["cases"] and not verify(b, cases)
+
+
+# --- the editor grammar ------------------------------------------------------
+
+
+def _words(rule: dict) -> set[str]:
+    text = json.dumps(rule)
+    return {w for g in re.findall(r"\(\?<!\[\\\\w-\]\)\(([^)]*)\)", text) for w in g.split("|")}
+
+
+def test_grammar_knows_exactly_the_language():
+    from playc.editor import GRAMMAR
+
+    repo = json.loads(GRAMMAR.read_text())["repository"]
+    assert _words(repo["situations"]) == set(CLAUSES)
+    assert _words(repo["sets"]) == {*facts.SETS, "possible", "it"}
+    assert _words(repo["filters"]) == {
+        *facts.PLAIN_FILTERS,
+        *facts.SUIT_FILTERS,
+        *facts.SET_FILTERS,
+        *facts.NUMBER_FILTERS,
+    }
+    assert _words(repo["picks"]) == set(facts.PICKS)
+    assert _words(repo["suits"]) == {*facts.SUITS_NAMED, "suit-of"}
+    assert _words(repo["numbers"]) == {*facts.NUMBERS, "count", "rank"}
+    assert _words(repo["tests"]) == set(facts.CONDITIONS)
+    assert _words(repo["seats"]) == set(facts.SEAT_WORDS)
+
+
+def test_editor_install_links_and_only_removes_its_own(tmp_path):
+    from playc import editor
+
+    editor.install("vscode", tmp_path)
+    dest = editor.target("vscode", tmp_path)
+    assert dest.is_symlink() and dest.resolve() == editor.EXTENSION.resolve()
+    editor.uninstall("vscode", tmp_path)
+    assert not dest.exists()
+    dest.mkdir()
+    with pytest.raises(SourceError, match="not this extension"):
+        editor.uninstall("vscode", tmp_path)

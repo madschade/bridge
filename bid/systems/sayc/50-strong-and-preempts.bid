@@ -79,18 +79,25 @@ on opener, we-opened 2C, our-calls 1, below-game, uncontested
 on responder, partner-opened weak-two as T, our-first-turn, uncontested
   cover
   trump {T}
-  2NT  hcp 15+, {T} <=2   priority 3   @ogust
+  2NT  hcp 15+, {T} <=2   priority 4   @feature-ask
     shows 15+ HCP; an enquiry
-    why   The only forcing bid over a weak two. It asks opener to describe the
-          suit quality and the range within 5-10.
-    asking ogust
-  4{T}  sp 14+, {T} 3+   priority 2
-    shows a fit and the values for game
+    why   The only forcing bid over a weak two. It asks whether opener is
+          maximum, and if so where the outside strength is — an ace or king in
+          a side suit, which is what tells a strong responder whether game
+          makes.
+    asking feature
+  # In SAYC a raise of a weak two is to play, possibly preemptive. So a raise is
+  # not an invitation: it is game values, or the level the fit can take
+  # (Law of Total Tricks — opener has six, so three trumps is nine, four is ten).
+  4{T}  sp 14+, {T} 3+ | {T} 4+, hcp <=13   priority 3
+    shows game values with a fit, or four+ {T:name} to preempt
+    why   To play. Either game makes, or ten trumps between the hands make the
+          four level the right place to stand against their contract.
     agree {T}
-  3{T}  sp 10-13, {T} 3+   priority 2
-    shows a fit; invitational
-    why   Raising the preempt is mostly obstructive: it takes away another level
-          while the partnership still has a known eight-card fit.
+  3{T}  {T} 3, hcp <=13   priority 2
+    shows three {T:name}; to play
+    why   To play, not an invitation: nine trumps between the hands, so the
+          three level is safe and takes another level away from the opponents.
     agree {T}
   3NT  hcp 16+, {T} <=2, balanced   priority 1
     shows 16+ HCP; balanced; no fit
@@ -100,6 +107,33 @@ on responder, partner-opened weak-two as T, our-first-turn, uncontested
     shows no reason to move
     why   A weak two is a finished description. Without a fit or a very strong
           hand there is nothing to add, and the preempt has already done its job.
+
+# Opener's answer to the feature ask (SAYC: minimum 5-8, so maximum 9-11). A
+# minimum rebids the suit; a maximum names a side suit holding an ace or king, or
+# bids 3NT without one. Honour placement is not in the hand model,
+# so the feature is a `note`: it documents the meaning and contributes nothing to
+# the proofs, and the matcher tells the feature suits apart only by priority (see
+# README, "Modelling limits").
+ladder feature(V, T, prio)
+  3{V}  hcp 9+, note "an ace or king in {V:name}"   priority {prio}   if {V} != {T}
+    shows a maximum weak two (9-11); an ace or king in {V:name}
+    why   The feature is what responder asked for: an outside honour is a trick
+          or a stopper, and it decides whether the long suit can be reached.
+
+on opener, we-opened weak-two as T, asking feature, uncontested
+  cover
+  3NT  hcp 9+, note "no outside ace or king"   priority 0
+    shows a maximum weak two with no feature
+    why   A maximum with nothing outside to show bids 3NT, and responder chooses
+          the contract from there.
+  3{T}  hcp <=8   priority 5
+    shows a minimum weak two
+    why   No maximum, so no feature to show: rebid the suit and let responder
+          decide from there.
+  use feature(V=S, T={T}, prio=4)
+  use feature(V=H, T={T}, prio=3)
+  use feature(V=D, T={T}, prio=2)
+  use feature(V=C, T={T}, prio=1)
 
 # --- after a three-level preempt -------------------------------------------
 

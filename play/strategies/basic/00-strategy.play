@@ -1,0 +1,64 @@
+strategy basic
+  name Basic
+  summary Textbook play from what a player at the table can see: lead from
+          sequences and long suits, cash sure winners, second hand low, third
+          hand high, cover an honour with an honour, win as cheaply as possible.
+  visibility seat
+
+# --- shorthands --------------------------------------------------------------
+
+# A trick worth spending a card on: partner is not already winning it, and
+# one of our cards would win it.
+def contest      not partner-winning, any legal winning
+
+# Holding none of the suit led.
+def void         no hand in led
+
+# A low card from a side suit, to throw when void rather than ruff.
+def discard      lowest legal not-in trumps
+
+# --- leads -------------------------------------------------------------------
+
+on opening-lead
+  play highest hand heading 3 honours
+    why Top of a solid sequence.
+  play 4th highest hand in longest-side when count hand in longest-side >= 4
+    why Fourth best from the longest side suit.
+  play lowest hand in longest-side
+    why Low from the longest side suit.
+  play lowest legal else
+    why Nothing better to do: play low.
+
+on leading
+  play highest hand masters
+    why Cash a sure winner.
+  play highest hand heading 3 honours
+    why Top of a solid sequence.
+  play lowest legal else
+    why Nothing better to do: play low.
+
+# --- following ---------------------------------------------------------------
+
+on second-hand
+  play lowest legal in led winning when contest, any led-card honours
+    why Cover an honour with an honour.
+  play discard when void
+    why Not following: throw a low side-suit card rather than ruff.
+  play lowest legal else
+    why Second hand low.
+
+on third-hand
+  play lowest legal winning when contest
+    why Third hand high, but no higher than needed.
+  play discard when void
+    why Not following: throw a low side-suit card rather than ruff.
+  play lowest legal else
+    why Nothing better to do: play low.
+
+on fourth-hand
+  play lowest legal winning when contest
+    why Win as cheaply as possible.
+  play discard when void
+    why Not following: throw a low side-suit card rather than ruff.
+  play lowest legal else
+    why Nothing better to do: play low.

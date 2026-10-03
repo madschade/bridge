@@ -1,0 +1,10 @@
+{
+  "comments": {
+    "lineComment": "#"
+  },
+  "indentationRules": {
+    "increaseIndentPattern": "^(strategy|on)\\b.*$|^\\s+play\\b.*$",
+    "decreaseIndentPattern": "^$"
+  },
+  "wordPattern": "[A-Za-z0-9_.-]+"
+}

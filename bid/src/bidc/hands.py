@@ -147,6 +147,91 @@ def hcp_ceiling_mask(max_hcp: int) -> int:
     return bits
 
 
+@cache
+def hcp_value_mask(hcp: int) -> int:
+    """Bitset of every hand class with exactly `hcp` high-card points."""
+    bits = 0
+    for i, hc in enumerate(universe()):
+        if hc.hcp == hcp:
+            bits |= 1 << i
+    return bits
+
+
+@cache
+def length_mask(suit: str, length: int) -> int:
+    """Bitset of every hand class with exactly `length` cards in `suit`."""
+    bits = 0
+    for i, hc in enumerate(universe()):
+        if hc.length(suit) == length:
+            bits |= 1 << i
+    return bits
+
+
+@dataclass(frozen=True, slots=True)
+class Bounds:
+    """What a set of hands is known to hold: the HCP range, the support-point
+    range in each suit, and the shortest each suit can be. Read off a mask, so it
+    is exact for that mask."""
+
+    min_hcp: int
+    max_hcp: int
+    min_length: tuple[tuple[str, int], ...]
+    #: (suit, min, max, median) support points with that suit as trump.
+    sp: tuple[tuple[str, int, int, int], ...]
+    #: The median HCP over the hand classes in the mask: the middle of the
+    #: range, robust to a few outlying shapes that stretch its ends.
+    mid_hcp: int = 0
+
+    def length(self, suit: str) -> int:
+        return dict(self.min_length)[suit]
+
+    def sp_range(self, trump: str) -> tuple[int, int]:
+        return next((lo, hi) for s, lo, hi, _ in self.sp if s == trump)
+
+    def sp_mid(self, trump: str) -> int:
+        return next(mid for s, _, _, mid in self.sp if s == trump)
+
+
+#: Support points run from 0 to 37 HCP plus 15 for two voids and a singleton.
+SP_VALUES = 53
+
+
+@cache
+def sp_value_mask(trump: str, value: int) -> int:
+    """Bitset of every hand class with exactly `value` support points in `trump`."""
+    bits = 0
+    for i, hc in enumerate(universe()):
+        if hc.support_points(trump) == value:
+            bits |= 1 << i
+    return bits
+
+
+@cache
+def bounds(mask: int) -> Bounds:
+    """The bounds of a non-empty mask, by testing it against the value masks."""
+    if mask == 0:
+        raise ValueError("bounds of an empty hand set")
+    hcp_counts = [(mask & hcp_value_mask(v)).bit_count() for v in range(HCP_VALUES)]
+    present = [v for v, n in enumerate(hcp_counts) if n]
+    lengths = tuple((s, next(n for n in range(14) if mask & length_mask(s, n))) for s in SUITS)
+    sp = []
+    for s in SUITS:
+        counts = [(mask & sp_value_mask(s, v)).bit_count() for v in range(SP_VALUES)]
+        values = [v for v, n in enumerate(counts) if n]
+        sp.append((s, values[0], values[-1], _median(counts)))
+    return Bounds(present[0], present[-1], lengths, tuple(sp), _median(hcp_counts))
+
+
+def _median(counts: list[int]) -> int:
+    """The value at which half the hand classes, counted by value, lie below."""
+    half, seen = sum(counts) / 2, 0
+    for v, n in enumerate(counts):
+        seen += n
+        if seen >= half:
+            return v
+    return len(counts) - 1
+
+
 def popcount(mask: int) -> int:
     return mask.bit_count()
 

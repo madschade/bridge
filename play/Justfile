@@ -1,0 +1,42 @@
+# --- install -----------------------------------------------------------------
+
+# Install `playc` on your PATH, plus .play highlighting for `editor` unless `editor=no` (editable: .play edits apply without reinstalling)
+install editor="vscode":
+    uv tool install --editable --force .
+    @echo "installed: $(command -v playc)"
+    {{ if editor == "no" { "echo skipping editor extension" } else { "uv run playc editor install --editor " + editor } }}
+
+# Remove `playc` from your PATH, and its .play highlighting from `editor` unless `editor=no`
+uninstall editor="vscode":
+    {{ if editor == "no" { "true" } else { "uv run playc editor uninstall --editor " + editor } }}
+    uv tool uninstall playc
+
+# Install .play syntax highlighting, e.g. `just editor-install cursor` (then reload the window)
+editor-install editor="vscode":
+    uv run playc editor install --editor {{editor}}
+
+# Remove .play syntax highlighting from the editor
+editor-uninstall editor="vscode":
+    uv run playc editor uninstall --editor {{editor}}
+
+# --- develop -----------------------------------------------------------------
+
+# Compile every strategy and report; fails on any error
+check:
+    uv run playc check
+
+# Compile and write out/<strategy>/: strategy.json and conformance.json
+build:
+    uv run playc build
+
+# Check this runtime against the conformance cases in out/
+conform:
+    uv run playc conform
+
+# Play random deals, e.g. `just play play basic random 20`
+play ns ew="" deals="10":
+    uv run playc play {{ns}} {{ew}} --deals {{deals}}
+
+# Run the test suite
+test:
+    uv run pytest -q

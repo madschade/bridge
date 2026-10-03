@@ -153,6 +153,7 @@ then attributes on indented lines. A trailing `@name` tags a convention.
 | `instruction` | how to derive the call when it depends on the hand |
 | `else` | assert this rule is exactly its siblings' complement |
 | `cover` | (set level) assert the set is total |
+| `fallback` | (set level, `on` only) a general principle: applies only where no other situation matches |
 | `domain` / `trump` | (set level) scope the set, and supply `sp`'s trump |
 
 #### Call patterns
@@ -193,6 +194,37 @@ are hoisted out of the `anyOf` so the result stays readable.
 
 `sp` takes its trump from the enclosing `trump`, which is what lets one raise
 ladder serve hearts and spades.
+
+#### Partnership totals
+
+```
+team-hcp 25+         our HCP plus partner's shown minimum HCP
+team-sp 25+          our support points plus partner's, in the `trump` suit
+team-hcp-max 25+     …plus partner's maximum instead: could we have it?
+team-sp-mid 25+      …plus the median of partner's range: would we, usually?
+team S 9+            our spades plus partner's shown minimum spades
+```
+
+Most bidding decisions are about the partnership, not one hand: is there a game,
+how many trumps do we hold, how high can we compete. Written against one hand,
+each such rule has to bake in what partner showed at one specific turn, so it
+serves that turn only. Written as a total, one rule serves every position where
+the question arises.
+
+The compiler resolves them while it walks: at each position it reads partner's
+HCP range, support-point range per suit, and shortest possible length per suit
+off partner's accumulated promise, and rewrites the total as a plain bound on
+this hand. `team-sp` reads partner in whichever unit partner actually limited —
+a raise promised support points, a rebid HCP — since in the other unit either
+looks unlimited. `-mid` is the median over partner's possible hands, so a few
+outlying shapes do not move it. Opposite a 12+
+opening, `team-hcp 25+` is `hcp 13+`. Only `hcp` and length bounds reach the
+export, so the soundness invariant below holds unchanged. A total that partner
+has already settled — no hand can make it, or every hand does — makes the rule
+not apply, or no bound, at that position; neither is an error.
+
+They need a position to read partner from, so they are not allowed in a `def`
+or a set's `domain`.
 
 ### Guards
 
@@ -339,6 +371,7 @@ bid/
 │       ├── 40-notrump.bid             Stayman, Jacoby transfers
 │       ├── 50-strong-and-preempts.bid responding to 2C and to preempts
 │       ├── 60-opener-rebid.bid
+│       ├── 65-placing-the-contract.bid  game, invite or stop, at any seat (a `fallback`)
 │       ├── 70-responder-rebid.bid
 │       ├── 80-competitive.bid         coming in over their opening
 │       ├── 85-competitive.bid         when the opponents come in over ours

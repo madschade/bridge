@@ -1,0 +1,13 @@
+strategy rollout
+  name Rollout
+  summary Sees only its own seat. Guesses the hidden hands several ways,
+          consistent with every card played so far, plays each card it could
+          choose out to the end of the hand with textbook play all round, and
+          picks the card that takes the most tricks on average.
+  visibility seat
+
+on any
+  play legal maximizing tricks-for-us else
+    why Most tricks on average, over the deals it imagines.
+    looking ahead with basic
+    imagining 8 deals

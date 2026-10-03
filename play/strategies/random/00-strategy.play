@@ -1,0 +1,7 @@
+strategy random
+  name Random
+  summary Any legal card, each equally likely.
+  visibility seat
+
+on any
+  play legal else

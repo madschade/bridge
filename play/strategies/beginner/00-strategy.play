@@ -1,0 +1,26 @@
+strategy beginner
+  name Beginner
+  summary Knows the textbook plays but finds them only some of the time.
+  extends basic
+
+on second-hand
+  play lowest legal in led winning when contest, any led-card honours chance 30%
+    why Remembers to cover an honour.
+  play discard when void
+    why Not following: throw a low side-suit card rather than ruff.
+  play lowest legal else
+    why Second hand low.
+
+on third-hand
+  play lowest legal winning when contest chance 70%
+    why Third hand high.
+  play discard when void
+    why Not following: throw a low side-suit card rather than ruff.
+  play lowest legal else
+    why Nothing better to do: play low.
+
+on leading
+  play highest hand masters chance 50%
+    why Notices a sure winner.
+  play lowest legal else
+    why Nothing better to do: play low.

@@ -44,6 +44,14 @@ class Range:
             return None  # empty
         return Range(lo, hi)
 
+    def shift(self, d: int) -> Range:
+        """Both bounds moved by `d`, for a partnership total resolved against a
+        known part. A floor at or below zero is no floor. A ceiling below zero is
+        kept: it admits no hand, which is the honest reading."""
+        lo = None if self.min is None or self.min + d <= 0 else self.min + d
+        hi = None if self.max is None else self.max + d
+        return Range(lo, hi)
+
     def to_json(self) -> dict[str, int]:
         out: dict[str, int] = {}
         if self.min is not None:

@@ -1,9 +1,28 @@
 # Bidding-system language and compiler: `just bid <recipe>`, e.g. `just bid install`
 mod bid
 
+# Card-play strategies, compiler and runtime: `just play <recipe>`, e.g. `just play check`
+mod play
+
 # List every recipe, including each module's
 default:
     @just --list --list-submodules
+
+# Install `bidc` and `playc` on your PATH with editor highlighting; `which=bid` or `which=play` for one, `editor=no` to skip highlighting
+install which="all" editor="vscode":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    case "{{which}}" in all|bid|play) ;; *) echo "which is all, bid or play" >&2; exit 1 ;; esac
+    if [ "{{which}}" != play ]; then just bid install {{editor}}; fi
+    if [ "{{which}}" != bid ]; then just play install {{editor}}; fi
+
+# Remove what `install` added; takes the same arguments
+uninstall which="all" editor="vscode":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    case "{{which}}" in all|bid|play) ;; *) echo "which is all, bid or play" >&2; exit 1 ;; esac
+    if [ "{{which}}" != play ]; then just bid uninstall {{editor}}; fi
+    if [ "{{which}}" != bid ]; then just play uninstall {{editor}}; fi
 
 # Create or update the repo-wide .venv from uv.lock (every package, plus pytest and ruff)
 sync:

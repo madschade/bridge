@@ -8,12 +8,15 @@
 system mini
   name Mini
   summary A test fixture.
-  max-depth 8
+  max-depth 12
 
 def balanced  short 2+, C<=5, D<=5, H<=5, S<=5
 
 block openings
   cover
+  2C   hcp 22+   priority 3
+    shows 22+ HCP
+    why   The strong opening.
   1NT  hcp 15-17, balanced, S<=4   priority 2
     shows 15-17 HCP; balanced
     why   The strong notrump.
@@ -62,9 +65,7 @@ on opener, asking transfer-h, uncontested
     why   Forced.
     agree H
 
-# Artificial on purpose: neither overcall names a suit, so after 1S 2D 2S and
-# 1S 2H 2S our side has shown exactly the same things and the two auctions share
-# one subtree. That is what the DAG tests need to see.
+# Artificial: neither overcall names a suit. (Sharing is shown under 2C below.)
 on overcaller, they-opened suit as T, contested
   cover
   2D  hcp 10-12   priority 1
@@ -106,3 +107,39 @@ on opener, our-calls 1, fit as M, contested
   pass  priority -1   else
     shows nothing more to say
     why   The fit is found and partner's raise was limited.
+
+# Sound sharing, which needs every later dispatch to be identical. 2C 2S 3D 3NT
+# and 2C 2NT 3D 3NT differ only in responder's *first* answer, and 3NT narrows
+# both to the same hand (5-9, or 5-15 and 5-9: 5-9 either way). Both answers
+# are above every overcall and share a floor of 5, so the opponents' passes deny
+# the same hands and face the same deck too. Last bids, call counts and every seat's promise agree, so the two
+# share a subtree.
+on responder, partner-opened 2C, our-first-turn, uncontested
+  cover
+  2S  hcp 5-9   priority 2
+    shows a weak hand
+    why   Waiting.
+  3H  hcp 0-4   priority 1
+    shows nothing
+    why   A double negative.
+  2NT  hcp 5-15   priority 1
+    shows some values
+    why   Waiting, with something.
+  3C  hcp 16+   priority 1
+    shows a strong hand
+    why   Slam is possible.
+
+on opener, we-opened 2C, our-calls 1, uncontested
+  cover
+  3D  any
+    shows a strong hand
+    why   The rebid.
+
+on responder, partner-opened 2C, our-calls 1, uncontested
+  cover
+  3NT  hcp 5-9   priority 1
+    shows 5-9 HCP
+    why   Enough for game.
+  pass  priority -1   else
+    shows nothing more
+    why   Nothing to add.

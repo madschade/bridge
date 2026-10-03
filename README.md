@@ -3,6 +3,7 @@
 | directory | what it is |
 |---|---|
 | [`bid/`](./bid) | the `.bid` bidding-system language, the `bidc` compiler, and SAYC written in it |
+| [`play/`](./play) | the `.play` card-play strategy language, the `playc` compiler, the table, and the Python runtime |
 
 ## Python
 
@@ -20,8 +21,12 @@ out next to this one (`../dotfiles`).
 just sync           # create / update .venv
 just lint           # ruff check + format check, every package
 just fmt            # apply ruff fixes and formatting
-just bid install    # put `bidc` on your PATH + .bid highlighting in VS Code (`just bid install no` to skip)
+just install        # `bidc` and `playc` on your PATH + .bid and .play highlighting in VS Code
+just install bid    # only one of them: `bid` or `play`
+just install all cursor   # highlighting in cursor / insiders / vscodium instead; `no` to skip it
+just uninstall      # takes the same arguments
 just bid check      # any recipe in bid/Justfile, run from the repo root
+just play check     # any recipe in play/Justfile, likewise
 ```
 
 A new package is a directory with its own `pyproject.toml`, added to

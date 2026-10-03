@@ -4,40 +4,12 @@
 # `O` is opener's own suit, `R` the suit partner responded in, both bound by the
 # guard rather than passed in.
 
+# Game, invite or stop opposite a limit bid — and answering an invitation — is
+# the general chapter in 65-placing-the-contract.bid, at every seat.
+
 # `our-calls 1` on each of these: they answer responder's *first* call. Without
 # it they also fire at opener's third turn, where opener's second call has
 # already limited the hand and every branch contradicts what it showed.
-
-# --- partner raised, and the raise was invitational ------------------------
-
-on opener, our-calls 1, fit as M, invitational, uncontested
-  cover
-  trump {M}
-  4{M}  sp 14+
-    shows enough for game opposite an invitation
-    why   Partner has shown 10-13 with a fit; 14 or more makes game a favourite.
-  pass  sp <=13   priority -1   else
-    shows a minimum opening, declining the invitation
-    why   Partner's raise was limited. A minimum has no play for game.
-
-# --- partner raised at the two level (limited to 9) ------------------------
-# Scoped by `level <=2`: `invitational` and `not-forcing` both hold after a limit
-# raise, so without it the two situations tie and the compiler refuses to guess.
-# Above game level neither applies and the auction is over.
-
-on opener, our-calls 1, fit as M, not-forcing, level <=2, uncontested
-  cover
-  trump {M}
-  4{M}  sp 17+
-    shows enough for game opposite a minimum raise
-    why   Partner has shown 6-9 with a fit. With 17 or more there is a game.
-  3{M}  sp 15-16
-    shows a game try
-    why   Invitational: partner bids game with the top of the single raise.
-    forcing invitational
-  pass  sp <=14   priority -1   else
-    shows a minimum opening
-    why   Partner's raise was limited to 9, so a minimum has no play for game.
 
 # --- partner bid Jacoby 2NT ------------------------------------------------
 # Game is already certain, so opener's job is to describe shortness: a singleton
@@ -60,15 +32,25 @@ on opener, our-calls 1, fit as M, game-forcing, uncontested
     shows a singleton or void in hearts
   3S  S <=1   priority 2   if S != {M}
     shows a singleton or void in spades
-  4{M}  short 2+   priority 1
-    shows no shortness worth showing
-    why   A balanced opening with a fit: bid the game and let partner decide
-          whether to look further.
+  # No shortness: show strength instead, cheapest for the strongest so the
+  # slam-going hands keep the most room.
+  3{M}  short 2+, hcp 18+   priority 1
+    shows no shortness; a maximum (18+)
+    why   With a big hand and nothing short, the room below game is worth more
+          than the description: partner can start investigating slam at once.
+  3NT  short 2+, hcp 15-17   priority 1
+    shows no shortness; a medium hand (15-17)
+    why   Not a contract — a description. Partner will usually return to the
+          major.
+  4{M}  short 2+, hcp <=14   priority 1
+    shows no shortness; a minimum
+    why   A minimum with a fit and nothing short: bid the game and let partner
+          decide whether to look further.
 
 # --- partner responded in a new suit, forcing ------------------------------
 # `1C P 1H P`, `1S P 2C P` and every position like them: opener must bid again,
 # and this is the call that says how strong the opening was. Three bands —
-# minimum (to 15), medium (16-18), maximum (19-21) — and each kind of rebid
+# minimum (to 16), medium (17-18), maximum (19-21), SAYC's bands — and each kind of rebid
 # belongs to one of them.
 #
 # Nothing below names a level. Which call a rebid is depends on where the suits
@@ -77,7 +59,7 @@ on opener, our-calls 1, fit as M, game-forcing, uncontested
 #   a new suit at the one level         costs nothing; any strength to 18
 #   a new suit below the one opened     a non-reverse; any strength to 18
 #   a new suit above the one opened,    a reverse: partner must go a level higher
-#     at the two level                  to prefer our first suit, so it needs 16+
+#     at the two level                  to prefer our first suit, so it needs 17+
 #   a jump in a new suit                a jump shift: 19+, forcing to game
 #
 # `^X` and `^^X` let one rule serve a one-level and a two-level response alike.
@@ -109,15 +91,15 @@ ladder opener-new-suit(V, O, R, jump, one, rev, low)
   # (a higher one would still be biddable at the one level); after a two-level
   # response it is any suit above both. Two rules, one call: the guards cannot
   # both hold.
-  ^{V}  {V} 4+, {O}>={V}, hcp 16+   priority {rev}   if {V} > {O}, {V} < {R}
-    shows four+ {V:name}; at least as many {O:name}; 16+ HCP
+  ^{V}  {V} 4+, {O}>={V}, hcp 17+   priority {rev}   if {V} > {O}, {V} < {R}
+    shows four+ {V:name}; at least as many {O:name}; 17+ HCP
     why   The reverse. To go back to our first suit partner now has to bid at the
           three level, so the bid promises the strength to stand that — and,
           since the first suit came first, that it is no shorter. Forcing for
           a round.
     forcing forcing
-  ^{V}  {V} 4+, {O}>={V}, hcp 16+   priority {rev}   if {V} > {O}, {V} != {R}, level >=2
-    shows four+ {V:name}; at least as many {O:name}; 16+ HCP
+  ^{V}  {V} 4+, {O}>={V}, hcp 17+   priority {rev}   if {V} > {O}, {V} != {R}, level >=2
+    shows four+ {V:name}; at least as many {O:name}; 17+ HCP
     why   The reverse after a two-level response: the same idea one round later.
           Partner already holds ten or more, so extra strength here is slam
           interest.
@@ -125,7 +107,7 @@ ladder opener-new-suit(V, O, R, jump, one, rev, low)
 
   # A suit below the one opened. With six of our own and a minimum, rebid those
   # instead: the long suit is the better description.
-  ^{V}  {V} 4+, ({O} <=5 | hcp 16+), hcp <=18   priority {low}   if {V} < {O}, {V} != {R}
+  ^{V}  {V} 4+, ({O} <=5 | hcp 17+), hcp <=18   priority {low}   if {V} < {O}, {V} != {R}
     shows four+ {V:name}
     denies the values for a jump shift
     why   A second suit below the first. Partner can return to our first suit at
@@ -137,13 +119,13 @@ block opener-rebid-new-suit(O, R)
   # Four cards, because partner promised four. In a major the fit outranks every
   # other description; in a minor it waits behind a major shown at the one level,
   # since a major fit scores better and a minor game needs eleven tricks.
-  ^{R}  {R} 4+, hcp <=15   priority 50   if {R} > D, level <=1
+  ^{R}  {R} 4+, hcp <=16   priority 50   if {R} > D, level <=1
     shows four+ {R:name} support; a minimum opening
     why   An eight-card major fit is the most useful thing opener can report.
           Raised at the cheapest level, the bid also limits the hand.
     agree {R}
-  ^^{R}  {R} 4+, hcp 16-18   priority 50   if {R} > D, level <=1
-    shows four+ {R:name} support; 16-18 HCP
+  ^^{R}  {R} 4+, hcp 17-18   priority 50   if {R} > D, level <=1
+    shows four+ {R:name} support; 17-18 HCP
     why   The jump raise: the fit and the extra values that make game likely.
           Partner bids it with anything above a bare minimum.
     agree {R}
@@ -153,12 +135,12 @@ block opener-rebid-new-suit(O, R)
     why   A fit and nineteen points is a game opposite any response. Bid it.
     agree {R}
 
-  ^{R}  {R} 4+, hcp <=15   priority 32   if {R} < H, level <=1
+  ^{R}  {R} 4+, hcp <=16   priority 32   if {R} < H, level <=1
     shows four+ {R:name} support; a minimum opening
     why   The minor fit, on a hand with no major to show first.
     agree {R}
-  ^^{R}  {R} 4+, hcp 16+   priority 32   if {R} < H, level <=1
-    shows four+ {R:name} support; 16+ HCP
+  ^^{R}  {R} 4+, hcp 17+   priority 32   if {R} < H, level <=1
+    shows four+ {R:name} support; 17+ HCP
     why   Five of a minor is a long way off, so a strong minor fit jumps rather
           than bidding the game: it leaves partner room to try 3NT.
     agree {R}
@@ -187,8 +169,8 @@ block opener-rebid-new-suit(O, R)
     shows six+ {O:name}; 19+ HCP
     why   A long major and the values for game opposite any response. There is
           nothing to ask partner that changes the contract.
-  ^^{O}  {O} 6+, hcp 16+   priority 31   if {O} != {R}
-    shows six+ {O:name}; 16+ HCP
+  ^^{O}  {O} 6+, hcp 17+   priority 31   if {O} != {R}
+    shows six+ {O:name}; 17+ HCP
     why   The jump rebid adds the strength the simple rebid denies. Invitational:
           partner bids game with anything to spare.
     forcing invitational
@@ -197,7 +179,7 @@ block opener-rebid-new-suit(O, R)
   # Ranked above a non-reverse: a balanced minimum says 1NT, not "two suits".
   # Ranked below a one-level new suit: a major found at the one level is worth
   # more than the notrump description.
-  ^N  hcp <=15, balanced, {R} <=3   priority 20
+  ^N  hcp <=16, balanced, {R} <=3   priority 20
     shows a minimum opening; balanced
     denies four-card {R:name} support
     why   A minimum balanced hand with no fit, said as cheaply as possible.
@@ -212,7 +194,7 @@ block opener-rebid-new-suit(O, R)
   # card suit, and the hand no other rebid fits — a minimum whose second suit
   # would be a reverse. `cover` proves this rule plus those above claim every
   # opening that can reach the position.
-  ^{O}  hcp <=17   priority 10   if {O} != {R}
+  ^{O}  hcp <=18   priority 10   if {O} != {R}
     shows six+ {O:name} on a minimum, or no better rebid
     why   Rebidding the suit at the cheapest level is the bid that promises
           nothing extra. Usually it is a sixth card. Sometimes it is a five-card

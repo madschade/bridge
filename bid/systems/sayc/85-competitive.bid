@@ -15,11 +15,13 @@ on responder, partner-opened 1-suit as O, they-overcalled as T, our-first-turn, 
 
   # A fit is still the first thing worth saying, and now a raise competes for the
   # contract as well as describing the hand.
-  4{O}  sp 14+, {O} 3+   priority 10   agree {O}
-    shows three+ {O:name}; 14+ support points
-    why   Game values with a fit. Bid it before the opponents find theirs.
-  3{O}  sp 10-13, {O} 3+   priority 10   agree {O}
-    shows three+ {O:name}; 10-13 support points
+  # Preemptive, as uncontested: a strong raise goes through the cuebid below.
+  4{O}  hcp <=9, {O} 5+, short <=1   priority 11   agree {O}
+    shows five+ {O:name}; a singleton or void; fewer than 10 HCP
+    why   With a long fit and shape, so do they. Bidding game at once takes away
+          the room they need to find their own fit.
+  3{O}  {O} 3+, (sp 10-12 | sp 13-14, hcp <=9, {O} 3)   priority 10   agree {O}
+    shows three+ {O:name}; 10-12 support points
     why   Over interference a raise is worth more than it was: it competes for
           the contract and denies the opponents a cheap exchange.
     forcing invitational
@@ -69,17 +71,16 @@ on responder, partner-opened 1-suit as O, they-overcalled as T, our-first-turn, 
 # ladder above owns it. Without the guard the two rules collide and file order
 # decides which survives.
 ladder cuebid-their-suit(T, O)
-  2{T}  hcp 12+, {T} <=2   priority 8   if {T} != {O}
+  2{T}  hcp 12+, {T} <=2 | sp({O}) 13+, hcp 10+, {O} 3+   priority 8   if {T} != {O}
     alias 2{T:sym} (cuebid)
-    shows 12+ HCP; a game-forcing hand with no fit and no clear suit
-    denies a stopper worth bidding notrump on
+    shows a raise to game or better in {O:name}, or a game force with no clear bid
     why   Bidding the suit they just bid cannot be natural, which is exactly why
           it is useful: it is the one bid available to a hand too strong for
           anything else the structure offers.
     forcing game-forcing
-  3{T}  hcp 12+, {T} <=2   priority 7   if {T} != {O}
+  3{T}  hcp 12+, {T} <=2 | sp({O}) 13+, hcp 10+, {O} 3+   priority 7   if {T} != {O}
     alias 3{T:sym} (cuebid)
-    shows 12+ HCP; a game-forcing hand
+    shows a raise to game or better, or a game force
     why   The same meaning one level higher, when the auction has outrun 2.
     forcing game-forcing
 
@@ -103,45 +104,87 @@ ladder free-bid(O, T)
     forcing forcing
 
 # --- they made a takeout double --------------------------------------------
-# Redouble is available here and nowhere else, which changes the whole structure:
-# because it announces the strong hands, every other call becomes limited.
+# SAYC's responses after a takeout double of partner's opening. Redouble shows
+# 10+, but a descriptive bid is preferred when there is one, so it sits below
+# them. A new suit at the one level is forcing and unlimited; at the two level it
+# is weak and natural; a jump in a new suit is weak, like a preempt. 2NT is the
+# strong raise — a limit raise or better — so a jump raise is preemptive.
+
+ladder after-double-suit(V, O, one, jump, two)
+  # Jump shifts are weak: a weak two at the two level, a three-level preempt at
+  # the three level.
+  ^^{V}  hcp 5-10, {V} 6   priority {jump}   if {V} != {O}, {V} > {O}
+    shows 5-10 HCP; six {V:name}; weak
+    why   After a double a jump in a new suit is to play: the hand of a weak two,
+          bid now to take room from the doubler's side.
+  ^^{V}  hcp 5-10, {V} 7+   priority {jump}   if {V} != {O}, {V} < {O}
+    shows 5-10 HCP; seven+ {V:name}; weak
+    why   The three-level jump is the preemptive three-bid: seven cards, few
+          points.
+  # A new suit at the one level: forcing, any strength from 6.
+  1{V}  hcp 6+, {V} 4+   priority {one}
+    shows 6+ HCP; four+ {V:name}
+    why   Forcing and unlimited, exactly as without the double — the cheapest way
+          to show a suit, and partner must bid again.
+    forcing forcing
+  # A new suit at the two level, below the opening: weak and natural.
+  ^{V}  hcp 6-10, {V} 6+   priority {two}   if {V} != {O}, {V} < {O}
+    shows 6-10 HCP; six+ {V:name}
+    why   Not forcing. With a good hand responder redoubles or bids at the one
+          level; this is the long suit on a modest hand.
 
 on responder, partner-opened 1-suit as O, they-doubled, our-first-turn, contested
   cover
   trump {O}
 
-  XX  hcp 10+, {O} <=2   priority 9
-    alias XX (redouble)
-    shows 10+ HCP
-    denies three-card {O:name} support
-    why   Redouble announces the balance of strength and asks partner to compete
-          or defend. It is the one call that says "we own this hand", and
-          reserving it for that meaning is what lets every other response below
-          be limited.
-    why   Recorded as invitational rather than forcing: it creates a
-          forcing-pass auction, where opener may correctly pass to let responder
-          double the opponents. Calling it forcing would oblige opener to bid,
-          which is not the rule.
+  # The strong raise: 2NT, a limit raise or better.
+  2NT  sp 10+, {O} 3+   priority 10   agree {O}   if {O} > D
+    shows a limit raise or better; three+ {O:name}
+    why   Over a double, 2NT shows the strong raise, which frees the jump raise
+          to be preemptive.
+    forcing invitational
+  2NT  sp 10+, {O} 4+   priority 10   agree {O}   if {O} < H
+    shows a limit raise or better; four+ {O:name}
     forcing invitational
 
-  3{O}  sp 10+, {O} 4+   priority 8   agree {O}
-    shows four+ {O:name}; 10+ support points
-    why   A jump raise over a double is preemptive, not strong — the strong hands
-          redouble. Taking away a level is the point.
-  2{O}  sp 6-9, {O} 3+   priority 8   agree {O}
+  # The jump raise is preemptive: good trumps, under 10.
+  3{O}  sp <=9, {O} 4+   priority 8   agree {O}
+    shows four+ {O:name}; fewer than 10 support points; preemptive
+    why   The opponents have shown values; taking away a level with a known fit
+          is the point. The strong hands bid 2NT.
+
+  # The single raise. In competition one trump fewer will do: three for 1D,
+  # four for 1C.
+  2{O}  sp 6-9, {O} 3+   priority 7   agree {O}   if {O} != C
     shows three+ {O:name}; 6-9 support points
-    why   The competitive raise, limited because redouble covers the strong hands.
+    why   The competitive raise, limited because 2NT and redouble cover the
+          strong hands.
+  2{O}  sp 6-9, {O} 4+   priority 7   agree {O}   if {O} == C
+    shows four+ clubs; 6-9 support points
+    why   1C may be three cards; four of them make a competitive fit.
 
-  1NT  hcp 6-9, {O} <=2   priority 4
+  # Up the line at the one level; the jumps and two-level suits by rank.
+  use after-double-suit(V=H, O={O}, one=6, jump=9, two=4)
+  use after-double-suit(V=S, O={O}, one=5, jump=9, two=4)
+  use after-double-suit(V=D, O={O}, one=6, jump=9, two=4)
+  use after-double-suit(V=C, O={O}, one=6, jump=9, two=4)
+
+  XX  hcp 10+   priority 3
+    alias XX (redouble)
+    shows 10+ HCP
+    why   The balance of strength, with nothing more descriptive to bid: a raise
+          goes through 2NT, a suit through the one level. Redouble invites
+          partner to double them or to compete.
+    forcing invitational
+
+  1NT  hcp 6-9, {O} <=2   priority 2
     shows 6-9 HCP
-    why   Limited, since a stronger balanced hand would redouble.
-
-  use free-bid({O}, {O})
+    why   Limited, since a stronger hand would redouble.
 
   pass  any   priority -1   else
     shows a weak hand with no fit and nothing to show
-    why   With redouble available for strength and a raise for a fit, a pass here
-          is genuinely weak — which is useful information for partner.
+    why   With redouble for strength and the raises for a fit, a pass here is
+          genuinely weak — which is useful information for partner.
 
 # --- opener, after the opponents came in -----------------------------------
 # Scoped to opener's *second* call with `our-calls 1`.
@@ -151,7 +194,9 @@ on responder, partner-opened 1-suit as O, they-doubled, our-first-turn, conteste
 # false guarantee.
 # TODO: describe the remaining cases, then add `cover`.
 
-on opener, we-opened 1-suit as O, our-calls 1, they-overcalled as T, contested
+# `no-fit`: once partner has raised, the decision is the general one — competing
+# for the part-score, or placing the contract — not this one.
+on opener, we-opened 1-suit as O, our-calls 1, they-overcalled as T, no-fit, contested
   4{O}  {O} 6+, hcp 16+   priority 4
     shows six+ {O:name}; 16+ HCP
     why   A long suit and extra values: bid the game rather than letting them
@@ -192,10 +237,11 @@ on responder, partner-opened 1-suit as O, they-overcalled-notrump, our-first-tur
           short of what they said, so the double says we expect to collect rather
           than asking partner to pick a suit.
 
-  4{O}  sp 14+, {O} 3+   priority 8   agree {O}
-    shows three+ {O:name}; 14+ support points
-  3{O}  sp 10-13, {O} 3+   priority 8   agree {O}
-    shows three+ {O:name}; 10-13 support points
+  4{O}  hcp <=9, {O} 5+, short <=1   priority 9   agree {O}
+    shows five+ {O:name}; a singleton or void; fewer than 10 HCP
+    why   Preemptive. A strong hand doubles instead.
+  3{O}  {O} 3+, (sp 10-12 | sp 13-14, hcp <=9, {O} 3)   priority 8   agree {O}
+    shows three+ {O:name}; 10-12 support points
     forcing invitational
   2{O}  sp 6-9, {O} 3+   priority 8   agree {O}
     shows three+ {O:name}; 6-9 support points
@@ -214,7 +260,7 @@ on responder, partner-opened 1-suit as O, they-overcalled-notrump, our-first-tur
 # the common shapes are described.
 # TODO: describe the remaining shapes, then add `cover`.
 
-on opener, we-opened 1-suit as O, our-calls 1, they-overcalled-notrump, contested
+on opener, we-opened 1-suit as O, our-calls 1, they-overcalled-notrump, no-fit, contested
   X   hcp 16+   priority 8
     alias X (penalty)
     shows 16+ HCP
@@ -239,9 +285,9 @@ on opener, we-opened 1-suit as O, our-calls 1, they-overcalled-notrump, conteste
 # their suit — a hand with no trump tricks contributes nothing to beating them,
 # and partner's sixteen may be in the wrong place to do it alone.
 #
-# No `contested` clause: binding their suit already implies they bid. Leaving it
-# out lets the notrump situation below, which is otherwise the same shape, be
-# the more specific one when their last bid was notrump.
+# Partner's double outranks the general competing chapter: partner has already
+# made the competitive decision, and ours is only whether to stand it. The
+# `contested` clause is implied; it is there for that ranking.
 
 ladder pull-to-suit(V, T, O, prio)
   ^{V}  {V} 6+, {T} <=1, {O} <=2   priority {prio}   if {V} != {T}, {V} != {O}
@@ -250,7 +296,7 @@ ladder pull-to-suit(V, T, O, prio)
     why   A long suit and nothing in theirs. The double may well fail with this
           dummy, while six cards of our own is a contract at the cheapest level.
 
-on responder, partner-opened 1-suit as O, partner-doubled, their-suit as T, our-calls >=1
+on responder, partner-opened 1-suit as O, partner-doubled, their-suit as T, our-calls >=1, contested
   cover
   trump {O}
 
@@ -273,7 +319,10 @@ on responder, partner-opened 1-suit as O, partner-doubled, their-suit as T, our-
 
 # After a notrump overcall there is no suit to be short in, so the only reason to
 # take the double out is a long suit of our own and nothing to defend with.
-on responder, partner-opened 1-suit as O, partner-doubled, they-overcalled-notrump, our-calls >=1, contested
+# `partner-calls >=2` always holds here (the opening, then the double). It ranks
+# this ahead of the suit version above when they showed a suit and then bid
+# notrump: the double is of the notrump, so their earlier suit is beside the point.
+on responder, partner-opened 1-suit as O, partner-doubled, they-overcalled-notrump, our-calls >=1, partner-calls >=2, contested
   cover
   trump {O}
 
@@ -297,3 +346,114 @@ on responder, partner-opened 1-suit as O, partner-doubled, they-overcalled-notru
     why   Leave it in. Partner has sixteen and they have claimed fifteen to
           eighteen: one of those claims is wrong, and every point we hold makes
           it theirs.
+
+# --- opener, after our own penalty double -----------------------------------
+# Opener doubled their overcall (16+, short in their suit) and the auction has come
+# back round. Either the contract is still theirs — they ran to another suit, or
+# redoubled — or partner took the double out and the contract is ours. Two
+# situations, one per answer to "whose contract is it".
+
+# They ran, or redoubled. The first double said "we can beat this"; whether the new
+# contract is beatable depends on the new suit, which our double said nothing about.
+on opener, we-opened 1-suit as O, our-calls 2, we-doubled, their-suit as T, contested
+  cover
+
+  X  {T} 4+   priority 6   if {T} != {O}
+    alias X (penalty)
+    shows four+ {T:name}
+    why   They escaped into a suit we also hold. Partner has already passed the
+          first double, so the second is ours to make, and four of their trumps
+          behind a sixteen-count is a sound reason.
+
+  ^{O}  {O} 6+   priority 4
+    shows six+ {O:name}
+    why   Their run may well make. Six of our own is a contract at the cheapest
+          level, and the double has already shown the values.
+
+  pass  any   priority -1   else
+    shows nothing more to add
+    why   The double described the hand. Partner heard it and passed; with no
+          length in their new suit and no long suit of our own, the decision is
+          partner's to make again, not ours to repeat.
+
+# Partner took the double out: a fit for us, or a long suit of their own, and no
+# trump tricks. The pull was at the cheapest level, so it says nothing about
+# strength — our sixteen decides whether there is a game.
+#
+# `contested` here only to make this the more specific situation: it is otherwise
+# the same shape as the one above, and wins wherever the contract is ours.
+on opener, we-opened 1-suit as O, our-calls 2, we-doubled, partner-bid suit as R, we-own-contract, contested
+  cover
+  trump {R}
+
+  4{R}  {R} 3+, hcp 18+   priority 3   if {R} > D   agree {R}
+    shows three+ {R:name}; 18+ HCP
+    why   A major fit and the top of the doubling range. Partner can hold almost
+          nothing, so it takes eighteen to make game a fair bet opposite a pull.
+
+  5{R}  {R} 3+, hcp 19+   priority 3   if {R} < H   agree {R}
+    shows three+ {R:name}; 19+ HCP
+    why   Eleven tricks in a minor needs more again: nineteen, and a fit.
+
+  pass  any   priority -1   else
+    shows no game opposite a pull
+    why   Partner chose the contract and the level. Without a fit and real
+          extras, there is no reason to think it plays better higher.
+
+# ===========================================================================
+# Competing for the part-score
+# ===========================================================================
+# Any seat, any turn: our side has agreed a suit, and the opponents have bid over
+# it. This is the decision the Law of Total Tricks answers — the number of tricks
+# both sides can take adds up to roughly the number of trumps both sides hold, so
+# with N trumps between us it is safe to contract for N - 6 tricks' worth of level
+# (eight trumps: the two level; nine: the three level).
+#
+# One rule set for every role, because the question does not depend on who is
+# asking: it is written in partnership totals, which the compiler resolves at
+# each position against what partner has shown there.
+#
+# `contested` is implied by `they-own-contract`; it is written to make this set
+# more specific than the turn-specific ones it overlaps, so the general principle
+# wins wherever a fit is agreed.
+
+on anyone, fit as F, they-own-contract, not-forcing, contested
+  cover
+  trump {F}
+
+  # Bid to the level of the fit. Higher levels first: with ten trumps, go to four
+  # now rather than let them describe their hands at the three level.
+  5{F}  team {F} 11+   priority 8   agree {F}
+    shows eleven+ {F:name} between us
+    why   Eleven trumps between the hands is the five level by the Law of Total
+          Tricks. With that much shape, their contract usually makes too.
+  # Two rules for one call, split by rank: in a major four is also game, so game
+  # values bid it whatever the trump count; in a minor it is only the fit.
+  4{F}  team {F} 10+ | team-hcp 25+   priority 7   agree {F}   if {F} > D
+    shows ten+ {F:name} between us, or the values for game
+    why   Ten trumps is the four level; and with game values in a major, the
+          competition is irrelevant — bid what we can make.
+  4{F}  team {F} 10+   priority 7   agree {F}   if {F} < H
+    shows ten+ {F:name} between us
+    why   Ten trumps is the four level. In a minor that is not yet game, so only
+          the fit takes us there.
+  3{F}  team {F} 9+   priority 6   agree {F}
+    shows nine+ {F:name} between us
+    why   Nine trumps: contract for nine tricks. The opponents' part-score is
+          worth more to them than our minus fifty is to us.
+  2{F}  team {F} 8+   priority 5   agree {F}
+    shows eight+ {F:name} between us
+    why   Eight trumps is the two level. Do not let them play at the two level
+          when we have a fit of our own.
+
+  X  team-hcp 23+   priority 3
+    alias X (penalty)
+    shows the balance of power
+    why   The hand is ours on points, but the trumps do not justify bidding on.
+          Without a double they score their part-score; with one, the points we
+          hold go down as plus scores.
+
+  pass  any   priority -1   else
+    shows nothing more to say
+    why   Neither the trumps nor the points say to compete. Their contract is
+          above the level our fit can take.

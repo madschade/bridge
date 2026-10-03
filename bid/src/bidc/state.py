@@ -63,8 +63,10 @@ class State:
         default=(Constraint.any(), Constraint.any(), Constraint.any(), Constraint.any())
     )
 
-    #: Suit our side has agreed as trump, if any.
-    agreed_trump: str | None = None
+    #: Suit each *side* has agreed as trump, if any, indexed by seat parity. Per
+    #: side for the same reason as `suits`: one partnership agreeing spades says
+    #: nothing about whether the other has a fit.
+    fits: tuple[str | None, str | None] = (None, None)
     #: Suits each *side* has naturally shown length in, indexed by seat parity.
     #: Stored per side rather than as "ours"/"theirs" because both partnerships
     #: play the same system: what counts as our suit depends on which seat is to
@@ -205,6 +207,11 @@ class State:
         return self.shown[self.partner_seat]
 
     @property
+    def agreed_trump(self) -> str | None:
+        """The suit the side to call has agreed, if any."""
+        return self.fits[self.side]
+
+    @property
     def has_fit(self) -> bool:
         return self.agreed_trump is not None
 
@@ -271,10 +278,14 @@ class State:
             forces[1 - side] = Force.NONE
             askings[1 - side] = None
 
+        fits = list(self.fits)
+        if agreed_trump is not None:
+            fits[side] = agreed_trump
+
         return State(
             auction=self.auction.then(call),
             shown=(shown[0], shown[1], shown[2], shown[3]),
-            agreed_trump=agreed_trump if agreed_trump is not None else self.agreed_trump,
+            fits=(fits[0], fits[1]),
             suits=(tuple(sides[0]), tuple(sides[1])),
             forces=(forces[0], forces[1]),
             askings=(askings[0], askings[1]),
@@ -294,8 +305,18 @@ class State:
 
         A seat's promise is identified by its *mask* rather than its spelling,
         so two different ways of writing the same constraint also share.
+
+        **Soundness.** Equal keys must have equal continuations — every later
+        dispatch and every later rule, at every seat, the opponents' included.
+        So the key holds everything any of those can read: all four seats'
+        promises and both sides' obligations (relative to the seat to call), and
+        the auction facts a situation guard reads (`dispatch_facts`). Leaving one
+        out lets a subtree compiled for one auction be reused under another that
+        means something different — a takeout double of clubs under a 2S opening.
         """
         standing = self.auction.last_bid()
+        rel = [(self.seat + r) % 4 for r in range(4)]
+        side, other = self.side, 1 - self.side
         return (
             self.seat % 2,  # our side or theirs; absolute seat is irrelevant
             standing[0].rank if standing else None,
@@ -303,14 +324,52 @@ class State:
             self.auction.doubled_state(),
             self._trailing_passes(),
             standing is not None,  # has anyone bid? (settles the pass-out rule)
-            self.shown[self.seat].mask(),
-            self.shown[self.partner_seat].mask(),
-            self.agreed_trump,
-            self.suits[self.side],
-            self.suits[1 - self.side],
-            self.forces[self.side].value,
-            self.askings[self.side],
+            tuple(self.shown[s].mask() for s in rel),
+            (self.fits[side], self.fits[other]),
+            (self.suits[side], self.suits[other]),
+            (self.forces[side].value, self.forces[other].value),
+            (self.askings[side], self.askings[other]),
             tuple(sorted(self.flags)),
+            self.dispatch_facts(),
+        )
+
+    def dispatch_facts(self) -> tuple:
+        """The auction facts situation guards read, relative to the seat to call.
+
+        Per seat: how many calls, how many since the opening, how many since its
+        partner's first bid, its last bid, the kind of its last call. Per side:
+        its most recent bid and which of its seats acted first. And who opened,
+        with what. Nothing else about the path is observable to a guard.
+        """
+        calls = self.auction.calls
+        opening = next((i for i, c in enumerate(calls) if c.is_bid), None)
+        first_bid = {
+            s: next((i for i, c in enumerate(calls) if c.is_bid and i % 4 == s), None)
+            for s in range(4)
+        }
+
+        def seat_facts(s: int) -> tuple:
+            mine = [i for i in range(len(calls)) if i % 4 == s]
+            partner_in = first_bid[(s + 2) % 4]
+            last_bid = next((calls[i] for i in reversed(mine) if calls[i].is_bid), None)
+            return (
+                len(mine),
+                sum(1 for i in mine if opening is not None and i > opening),
+                sum(1 for i in mine if partner_in is not None and i > partner_in),
+                last_bid,
+                calls[mine[-1]].kind if mine else None,
+            )
+
+        def side_facts(side: int) -> tuple:
+            theirs = [i for i in range(len(calls)) if i % 2 == side]
+            last = next((calls[i] for i in reversed(theirs) if calls[i].is_bid), None)
+            first = next((i for i in theirs if calls[i].kind is not Kind.PASS), None)
+            return (last, None if first is None else (first - self.seat) % 4)
+
+        return (
+            None if opening is None else ((opening - self.seat) % 4, calls[opening]),
+            tuple(seat_facts((self.seat + r) % 4) for r in range(4)),
+            (side_facts(self.side), side_facts(1 - self.side)),
         )
 
     def _trailing_passes(self) -> int:

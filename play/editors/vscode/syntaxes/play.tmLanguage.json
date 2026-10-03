@@ -1,0 +1,278 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "name": "Play",
+  "scopeName": "source.play",
+  "fileTypes": [
+    "play"
+  ],
+  "patterns": [
+    {
+      "include": "#comment"
+    },
+    {
+      "include": "#prose-block"
+    },
+    {
+      "include": "#decl-strategy"
+    },
+    {
+      "include": "#decl-def"
+    },
+    {
+      "include": "#decl-on"
+    },
+    {
+      "include": "#header"
+    },
+    {
+      "include": "#rule-play"
+    },
+    {
+      "include": "#rule-looking"
+    },
+    {
+      "include": "#rule-imagining"
+    }
+  ],
+  "repository": {
+    "comment": {
+      "match": "#.*$",
+      "name": "comment.line.number-sign.play"
+    },
+    "prose-block": {
+      "comment": "`why`, `summary`, `name`: free prose, left in the default colour so the rules stand out. Deeper-indented lines that follow are continuations.",
+      "begin": "^(\\s*)(why|summary|name)(?=\\s|$)",
+      "beginCaptures": {
+        "2": {
+          "name": "keyword.other.prose.play"
+        }
+      },
+      "end": "^(?!\\1\\s+\\S)",
+      "contentName": "meta.prose.play",
+      "patterns": [
+        {
+          "include": "#comment"
+        }
+      ]
+    },
+    "decl-strategy": {
+      "match": "^(strategy)\\s+([\\w-]+)",
+      "captures": {
+        "1": {
+          "name": "keyword.control.declaration.play"
+        },
+        "2": {
+          "name": "entity.name.namespace.play"
+        }
+      }
+    },
+    "decl-def": {
+      "begin": "^(def)\\s+([\\w-]+)",
+      "beginCaptures": {
+        "1": {
+          "name": "keyword.control.declaration.play"
+        },
+        "2": {
+          "name": "entity.name.function.def.play"
+        }
+      },
+      "end": "$",
+      "patterns": [
+        {
+          "include": "#comment"
+        },
+        {
+          "include": "#expression"
+        }
+      ]
+    },
+    "decl-on": {
+      "comment": "A situation. Every word on the line is a clause.",
+      "begin": "^(on)(?=\\s)",
+      "beginCaptures": {
+        "1": {
+          "name": "keyword.control.declaration.play"
+        }
+      },
+      "end": "$",
+      "name": "meta.situation.play",
+      "patterns": [
+        {
+          "include": "#comment"
+        },
+        {
+          "include": "#situations"
+        },
+        {
+          "match": ",",
+          "name": "punctuation.separator.and.play"
+        }
+      ]
+    },
+    "situations": {
+      "match": "(?<![\\w-])(opening-lead|second-hand|fourth-hand|third-hand|declarer|defender|leading|notrump|trumps|any)(?![\\w-])",
+      "name": "support.function.situation.play"
+    },
+    "header": {
+      "patterns": [
+        {
+          "match": "^\\s+(extends)\\s+([\\w-]+)",
+          "captures": {
+            "1": {
+              "name": "keyword.other.attribute.play"
+            },
+            "2": {
+              "name": "entity.name.namespace.play"
+            }
+          }
+        },
+        {
+          "match": "^\\s+(visibility)\\s+(seat|all)(?![\\w-])",
+          "captures": {
+            "1": {
+              "name": "keyword.other.attribute.play"
+            },
+            "2": {
+              "name": "constant.language.visibility.play"
+            }
+          }
+        }
+      ]
+    },
+    "rule-play": {
+      "begin": "^\\s+(play)(?=\\s)",
+      "beginCaptures": {
+        "1": {
+          "name": "keyword.control.rule.play"
+        }
+      },
+      "end": "$",
+      "patterns": [
+        {
+          "include": "#comment"
+        },
+        {
+          "include": "#expression"
+        }
+      ]
+    },
+    "rule-looking": {
+      "match": "^\\s+(looking)\\s+(?:(\\d+)\\s+(tricks?)\\s+)?(ahead)\\s+(with)\\s+([\\w-]+)",
+      "captures": {
+        "1": {
+          "name": "keyword.control.rule.play"
+        },
+        "2": {
+          "name": "constant.numeric.play"
+        },
+        "3": {
+          "name": "keyword.other.attribute.play"
+        },
+        "4": {
+          "name": "keyword.other.attribute.play"
+        },
+        "5": {
+          "name": "keyword.other.attribute.play"
+        },
+        "6": {
+          "name": "entity.name.namespace.play"
+        }
+      }
+    },
+    "rule-imagining": {
+      "match": "^\\s+(imagining)\\s+(\\d+)\\s+(deals?)",
+      "captures": {
+        "1": {
+          "name": "keyword.control.rule.play"
+        },
+        "2": {
+          "name": "constant.numeric.play"
+        },
+        "3": {
+          "name": "keyword.other.attribute.play"
+        }
+      }
+    },
+    "expression": {
+      "patterns": [
+        {
+          "include": "#keywords"
+        },
+        {
+          "include": "#sets"
+        },
+        {
+          "include": "#filters"
+        },
+        {
+          "include": "#picks"
+        },
+        {
+          "include": "#suits"
+        },
+        {
+          "include": "#numbers"
+        },
+        {
+          "include": "#tests"
+        },
+        {
+          "include": "#seats"
+        },
+        {
+          "match": "(?<![\\w-])\\d+(?:st|nd|rd|th|%)?(?![\\w-])",
+          "name": "constant.numeric.play"
+        },
+        {
+          "match": "<=|>=|!=|=|<|>|\\+|-(?=\\s)|\\*",
+          "name": "keyword.operator.play"
+        },
+        {
+          "match": ",",
+          "name": "punctuation.separator.and.play"
+        },
+        {
+          "match": "[()]",
+          "name": "punctuation.section.group.play"
+        },
+        {
+          "comment": "Any other name in an expression is a `def`.",
+          "match": "(?<![\\w-])[a-z][a-z0-9]*(?:-[a-z0-9]+)*(?![\\w-])",
+          "name": "entity.name.function.def.play"
+        }
+      ]
+    },
+    "keywords": {
+      "match": "(?<![\\w-])(maximizing|minimizing|chance|when|else|not|any|no)(?![\\w-])",
+      "name": "keyword.control.conditional.play"
+    },
+    "sets": {
+      "match": "(?<![\\w-])(led-card|possible|played|unseen|winner|theirs|legal|dummy|trick|hand|ours|it)(?![\\w-])",
+      "name": "variable.language.cards.play"
+    },
+    "filters": {
+      "match": "(?<![\\w-])(honours|masters|winning|heading|not-in|except|above|below|in)(?![\\w-])",
+      "name": "support.function.filter.play"
+    },
+    "picks": {
+      "match": "(?<![\\w-])(highest|lowest)(?![\\w-])",
+      "name": "support.function.pick.play"
+    },
+    "suits": {
+      "match": "(?<![\\w-])(shortest-side|longest-side|shortest|diamonds|longest|suit-of|trumps|spades|hearts|clubs|led)(?![\\w-])",
+      "name": "support.type.suit.play"
+    },
+    "numbers": {
+      "match": "(?<![\\w-])(tricks-for-them|tricks-for-us|tricks-needed|tricks-left|trick|count|rank)(?![\\w-])",
+      "name": "support.function.number.play"
+    },
+    "tests": {
+      "match": "(?<![\\w-])(opponents-winning|partner-winning)(?![\\w-])",
+      "name": "support.function.test.play"
+    },
+    "seats": {
+      "match": "(?<![\\w-])(declarer|partner|dummy|lho|rho|me)(?![\\w-])",
+      "name": "variable.parameter.seat.play"
+    }
+  }
+}

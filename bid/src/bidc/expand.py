@@ -46,7 +46,7 @@ from .calls import PASS, STRAIN_RANK, STRAINS, Call, parse_call
 from .constraints import Constraint
 from .decl import CallRule, Invocation, Program, RuleSet
 from .expr import Env, parse_constraint
-from .hands import popcount, witnesses
+from .hands import Bounds, bounds, popcount, witnesses
 from .introspect import match_keywords
 from .lines import Loc, SourceError
 from .situation import Guard, Matcher, parse_guard
@@ -140,6 +140,9 @@ class Expander:
         #: signature is what an `on` guard would have to say to cover it, which
         #: makes the report a work list rather than a count.
         self.unfinished: list[tuple[str, str]] = []
+        #: Rule sets without `cover` that left some hands with no call, keyed by
+        #: the set's location: [set, positions, first path, first uncovered mask].
+        self.partial: dict = {}
         #: Paths already recorded, so the dedup check stays O(1) as the list grows.
         self._gap_paths: set[str] = set()
         self.depth_capped: list[str] = []
@@ -168,14 +171,30 @@ class Expander:
                 raise SourceError(self.p.def_locs.get(name), f"`def` cycle involving {name!r}")
         return out
 
-    def _constraint(self, src: str, trump: str | None, loc: Loc | None) -> Constraint:
-        key = (src, trump)
+    def _constraint(
+        self, src: str, trump: str | None, loc: Loc | None, st: State | None = None
+    ) -> Constraint:
+        """Parse a rule's constraint. With a position, the `team-` metrics resolve
+        against what partner has shown there; partner's bounds join the cache key
+        only for a rule that uses them, so every other rule still parses once."""
+        partner = self._partner_bounds(st) if st is not None and "team" in src else None
+        key = (src, trump, partner)
         hit = self._cache.get(key)
         if hit is None:
-            env = Env(defs=self._defs, trump=trump)
+            env = Env(defs=self._defs, trump=trump, partner=partner)
             hit = parse_constraint(src, env, loc)
             self._cache[key] = hit
         return hit
+
+    @staticmethod
+    def _partner_bounds(st: State) -> Bounds:
+        """What partner can hold here, from partner's own accumulated promise.
+
+        Not capped by the deck (forty points less the others' floors): the sharing
+        key holds partner's mask but not the opponents', so a deck cap could give
+        two positions that share a subtree different readings of one rule.
+        """
+        return bounds(st.partners.mask())
 
     def _id(self) -> int:
         self._next_id += 1
@@ -204,6 +223,8 @@ class Expander:
         self.graph.roots = self._expand_seat(initial(), self.p.root)
         if self.unfinished:
             self.graph.diagnostics.append(Diagnostic(WARN, self._gap_report(), hint=""))
+        if self.partial:
+            self.graph.diagnostics.append(Diagnostic(WARN, self._partial_report(), hint=""))
         if self.depth_capped:
             self.graph.diagnostics.append(
                 Diagnostic(
@@ -237,6 +258,22 @@ class Expander:
             lines.append(f"              e.g. {paths[0]}")
         return "\n".join(lines)
 
+    def _partial_report(self) -> str:
+        """Rule sets that apply but leave some hands without a call."""
+        rows = sorted(self.partial.values(), key=lambda e: -e[1])
+        total = sum(e[1] for e in rows)
+        lines = [
+            f"{total} position(s) leave some hands without a call "
+            f"({len(rows)} rule set(s) without `cover`)"
+        ]
+        for rs, n, path, gap in rows:
+            where = rs.guard or rs.name
+            lines.append(f"       {n:>5}  {rs.loc}: {where}")
+            lines.append(
+                f"              e.g. {path}: {', '.join(str(w) for w in witnesses(gap, 2))}"
+            )
+        return "\n".join(lines)
+
     # -- situation dispatch ------------------------------------------------
 
     def _guards(self) -> list[tuple[Guard, RuleSet]]:
@@ -258,9 +295,33 @@ class Expander:
         Nothing names a successor; the compiler asks which situation the
         position is in.
         """
+        # A specific agreement outranks a general principle: `fallback` sets are
+        # considered only where no other situation matches.
+        best = self._best_match(st, fallback=False) or self._best_match(st, fallback=True)
+        if not best:
+            return None
+        if len(best) > 1:
+            names = " / ".join(str(g) for g, _, _ in best)
+            self.error(
+                "two situations match this position equally specifically",
+                best[1][1].loc,
+                st.auction.path,
+                f"ambiguous between: {names}\n"
+                "         add a condition to one so the compiler has a reason "
+                "to prefer it",
+            )
+        _, rs, bindings = best[0]
+        return rs.bind_situation(bindings)
+
+    def _best_match(
+        self, st: State, *, fallback: bool
+    ) -> list[tuple[Guard, RuleSet, dict[str, str]]]:
+        """The most specific matching situations of one kind (all of them, if tied)."""
         best: list[tuple[Guard, RuleSet, dict[str, str]]] = []
         best_spec = -1
         for guard, rs in self._guards():
+            if rs.fallback is not fallback:
+                continue
             if guard.specificity < best_spec:
                 break  # sorted: nothing further can tie the best
             try:
@@ -274,21 +335,7 @@ class Expander:
                 best_spec, best = guard.specificity, [(guard, rs, bindings)]
             else:
                 best.append((guard, rs, bindings))
-
-        if not best:
-            return None
-        if len(best) > 1:
-            names = " / ".join(str(g) for g, _, _ in best)
-            self.error(
-                "two situations match this position equally specifically",
-                best[1][1].loc,
-                st.auction.path,
-                f"ambiguous between: {names}\n"
-                "         add a condition to one so the compiler has a reason "
-                "to prefer it",
-            )
-        guard, rs, bindings = best[0]
-        return rs.bind_situation(bindings)
+        return best
 
     def _resolve(self, inv: Invocation) -> RuleSet:
         return self.p.lookup(inv.name, inv.loc).bind_invocation(inv)
@@ -464,7 +511,7 @@ class Expander:
 
             trump = self._rule_trump(r, st.agreed_trump)
             try:
-                promise = self._constraint(r.when, trump, r.loc)
+                promise = self._constraint(r.when, trump, r.loc, st)
             except SourceError as e:
                 self.error(e.message, e.loc, st.auction.path, e.hint)
                 continue
@@ -473,6 +520,12 @@ class Expander:
                 # `else` with no constraint of its own: the hands no sibling
                 # claims. Resolved after the siblings are known.
                 catchall = (r, call)
+                continue
+
+            if not promise.satisfiable() and "team" in r.when:
+                # A partnership total this partner has already settled — game
+                # values on the table, a ceiling already passed. The rule does
+                # not apply here, exactly as one the seat cannot hold.
                 continue
 
             if not promise.satisfiable():
@@ -593,9 +646,12 @@ class Expander:
         active: RuleSet,
         matched: list[tuple[CallRule, Call, Constraint]],
     ) -> None:
-        """`cover` means: no hand that can reach here is left without a call."""
-        if not active.cover:
-            return
+        """`cover` means: no hand that can reach here is left without a call.
+
+        A set without `cover` is allowed to leave hands out, but not silently: the
+        positions where it does are tallied per set and reported beside the gap
+        report, so an incomplete rule set is as visible as a missing one.
+        """
         reachable = st.dealable() & self._domain_mask(active)
         if reachable == 0:
             return
@@ -603,6 +659,10 @@ class Expander:
         for _, _, promise in matched:
             union |= promise.mask()
         gap = reachable & ~union
+        if gap and not active.cover:
+            entry = self.partial.setdefault(active.loc, [active, 0, st.auction.path, gap])
+            entry[1] += 1
+            return
         if gap:
             self.error(
                 f"`cover` fails in {active.kind} {active.name!r}: {popcount(gap)} of "

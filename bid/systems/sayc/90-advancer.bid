@@ -19,9 +19,12 @@
 #
 # `T` is partner's suit, `O` theirs.
 
-# --- partner overcalled a suit, and this is our first turn ------------------
+# --- partner overcalled a suit, and this is our first answer ----------------
+# `our-calls-since-partner-entered 0` rather than `our-first-turn`: a seat that
+# passed before partner came in (1S P 2C 3H P ?) has called once, but this is
+# still its first chance to answer the overcall.
 
-on advancer, partner-bid suit as T, their-suit as O, our-first-turn, contested
+on advancer, partner-bid suit as T, their-suit as O, our-calls-since-partner-entered 0, contested
   cover
   trump {T}
 

@@ -5,6 +5,9 @@
 # captain: every bid here is responder deciding the contract or asking one
 # precise question.
 
+# Game, invite or stop opposite a limit bid — and answering an invitation — is
+# the general chapter in 65-placing-the-contract.bid, at every seat.
+
 on responder, partner-opened 1NT, our-first-turn, uncontested
   cover
 
@@ -98,17 +101,6 @@ on opener, asking transfer-s, uncontested
     shows nothing; a forced relay
     why   Forced, like the heart transfer.
     agree S
-
-on opener, we-opened 1NT, invitational, partner-bid 2NT, no-fit, uncontested
-  cover
-  3NT  hcp 16-17
-    shows the top of the range, accepting
-    why   Responder has shown 8-9. With 16 or 17 the partnership has 24-26 and
-          game is the percentage bid.
-  pass hcp 15
-    else
-    shows a minimum, declining
-    why   15 opposite 8 is 23 — not enough.
 
 on responder, partner-opened 2NT, our-first-turn, uncontested
   cover

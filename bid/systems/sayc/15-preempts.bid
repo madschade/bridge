@@ -11,8 +11,8 @@
 ladder weak-two(T, prio)
   domain {T} 6
   trump  {T}
-  2{T}  hcp 5-10, {T} 6   priority {prio}   @weak-two
-    shows 5-10 HCP; exactly six {T:name}
+  2{T}  hcp 5-11, {T} 6   priority {prio}   @weak-two
+    shows 5-11 HCP; exactly six {T:name}
     denies the values to open at the one level
     why   A weak two describes a hand that cannot open but can make the
           opponents guess: six cards, no more, and not enough strength for a

@@ -1,0 +1,316 @@
+"""The facts strategies are written in: what is true at a turn, never what to do.
+
+Everything here is computed from a `View` alone, so a strategy can only ever
+know what its visibility shows it. A fact carries no judgement: "the cards that
+would win this trick" is a fact, "cover an honour with an honour" is a
+decision, and decisions live in `.play` files.
+
+Each name is registered here once. The parser accepts exactly these names, the
+runtime evaluates exactly these, and the editor grammar is tested against them.
+
+Seats are named from the point of view of the player choosing the card: `me`,
+`partner`, `lho` (left-hand opponent), `rho`, plus `declarer` and `dummy`.
+When declarer plays from dummy, `me` is declarer and `hand` is dummy's cards.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+
+from .cards import (
+    DECK,
+    HONOURS,
+    RANKS,
+    SEATS,
+    SUITS,
+    card_key,
+    next_seat,
+    partner,
+    rank,
+    side,
+    suit,
+)
+from .engine import View, beats
+from .rng import Rng
+
+# --- situations ------------------------------------------------------------
+
+#: Each attribute and the values it takes. Every turn has one value of each,
+#: and `on` clauses constrain them.
+ATTRIBUTES: dict[str, tuple[object, ...]] = {
+    "role": ("declarer", "defender"),
+    "position": (1, 2, 3, 4),
+    "denom": ("trumps", "notrump"),
+    "opening": (True, False),
+}
+
+
+def situation(view: View) -> dict[str, object]:
+    """This turn's value of every attribute."""
+    declaring = side(view.player) == side(view.contract.declarer)
+    position = len(view.current.cards) + 1
+    return {
+        "role": "declarer" if declaring else "defender",
+        "position": position,
+        "denom": "notrump" if view.trump is None else "trumps",
+        "opening": not view.tricks and position == 1,
+    }
+
+
+def possible(cell: dict[str, object]) -> bool:
+    """Can a turn have exactly these attribute values? Only the opening lead is
+    constrained: it is always a defender, leading."""
+    if cell["opening"]:
+        return cell["role"] == "defender" and cell["position"] == 1
+    return True
+
+
+# --- seats -----------------------------------------------------------------
+
+SEAT_WORDS: dict[str, Callable[[View], str]] = {
+    "me": lambda v: v.player,
+    "partner": lambda v: partner(v.player),
+    "lho": lambda v: next_seat(v.player),
+    "rho": lambda v: next_seat(v.player, 3),
+    "declarer": lambda v: v.contract.declarer,
+    "dummy": lambda v: v.contract.dummy,
+}
+
+
+def opponents(view: View) -> tuple[str, str]:
+    return next_seat(view.player), next_seat(view.player, 3)
+
+
+# --- what is known about the hidden cards ------------------------------------
+
+
+def voids(view: View) -> dict[str, set[str]]:
+    """The suits each seat has shown out of, by failing to follow."""
+    out: dict[str, set[str]] = {s: set() for s in SEATS}
+    for t in (*view.tricks, view.current):
+        for i, c in enumerate(t.cards[1:], start=1):
+            if suit(c) != t.led:
+                out[t.seat_of(i)].add(t.led)
+    return out
+
+
+def unseen(view: View) -> set[str]:
+    """Cards not yet played and in no hand this view shows."""
+    gone = {c for _, c in view.played()} | {c for h in view.hands.values() for c in h}
+    return {c for c in DECK if c not in gone}
+
+
+def could_hold(view: View, seat: str) -> set[str]:
+    """The cards `seat` may hold: its hand if the view shows it, otherwise the
+    unseen cards of every suit it has not shown out of."""
+    if seat in view.hands:
+        return set(view.hands[seat])
+    shown_out = voids(view)[seat]
+    return {c for c in unseen(view) if suit(c) not in shown_out}
+
+
+# --- card sets ---------------------------------------------------------------
+
+
+def _visible(view: View, seat: str) -> set[str]:
+    return set(view.hands.get(seat, ()))
+
+
+def _winner(view: View) -> set[str]:
+    w = view.current.winner(view.trump)
+    return {w[1]} if w else set()
+
+
+#: A set of cards known at this turn. `it`, the card being judged, is bound by
+#: the runtime and so is not here.
+SETS: dict[str, Callable[[View], set[str]]] = {
+    "legal": lambda v: set(v.legal()),
+    "hand": lambda v: set(v.hand),
+    "dummy": lambda v: _visible(v, v.contract.dummy),
+    "played": lambda v: {c for _, c in v.played()},
+    "unseen": unseen,
+    "trick": lambda v: set(v.current.cards),
+    "winner": _winner,
+    "led-card": lambda v: set(v.current.cards[:1]),
+    "ours": lambda v: _visible(v, v.player) | _visible(v, partner(v.player)),
+    "theirs": lambda v: set().union(*(_visible(v, s) for s in opponents(v))),
+}
+
+
+def heading(cards: set[str], n: int) -> set[str]:
+    """The cards that head a run of at least `n` consecutive ranks in `cards`."""
+    out = set()
+    for c in cards:
+        i = rank(c)
+        if i - n + 1 >= 0 and all(suit(c) + RANKS[j] in cards for j in range(i - n + 1, i)):
+            out.add(c)
+    return out
+
+
+def masters(view: View, cards: set[str]) -> set[str]:
+    """The cards that are the highest of their suit still unplayed, wherever
+    the other cards are: in a hand the view shows, or unseen."""
+    out = unseen(view).union(*(set(h) for h in view.hands.values()))
+    return {c for c in cards if all(rank(d) <= rank(c) for d in out if suit(d) == suit(c))}
+
+
+def winning(view: View, cards: set[str]) -> set[str]:
+    """The cards that would win the trick so far if played now. None when leading."""
+    w = view.current.winner(view.trump)
+    return {c for c in cards if w is not None and beats(c, w[1], view.trump)}
+
+
+#: Filters that take no argument: `<cards> honours`.
+PLAIN_FILTERS: dict[str, Callable[[View, set[str]], set[str]]] = {
+    "honours": lambda v, cs: {c for c in cs if c[1] in HONOURS},
+    "masters": masters,
+    "winning": winning,
+}
+
+#: Filters that take a suit (`in`, `not-in`), a set (`above`, `below`,
+#: `except`) or a number (`heading`).
+SUIT_FILTERS = ("in", "not-in")
+SET_FILTERS = ("above", "below", "except")
+NUMBER_FILTERS = ("heading",)
+
+
+def above(cards: set[str], other: set[str]) -> set[str]:
+    """Cards higher than every card of their own suit in `other`."""
+    return {c for c in cards if all(rank(d) < rank(c) for d in other if suit(d) == suit(c))}
+
+
+def below(cards: set[str], other: set[str]) -> set[str]:
+    """Cards lower than every card of their own suit in `other`."""
+    return {c for c in cards if all(rank(d) > rank(c) for d in other if suit(d) == suit(c))}
+
+
+def picked(cards: set[str], which: str, n: int) -> set[str]:
+    """The `n`th highest or lowest card, ranked by rank and then suit."""
+    order = sorted(cards, key=lambda c: (rank(c), SUITS.index(suit(c))), reverse=which == "highest")
+    return {order[n - 1]} if len(order) >= n else set()
+
+
+PICKS = ("highest", "lowest")
+
+
+# --- suits -------------------------------------------------------------------
+
+
+def _by_length(view: View, longest: bool, side_only: bool) -> str | None:
+    """The longest or shortest suit in `hand` that holds a card; equal lengths
+    go to the higher-ranking suit."""
+    lengths = {s: sum(1 for c in view.hand if suit(c) == s) for s in SUITS}
+    pool = [s for s in SUITS if lengths[s] and not (side_only and s == view.trump)]
+    if not pool:
+        return None
+    key = (
+        (lambda s: (lengths[s], SUITS.index(s)))
+        if longest
+        else (lambda s: (-lengths[s], SUITS.index(s)))
+    )
+    return max(pool, key=key)
+
+
+SUITS_NAMED: dict[str, Callable[[View], str | None]] = {
+    "led": lambda v: v.current.led,
+    "trumps": lambda v: v.trump,
+    "longest": lambda v: _by_length(v, True, False),
+    "shortest": lambda v: _by_length(v, False, False),
+    "longest-side": lambda v: _by_length(v, True, True),
+    "shortest-side": lambda v: _by_length(v, False, True),
+    "spades": lambda v: "S",
+    "hearts": lambda v: "H",
+    "diamonds": lambda v: "D",
+    "clubs": lambda v: "C",
+}
+
+
+# --- numbers -----------------------------------------------------------------
+
+
+def _ours(view: View, seat: str) -> bool:
+    return side(seat) == side(view.player)
+
+
+def tricks_for(view: View, us: bool) -> int:
+    return sum(1 for t in view.tricks if _ours(view, t.winner(view.trump)[0]) == us)
+
+
+NUMBERS: dict[str, Callable[[View], int]] = {
+    "tricks-for-us": lambda v: tricks_for(v, True),
+    "tricks-for-them": lambda v: tricks_for(v, False),
+    "tricks-needed": lambda v: (
+        v.contract.tricks_needed if _ours(v, v.contract.declarer) else 14 - v.contract.tricks_needed
+    ),
+    "tricks-left": lambda v: 13 - len(v.tricks),
+    "trick": lambda v: len(v.tricks) + 1,
+}
+
+
+# --- conditions --------------------------------------------------------------
+
+
+def _winner_seat(view: View) -> str | None:
+    w = view.current.winner(view.trump)
+    return w[0] if w else None
+
+
+CONDITIONS: dict[str, Callable[[View], bool]] = {
+    "partner-winning": lambda v: _winner_seat(v) == partner(v.to_play),
+    "opponents-winning": lambda v: (
+        _winner_seat(v) is not None and side(_winner_seat(v)) != side(v.to_play)
+    ),
+}
+
+COMPARISONS: dict[str, Callable[[int, int], bool]] = {
+    "=": lambda a, b: a == b,
+    "!=": lambda a, b: a != b,
+    "<": lambda a, b: a < b,
+    "<=": lambda a, b: a <= b,
+    ">": lambda a, b: a > b,
+    ">=": lambda a, b: a >= b,
+}
+
+
+# --- imagining the unseen cards ----------------------------------------------
+
+
+def sample_deal(view: View, rng: Rng, *, attempts: int = 1000) -> dict[str, tuple[str, ...]]:
+    """One full set of remaining hands consistent with what the view shows.
+
+    The seen hands are kept; the unseen cards go to the hidden seats, each
+    getting as many as it still holds, and never a suit it has shown out of.
+    Cards are dealt one by one, each to a hidden seat chosen in proportion to
+    the room it has left, which is uniform over consistent deals when no seat
+    has shown out. A dead end starts again.
+    """
+    hidden = [s for s in SEATS if s not in view.hands]
+    if not hidden:
+        return dict(view.hands)
+    played = view.played()
+    cards_unseen = sorted(unseen(view), key=card_key)
+    room0 = {s: 13 - sum(1 for p, _ in played if p == s) for s in hidden}
+    shown_out = voids(view)
+
+    for _ in range(attempts):
+        cards = list(cards_unseen)
+        rng.shuffle(cards)
+        # The cards with the fewest possible homes first, so a void cannot be
+        # left holding the last free slot.
+        cards.sort(key=lambda c: sum(1 for s in hidden if suit(c) not in shown_out[s]))
+        room = dict(room0)
+        out: dict[str, list[str]] = {s: [] for s in hidden}
+        for c in cards:
+            homes = [s for s in hidden if room[s] and suit(c) not in shown_out[s]]
+            if not homes:
+                break
+            pick = rng.below(sum(room[s] for s in homes))
+            for s in homes:
+                pick -= room[s]
+                if pick < 0:
+                    out[s].append(c)
+                    room[s] -= 1
+                    break
+        else:
+            return {**view.hands, **{s: tuple(sorted(h, key=card_key)) for s, h in out.items()}}
+    raise RuntimeError("no deal is consistent with this view")

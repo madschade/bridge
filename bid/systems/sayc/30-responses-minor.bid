@@ -5,8 +5,12 @@
 # raise is not the first instinct the way it is over a major: showing a
 # four-card major matters more.
 
+# No `cover`: strong hands with no second suit — 18+ with long support for
+# opener's minor, say — are left without a call rather than given one SAYC does
+# not use. SAYC answers them with responses this system does not have yet
+# (strong jump shifts, strong minor raises); `bidc check` reports them.
+# TODO: strong jump shifts and strong minor raises, then `cover`.
 on responder, partner-opened 1-minor as m, other-minor as o, our-first-turn, uncontested
-  cover
 
   1H   hcp 6+, H 4+, H>=S   priority 4
     shows 6+ HCP; four+ hearts
@@ -22,27 +26,37 @@ on responder, partner-opened 1-minor as m, other-minor as o, our-first-turn, unc
           hearts would have been bid first.
     forcing forcing
 
-  1D   hcp 6+, D 5+, H<=3, S<=3   priority 3   if D != {m}
-    shows 6+ HCP; five+ diamonds
-    why   Over 1C, diamonds can still be shown at the one level.
+  1D   hcp 6+, D 4+, H<=3, S<=3   priority 3   if D != {m}
+    shows 6+ HCP; four+ diamonds
+    why   Over 1C, diamonds can still be shown at the one level, and a new suit
+          there needs only four. Unlimited and forcing, so it is also the start
+          of every stronger hand without a major.
     forcing forcing
 
-  2{m}  hcp 6-9, {m} 5+, {m}>={o}, H<=3, S<=3   priority 2
-    shows 6-9 HCP; five+ {m:name}
+  # Opener's 1D promises four (except 4-4-3-2), 1C may be three: so four
+  # diamonds raise 1D, and it takes five clubs to raise 1C. One rule per minor.
+  2{m}  hcp 6-9, {m} 4+, {m}>={o}, H<=3, S<=3   priority 2   agree {m}   if {m} == D
+    shows 6-9 HCP; four+ diamonds
     denies a four-card major
-    why   Opener may hold three. Raising needs five of them, and only when
-          there is no major to show.
-    agree {m}
+    why   1D suggests four, so four of them make a fit — but only when there is
+          no major to show first.
+  2{m}  hcp 6-9, {m} 5+, {m}>={o}, H<=3, S<=3   priority 2   agree {m}   if {m} == C
+    shows 6-9 HCP; five+ clubs
+    denies a four-card major
+    why   1C may be a three-card suit, so raising it takes five.
 
-  3{m}  hcp 10-12, {m} 5+, {m}>={o}, H<=3, S<=3   priority 2
-    shows 10-12 HCP; five+ {m:name}
-    why   Invitational in the minor. Eleven tricks is a long way off, so this is
-          mostly a way to show the shape of a misfit for notrump.
-    agree {m}
+  3{m}  hcp 10-12, {m} 4+, {m}>={o}, H<=3, S<=3   priority 2   agree {m}   if {m} == D
+    shows 10-12 HCP; four+ diamonds
+    why   Invitational. Eleven tricks is a long way off, so this mostly shows a
+          hand that may prefer notrump.
+    forcing invitational
+  3{m}  hcp 10-12, {m} 5+, {m}>={o}, H<=3, S<=3   priority 2   agree {m}   if {m} == C
+    shows 10-12 HCP; five+ clubs
+    why   Invitational, with the five clubs a 1C raise needs.
     forcing invitational
 
-  2{o}  hcp 10+, {o} 5+, {o}>{m}, H<=3, S<=3   priority 2
-    shows 10+ HCP; five+ {o:name}
+  2{o}  hcp 11+, {o} 4+, {o}>{m}, H<=3, S<=3   priority 2
+    shows 11+ HCP; four+ {o:name}
     why   A new minor at the two level: real values and real length, since it
           commits the partnership past 1NT. Preferred to raising opener's minor
           — it is one level cheaper and keeps 3NT in reach.
@@ -54,20 +68,19 @@ on responder, partner-opened 1-minor as m, other-minor as o, our-first-turn, unc
     why   No major to show and not enough to force. 1NT keeps the auction low
           and lets opener pass with a minimum.
 
-  2NT  hcp 11-12, H<=3, S<=3   priority 1
-    shows 11-12 HCP
+  2NT  hcp 13-15, H<=3, S<=3   priority 1
+    shows 13-15 HCP
     denies a four-card major
-    why   The invitation. Too strong for 1NT, not enough for game: opener
-          accepts with 14 or more.
-    forcing invitational
+    why   Game values and no major to look for. Forcing to game, and a level
+          below 3NT, so opener can still show extra shape on the way.
+    forcing game-forcing
 
-  3NT  hcp 13+, H<=3, S<=3   priority 1
-    shows 13+ HCP
+  3NT  hcp 16-17, H<=3, S<=3   priority 1
+    shows 16-17 HCP
     denies a four-card major
-    why   Game values and nothing to look for: no major fit is possible once a
-          four-card major is denied, and eleven tricks in a minor is a worse bet
-          than nine in notrump.
+    why   Game, with slam possible opposite a strong opening: opener moves on
+          with extra values.
 
-  pass  hcp <=5   priority -1   else
+  pass  hcp <=5   priority -1
     shows fewer than six HCP
     why   Opener may be minimum. Below six there is nothing to look for.

@@ -1,0 +1,36 @@
+{
+  "name": "play-language",
+  "displayName": "playc .play files",
+  "description": "Syntax highlighting for playc card-play strategy sources",
+  "version": "0.1.0",
+  "publisher": "madschade",
+  "private": true,
+  "engines": {
+    "vscode": "^1.80.0"
+  },
+  "categories": [
+    "Programming Languages"
+  ],
+  "contributes": {
+    "languages": [
+      {
+        "id": "play",
+        "aliases": [
+          "Play",
+          "play"
+        ],
+        "extensions": [
+          ".play"
+        ],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "play",
+        "scopeName": "source.play",
+        "path": "./syntaxes/play.tmLanguage.json"
+      }
+    ]
+  }
+}

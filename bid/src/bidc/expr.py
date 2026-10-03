@@ -8,7 +8,7 @@ import re
 from dataclasses import dataclass
 
 from .constraints import Constraint, Longer, Range, Term
-from .hands import SUITS
+from .hands import SUITS, Bounds
 from .lines import Loc, SourceError
 
 #: Metrics that take a range.
@@ -42,6 +42,9 @@ class Env:
 
     defs: dict[str, Constraint]
     trump: str | None = None
+    #: What partner is known to hold at this position, for the `team-` metrics.
+    #: None where there is no position: a `def`, a set's `domain`.
+    partner: Bounds | None = None
 
 
 def tokenize(text: str, loc: Loc | None) -> list[tuple[str, str]]:
@@ -158,6 +161,60 @@ class _Parser:
         if low in RANGE_METRICS:
             return Constraint.of(Term(**{RANGE_METRICS[low]: self.range()}))
 
+        # Partnership totals. Resolved here, against what partner has shown at
+        # this position, into a plain bound on this hand — so nothing new reaches
+        # the export or the matcher, and the rule proved is the rule shipped.
+        #   team-hcp 25+      our HCP plus partner's minimum HCP
+        #   team-sp 25+       our support points plus partner's minimum support
+        #                     points, both in the trump suit
+        #   …-max / …-mid     partner's maximum, or the median of their range,
+        #                     instead of the minimum: could we have it, would we
+        #   team S 9+         our spades plus partner's minimum spades
+        if low == "team" or low.startswith(("team-hcp", "team-sp")):
+            partner = self._partner(value)
+            if low == "team":
+                suit = self.take()[1].upper()
+                if suit not in SUITS:
+                    raise SourceError(self.loc, f"{suit!r} is not a suit", "write team S 9+")
+                rng = self.range().shift(-partner.length(suit))
+                term = Term(length=((suit, rng),))
+            else:
+                base, _, which = low.removeprefix("team-").partition("-")
+                if base not in {"hcp", "sp"} or which not in {"", "max", "mid"}:
+                    raise SourceError(
+                        self.loc,
+                        f"unknown partnership total {value!r}",
+                        "team-hcp, team-sp, with -max or -mid; or team <suit>",
+                    )
+                if base == "hcp":
+                    lo, hi, mid = partner.min_hcp, partner.max_hcp, partner.mid_hcp
+                else:
+                    trump = self.env.trump
+                    if trump is None:
+                        raise SourceError(
+                            self.loc,
+                            f"{value} needs a trump suit",
+                            "use it in a rule set that declares `trump`",
+                        )
+                    # Partner's strength in whichever unit partner limited it:
+                    # a raise promised support points, a rebid promised HCP.
+                    # Measured in the other unit, either looks unlimited — an
+                    # 11-15 HCP raise spans past 20 once shortness counts.
+                    lo, hi = partner.sp_range(trump)
+                    mid = partner.sp_mid(trump)
+                    if partner.max_hcp - partner.min_hcp < hi - lo:
+                        lo, hi, mid = partner.min_hcp, partner.max_hcp, partner.mid_hcp
+                known = {"": lo, "max": hi, "mid": mid}[which]
+                rng = self.range().shift(-known)
+                term = (
+                    Term(hcp=rng) if base == "hcp" else Term(support_points=(self.env.trump, rng))
+                )
+            # Partner may already have the total covered: then this is no bound
+            # at all, and an empty one must not reach the export.
+            if rng.min is None and rng.max is None:
+                return Constraint.any()
+            return Constraint.of(term)
+
         # Suit length, or a suit comparison. `H>S` compares two suits;
         # `H>=5` is a length bound. Disambiguated by what follows the operator.
         suit = value.upper()
@@ -188,6 +245,15 @@ class _Parser:
             f"unknown metric or shorthand {value!r}",
             "metrics: hcp tp sp r20 short, suit letters C D H S; declare shorthands with `def`",
         )
+
+    def _partner(self, metric: str) -> Bounds:
+        if self.env.partner is None:
+            raise SourceError(
+                self.loc,
+                f"{metric} needs a position to read partner's hand from",
+                "use it in a call rule, not in a `def` or a `domain`",
+            )
+        return self.env.partner
 
     def range(self) -> Range:
         """Parse `13+`, `13-15`, `<=10`, `>=13`, `<10`, `>12`, or `15`."""

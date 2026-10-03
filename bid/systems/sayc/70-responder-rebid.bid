@@ -12,29 +12,8 @@
 #
 # `our-calls 1` scopes every one of these to responder's *second* call.
 
-# --- opener raised the suit we responded in --------------------------------
-# We promised 6+ and four cards; opener has shown three or four of them and a
-# minimum. The fit is known, so the only question left is the level.
-
-on responder, our-calls 1, fit as F, we-bid suit as F, unforced, level <=3, uncontested
-  cover
-  trump {F}
-  4{F}  sp 13+
-    shows 13+ support points
-    why   A known fit and the values for game. Opener's raise was limited, so
-          there is nothing left to ask — bid it.
-  3{F}  sp 10-12
-    shows 10-12 support points; invitational
-    why   Opener raised on a minimum, so game needs extra from us. Ten to twelve
-          is the band where it depends on which minimum opener holds.
-    forcing invitational
-  # A bare `else` rather than a point range: opener may raise straight to the
-  # level our invitation wanted, and then the invitational step is gone and
-  # passing is all that is left.
-  pass  priority -1   else
-    shows no reason to go further
-    why   Two minimums have no play for game and the fit is already in the right
-          strain.
+# Game, invite or stop opposite a limit bid — and answering an invitation — is
+# the general chapter in 65-placing-the-contract.bid, at every seat.
 
 # --- partner placed the contract at game -----------------------------------
 # `at-game` rather than a level, because game is 3NT in notrump, four of a major
@@ -45,39 +24,34 @@ on responder, our-calls 1, fit as F, we-bid suit as F, unforced, level <=3, unco
 # nothing, it is still pass — and that covers a game they have doubled too.
 # When they bid *over* our game the contract is theirs, and this does not apply.
 
+# Pass only where slam is out of reach even opposite partner's best hand: about
+# 33 combined for six, 37 for seven. The hands above that are slam territory,
+# which this system does not bid yet — so they are left without a call, not told
+# to pass, and the compiler reports them as a partial rule set.
+# TODO: slam bidding (Blackwood, cuebids, quantitative raises), then `cover`.
+
 on anyone, unforced, at-game, we-own-contract
-  cover
-  pass  any   priority -1   else
-    shows no reason to disturb the contract
-    why   Partner placed the contract at game or beyond, knowing what our calls
-          promised, and asked nothing. Moving now is guessing against the person
-          at the table with the most information. This is a rule, not a gap: the
-          auction has a right answer here and it is pass.
-
-# --- opener *jumped* in the suit we responded in ---------------------------
-# A jump raise showed 16-18. We promised ten for the two-level response, so the
-# partnership has at least twenty-six and game is already there: the only hands
-# that stop are the ones that promised ten and hold exactly that opposite his
-# sixteen.
-
-on responder, our-calls 1, fit as F, we-bid suit as F, invitational, uncontested
-  cover
-  trump {F}
-  4{F}  sp 11+
-    shows eleven+ support points, accepting
-    why   Opener jumped to show 16-18 with a fit. Eleven opposite sixteen is
-          twenty-seven, and the invitational jump has already used up the room to
-          ask anything further.
-  pass  sp <=10   priority -1   else
-    shows the bare minimum for the response, declining
-    why   Ten opposite sixteen is twenty-six only if opener is at the top. With
-          nothing over the minimum we promised, the jump is high enough.
+  pass  team-hcp-max <=32   priority -1   if level <=5
+    shows no slam opposite anything partner can hold
+    why   Partner placed the contract at game, knowing what our calls promised,
+          and asked nothing. Even opposite partner's best hand the partnership is
+          short of the thirty-three a small slam needs, so there is nothing to
+          look for.
+  pass  team-hcp-max <=36   priority -1   if level 6
+    shows no grand slam opposite anything partner can hold
+    why   A small slam is bid. Seven needs about thirty-seven between the hands,
+          and partner's best hand does not reach it.
+  pass  any   priority -1   if level 7
+    shows nothing above a grand slam
+    why   There is nowhere higher to go.
 
 # --- opener rebid the suit he opened --------------------------------------
 # Six or more of them, and a minimum unless he jumped. We know his shape better
 # than he knows ours.
 
-on responder, our-calls 1, partner-opened 1-suit as O, partner-bid suit as O, uncontested
+# `no-fit`: preference and belated support, before any suit is agreed. Once one
+# is (a Jacoby raise, say), what follows belongs to that structure.
+on responder, our-calls 1, partner-opened 1-suit as O, partner-bid suit as O, no-fit, uncontested
   cover
   trump {O}
   4{O}  sp 13+, {O} 3+   priority 4
@@ -108,28 +82,6 @@ on responder, our-calls 1, partner-opened 1-suit as O, partner-bid suit as O, un
     shows a minimum with no fit for {O:name}
     why   Opener's rebid was limited and we have no support and no extra values.
           Passing a known six-card suit at the two level is a sound contract.
-
-# --- opener rebid 1NT ------------------------------------------------------
-# `partner-opened 1-suit` so this is opener's *rebid* of 1NT after a suit opening,
-# not a 1NT opening — the two mean different hands and want different answers.
-# 13-15 balanced, denying three-card support for our suit. Our hand is still
-# unlimited above six, so this is our decision to make.
-
-on responder, our-calls 1, partner-opened 1-suit, partner-bid 1NT, uncontested
-  cover
-  3NT  hcp 13+   priority 3
-    shows 13+ HCP
-    why   Thirteen opposite opener's thirteen to fifteen is game. There is no
-          major fit to look for — opener's 1NT denied support.
-  2NT  hcp 11-12   priority 3
-    shows 11-12 HCP; invitational
-    why   Twenty-four to twenty-seven combined. Opener decides on the strength of
-          his own range.
-    forcing invitational
-  pass  hcp <=10   priority -1   else
-    shows a minimum response
-    why   Six to ten opposite thirteen to fifteen is nineteen to twenty-five, and
-          1NT is already a reasonable spot for the weaker half of that.
 
 # --- responder after completing a Jacoby transfer --------------------------
 # Opener's relay said nothing, so responder's strength is still entirely unknown
@@ -175,31 +127,6 @@ on responder, our-calls 1, partner-opened 2C, partner-bid 2NT, uncontested
     why   22-24 opposite anything is game, and with no major to find there is
           nothing to investigate.
 
-# --- opener answering responder's invitation at his third turn -------------
-# Opener has already limited himself with his rebid. Accepting means being at the
-# top of whatever range that rebid showed.
-
-on opener, our-calls 2, fit as M, invitational, uncontested
-  cover
-  trump {M}
-  4{M}  sp 15+
-    shows the top of the range, accepting
-    why   Responder invited knowing what the rebid promised, so the decision rests
-          on whether this hand is a maximum for it.
-  pass  sp <=14   priority -1   else
-    shows a minimum for the rebid, declining
-    why   The rebid already described the hand. Without extra for it, the
-          invitation fails.
-
-on opener, our-calls 2, invitational, uncontested
-  cover
-  3NT  hcp 15+
-    shows the top of the range, accepting
-    why   No agreed suit, so the game is notrump. Fifteen opposite an invitation
-          is enough; fourteen is not.
-  pass  hcp <=14   priority -1   else
-    shows a minimum, declining
-
 # --- opener's rebid after a 1NT response -----------------------------------
 # Responder showed 6-9 with no support and no biddable suit. Opener is limited to
 # 21 and knows the partnership holds at most 30, so this is mostly a question of
@@ -235,7 +162,10 @@ on opener, we-opened 1-suit as O, our-calls 1, partner-bid 1NT, uncontested
 # are. The system has no slam bidding, so every hand here settles in game.
 # TODO: slam bidding (keycard ask, cuebids) after a Jacoby 2NT answer.
 
-on responder, our-calls 1, fit as M, we-bid 2NT, uncontested
+# `level <=3`, not `below-game`: opener's 3NT here describes a medium hand, it is
+# not a contract, so responder still returns to the major. Over opener's 4M the
+# "game reached" rule answers instead.
+on responder, our-calls 1, fit as M, we-bid 2NT, level <=3, uncontested
   cover
   trump {M}
   4{M}  any   priority -1   else

@@ -727,6 +727,9 @@ _ARGS = {
     "other-minor": "as X",
     "our-calls": ">=1",
     "our-calls-since-opening": ">=1",
+    "our-calls-since-partner-entered": ">=1",
+    "partner-range": "<=7",
+    "trailing-passes": "<=1",
     "partner-calls": ">=1",
     "level": ">=1",
     "depth": ">=1",
@@ -837,3 +840,168 @@ open
     assert len(passed) == 1 and passed[0].children == []
     assert "P" not in {path for _, path in ex.unfinished}
     assert not any(n.sample_path.startswith("P/") for n in g.nodes.values())
+
+
+TEAM = """
+open
+  cover
+  1S  hcp 12+, S 5+   priority 1
+  pass  priority -1   else
+on overcaller
+  pass any   priority -1
+on responder
+  4S   team-hcp 25+, team S 8+   priority 3
+  2S   team-hcp-max 25+, team S 8+   priority 2
+  3NT  team-hcp 50+   priority 1
+  pass  priority -1   else
+"""
+
+
+def test_team_metrics_resolve_against_what_partner_has_shown():
+    """`team-hcp 25+` opposite a 12+ opening is `hcp 13+`; `team S 8+` opposite
+    five spades is `S 3+`; the `-max` form reads partner's ceiling instead. Only
+    plain bounds reach the graph."""
+    g = compile_src(TEAM)
+    by_path = {n.sample_path: n for n in g.nodes.values()}
+    game = by_path["1S/P/4S"].when.to_json()
+    assert game["hcp"] == {"min": 13}
+    assert game["length"] == {"S": {"min": 3}}
+    # Partner's ceiling is 37 here, so `team-hcp-max 25+` is no floor at all.
+    assert "hcp" not in by_path["1S/P/2S"].when.to_json()
+
+
+def test_a_team_total_partner_already_rules_out_is_skipped_not_an_error():
+    """`team-hcp 50+` is no hand opposite 12-37: the rule does not apply here,
+    which is not an authoring mistake."""
+    g = compile_src(TEAM)
+    assert "1S/P/3N" not in {n.sample_path for n in g.nodes.values()}
+    assert not g.errors
+
+
+def test_team_metrics_need_a_position():
+    with pytest.raises(SourceError, match="needs a position"):
+        compile_src("def strong  team-hcp 25+\nopen\n  1S  strong\n")
+
+
+def test_a_fit_belongs_to_the_side_that_agreed_it():
+    """N-S agreeing spades says nothing about E-W: `fit` is read per side, like
+    forcing obligations and shown suits."""
+    from bidc.state import initial
+
+    st = initial().after(Call.bid(1, "S"), Constraint.any())
+    st = st.after(PASS, Constraint.any())
+    st = st.after(Call.bid(2, "S"), Constraint.any(), agreed_trump="S")
+    assert not st.has_fit  # West, a defender, is to call
+    st = st.after(PASS, Constraint.any())
+    assert st.has_fit and st.agreed_trump == "S"  # North, the opener
+
+
+def test_a_set_without_cover_that_leaves_hands_out_is_reported():
+    """No `cover` means the set may be incomplete, not that it may be silently
+    incomplete: the positions where it leaves hands without a call are reported."""
+    g = compile_src(
+        """
+open
+  cover
+  1S  hcp 12+
+  pass  priority -1   else
+on overcaller
+  pass any   priority -1
+on responder
+  2S  hcp 6-9
+"""
+    )
+    partial = [d for d in g.warnings if "leave some hands without a call" in d.message]
+    assert len(partial) == 1
+    assert "responder" in partial[0].message
+
+
+def test_positions_a_guard_can_tell_apart_never_share_a_subtree():
+    """The sharing key must hold every fact a situation guard reads. With every
+    promise left open, the overcaller's seat after `2S` and after `2C P 2S` used
+    to get the same key — so the subtree compiled for "their suit is clubs" was
+    reused under a 2S opening, takeout double of clubs and all."""
+    from bidc.state import initial
+
+    weak_two = initial().after(Call.bid(2, "S"), Constraint.any(), shows_suit="S")
+    strong = initial().after(Call.bid(2, "C"), Constraint.any())
+    strong = strong.after(PASS, Constraint.any())
+    strong = strong.after(Call.bid(2, "S"), Constraint.any(), shows_suit="S")
+    assert weak_two.role == strong.role
+    assert weak_two.key() != strong.key()
+
+
+FALLBACK = """
+open
+  1S  hcp 12+, S 5+   priority 1
+  1NT  hcp 0-11   priority 0
+on overcaller
+  pass any   priority -1
+on responder, partner-opened 1-major as M
+  2S  any
+on responder
+  fallback
+  3NT  any
+"""
+
+
+def test_a_fallback_situation_applies_only_where_nothing_specific_does():
+    """A general principle never outranks a written agreement, however many
+    clauses each has: `fallback` sets are tried only when no other matches."""
+    g = compile_src(FALLBACK)
+    paths = {n.sample_path for n in g.nodes.values()}
+    assert "1S/P/2S" in paths and "1S/P/3N" not in paths  # the specific set
+    assert "1N/P/3N" in paths  # nothing specific: the fallback
+    assert not g.errors
+
+
+def test_partner_range_and_undoubled_read_the_state():
+    from bidc.situation import Matcher, parse_guard
+    from bidc.state import initial
+
+    narrow = initial().after(Call.bid(1, "N"), parse_constraint("hcp 15-17", Env(defs={})))
+    narrow = narrow.after(PASS, Constraint.any())
+    assert Matcher(narrow).match(parse_guard("partner-range <=7")) is not None
+    assert Matcher(narrow).match(parse_guard("undoubled")) is not None
+    wide = initial().after(Call.bid(1, "S"), parse_constraint("hcp 11-21", Env(defs={})))
+    wide = wide.after(PASS, Constraint.any())
+    assert Matcher(wide).match(parse_guard("partner-range <=7")) is None
+    doubled = initial().after(Call.bid(1, "N"), Constraint.any()).after(DOUBLE, Constraint.any())
+    assert Matcher(doubled).match(parse_guard("undoubled")) is None
+
+
+def test_team_sp_reads_partner_in_the_unit_they_limited():
+    """A raise promised support points; a rebid promised HCP. `team-sp` reads
+    partner in whichever is narrower, and `-mid` is the median of that range."""
+    from bidc.hands import Bounds
+
+    # Promised 10-12 support points in spades, any HCP: read as support points.
+    raise_ = Bounds(
+        0,
+        12,
+        (("C", 0), ("D", 0), ("H", 0), ("S", 3)),
+        (("C", 0, 30, 9), ("D", 0, 30, 9), ("H", 0, 30, 9), ("S", 10, 12, 11)),
+        6,
+    )
+    env = Env(defs={}, trump="S", partner=raise_)
+    assert parse_constraint("team-sp 25+", env).to_json() == {
+        "supportPoints": {"trump": "S", "min": 15}
+    }
+    assert parse_constraint("team-sp-mid 25+", env).to_json() == {
+        "supportPoints": {"trump": "S", "min": 14}
+    }
+    # Promised 13-15 HCP, support points spread wide by shortness: read as HCP.
+    rebid = Bounds(
+        13,
+        15,
+        (("C", 0), ("D", 0), ("H", 0), ("S", 4)),
+        (("C", 13, 28, 16), ("D", 13, 28, 16), ("H", 13, 28, 16), ("S", 13, 28, 16)),
+        14,
+    )
+    env = Env(defs={}, trump="S", partner=rebid)
+    assert parse_constraint("team-sp 25+", env).to_json() == {
+        "supportPoints": {"trump": "S", "min": 12}
+    }
+    assert parse_constraint("team-sp-max 25+", env).to_json() == {
+        "supportPoints": {"trump": "S", "min": 10}
+    }

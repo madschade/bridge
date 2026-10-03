@@ -1,19 +1,20 @@
 # The repo-wide Python environment: one .venv and one uv.lock at the top, with
-# each package (bid/, and whatever comes next) a member of this workspace.
+# each package (bid/, play/, and whatever comes next) a member of this workspace.
 [project]
 name = "bridge"
 version = "0.1.0"
 requires-python = ">=3.12"
-dependencies = ["bidc"]
+dependencies = ["bidc", "playc"]
 
 [tool.uv]
 package = false
 
 [tool.uv.workspace]
-members = ["bid"]
+members = ["bid", "play"]
 
 [tool.uv.sources]
 bidc = { workspace = true }
+playc = { workspace = true }
 
 [dependency-groups]
 dev = ["pytest>=8", "ruff>=0.6"]

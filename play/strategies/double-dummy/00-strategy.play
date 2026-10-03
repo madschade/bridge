@@ -1,0 +1,21 @@
+strategy double-dummy
+  name Double dummy
+  summary Sees every hand, which no player at the table can. For each card it
+          could play, it imagines the rest of the play with every player
+          choosing this same way, and plays the card that leaves its side best
+          placed. Near the end of the hand it looks all the way to the last
+          trick; earlier, to the end of the current trick, then counts the
+          sure winners each side still holds.
+  visibility all
+
+# Where a position leaves us: tricks taken, plus sure winners still to cash,
+# less the opponents'.
+def standing     tricks-for-us + count ours masters - count theirs masters
+
+on any
+  play legal maximizing tricks-for-us when tricks-left <= 3
+    why Few cards left: look all the way to the end.
+    looking ahead with double-dummy
+  play legal maximizing standing else
+    why Look to the end of the trick, then count sure winners.
+    looking 0 tricks ahead with double-dummy

@@ -11,7 +11,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from .calls import Call, Kind
-from .hands import SUITS
+from .hands import SUITS, bounds
 from .introspect import match_keywords
 from .lines import Loc, SourceError
 from .state import Force, Role, State
@@ -161,6 +161,36 @@ class Matcher:
             # them.
             case ["we-own-contract"]:
                 return self.st.we_own_contract
+            # The width of partner's shown HCP range. A limit bid — 1NT, a raise,
+            # a minimum rebid — leaves it narrow, and only then can "is there a
+            # game?" be answered from partner's range.
+            # With a suit agreed, a raise promised support points, not HCP: its
+            # HCP range is wide but it is still a limit bid. So the narrower of
+            # the two counts.
+            case ["partner-range", spec]:
+                b = bounds(self.st.partners.mask())
+                width = b.max_hcp - b.min_hcp
+                if self.st.agreed_trump:
+                    lo, hi = b.sp_range(self.st.agreed_trump)
+                    width = min(width, hi - lo)
+                return _cmp(width, spec)
+            # Neither doubled nor redoubled. A doubled contract is a different
+            # decision — stand it, escape, or redouble — from one nobody has
+            # challenged.
+            # Passes since the last call that was not one. Two after a bid is the
+            # pass-out seat: passing here ends the auction, which is what makes
+            # balancing a different decision from passing with the auction live.
+            case ["trailing-passes", spec]:
+                n = 0
+                for c in reversed(self.st.auction.calls):
+                    if c.kind is not Kind.PASS:
+                        break
+                    n += 1
+                return _cmp(n, spec)
+            case ["undoubled"]:
+                return self.st.auction.doubled_state() == 0
+            case ["they-own-contract"]:
+                return self.st.auction.last_bid() is not None and not self.st.we_own_contract
 
             case ["they-opened"]:
                 return self._they_opened("any", None)
@@ -233,6 +263,29 @@ class Matcher:
                 )
                 return _cmp(n, spec)
 
+            # How many calls this seat has made since partner's *first* bid — for
+            # an advancer, the overcall. An advancer who passed before partner came
+            # in has called once but not yet answered; `our-first-turn` cannot see
+            # the difference. Measured from the first bid, not the latest, so the
+            # first answer is not offered again each time partner bids on.
+            case ["our-calls-since-partner-entered", spec]:
+                entered = next(
+                    (
+                        i
+                        for i, c in enumerate(self.st.auction.calls)
+                        if c.is_bid and i % 4 == self.st.partner_seat
+                    ),
+                    None,
+                )
+                if entered is None:
+                    return False
+                n = sum(
+                    1
+                    for i in range(entered + 1, len(self.st.auction.calls))
+                    if i % 4 == self.st.seat
+                )
+                return _cmp(n, spec)
+
             # How many calls partner has made. Needed to tell "partner rebid a
             # suit" from "partner's only bid was an artificial opening": 2C says
             # nothing about clubs, but `partner-bid suit as R` reads the call, not
@@ -252,6 +305,10 @@ class Matcher:
             # negative double is forcing, which makes answering it mandatory.
             case ["partner-doubled"]:
                 return self._last_call_by(self.st.partner_seat) == Kind.DOUBLE
+            # Our own last call was a double: what to do after it stands, is
+            # redoubled, is run from, or is taken out by partner.
+            case ["we-doubled"]:
+                return self._last_call_by(self.st.seat) == Kind.DOUBLE
 
             # fit
             case ["fit", "as", var]:

@@ -40,9 +40,11 @@ ladder overcall(V, T, one, two, jump)
 # the opening. Later turns are a different question, answered at the end of this
 # file. (Not `our-first-turn`: a dealer who passed before the opening still gets
 # that first chance, with a hand limited by the pass.)
-on overcaller, they-opened suit as T, our-calls-since-opening 0, contested
-  cover
-
+# The first chance to come in over a suit opening, as one block: the direct seat
+# and the pass-out seat use it alike. In SAYC a reopening call means what the
+# direct-seat call means, perhaps a little lighter at the bottom; the one range it
+# states differently is the reopening 1NT, 10-15. So only the 1NT range differs.
+block come-in-over(T, ntlo, nthi)
   X   hcp 12+, {T} <=2   priority 20
     alias X (takeout double)
     shows 12+ HCP; shortness in {T:name}; length in the others
@@ -51,8 +53,8 @@ on overcaller, they-opened suit as T, our-calls-since-opening 0, contested
           is what makes it safe — partner's long suits are where our tricks are.
     forcing forcing
 
-  1NT  hcp 15-18, balanced, {T} 2+   priority 40
-    shows 15-18 HCP; balanced; {T:name} held
+  1NT  hcp {ntlo}-{nthi}, balanced, {T} 2+   priority 40
+    shows {ntlo}-{nthi} HCP; balanced; {T:name} held
     why   Roughly a 1NT opening with their suit stopped. Rarer and more dangerous
           than the alternatives, because the opening side already knows where the
           missing points are and can lead through them.
@@ -77,6 +79,15 @@ on overcaller, they-opened suit as T, our-calls-since-opening 0, contested
     why   Overcalling on a bad hand with a bad suit hands the opponents a penalty
           and tells them where the cards are. Passing keeps both secrets.
 
+on overcaller, they-opened suit as T, our-calls-since-opening 0, contested
+  cover
+  use come-in-over(T={T}, ntlo=15, nthi=18)
+
+# Reopening: the opening has gone pass, pass round to us, and passing ends the
+# auction. The same calls, with the reopening 1NT range.
+on overcaller, they-opened suit as T, our-calls-since-opening 0, trailing-passes 2, contested
+  cover
+  use come-in-over(T={T}, ntlo=10, nthi=15)
 
 # --- coming in over a notrump opening --------------------------------------
 # A different problem from a suit opening: there is no suit of theirs to be short
@@ -122,26 +133,25 @@ ladder nt-overcall(V, one, two)
 
 # --- a defender's later turns ----------------------------------------------
 # A defender who has already acted over the opening — passed, overcalled or
-# doubled — and whose partner has not forced. Re-applying the overcall rules here
-# would be wrong: a hand with the values to overcall did so the first time, and a
-# double deep in the opening side's auction is lead-directing or penalty, not
-# takeout.
+# doubled — whose partner has not forced, while the opponents' auction is still
+# live: passing does not end it. SAYC's answer is pass. A hand with the values to
+# come in did so at its first chance; coming in later is balancing, which happens
+# in the pass-out seat (below, not yet written); and lead-directing doubles of
+# artificial bids are not part of SAYC. A defender with a fit for partner is not
+# here: "Competing for the part-score" (85-competitive.bid) answers that.
 #
-# Pass is a deliberate simplification, not a claim that defenders never bid
-# again. The real exceptions are written as more specific situations, which win
-# over this one wherever they apply.
-# TODO: balancing in the pass-out seat (1H P P ?, 1H P 2H P P ?), and
-# lead-directing doubles of artificial bids (Stayman, transfers, 2C waiting).
-#
-# No `contested` clause: for an overcaller it always holds, since the other side
-# opened. Leaving it out keeps this the least specific description of a
-# defender's position, so `at-game, we-own-contract` (70-responder-rebid.bid) wins
-# when the defenders have bid a game of their own.
-on overcaller, our-calls-since-opening >=1, not-forcing
+# `fallback`: a general principle, so anything specific — the defenders' own
+# game, competing with a fit — outranks it.
+on overcaller, our-calls-since-opening >=1, not-forcing, trailing-passes <=1
+  fallback
   cover
   pass  any   priority -1   else
     shows nothing further to say
     why   The first chance to come in has passed, and this hand either took it or
-          had nothing to come in with. The opening side is describing its hands to
-          each other; interfering now, without a reason this system defines, only
-          helps them place the contract.
+          had nothing to come in with. The opening side is still describing its
+          hands; there is no SAYC call here for a hand that stayed out.
+
+# The pass-out seat on a later round (1H P 2H P P ?) is left as a gap. SAYC
+# defines few later-round sequences and leaves natural calls there to the
+# partnership's judgement.
+# TODO: a natural, general reopening rule for later rounds (Law of Total Tricks).

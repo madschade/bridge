@@ -136,6 +136,9 @@ class RuleSet:
     rules: list[CallRule]
     loc: Loc
     cover: bool = False
+    #: An `on` set that applies only where no other situation does: a general
+    #: principle, which any specific agreement outranks.
+    fallback: bool = False
     domain: str = ""  # constraint restricting the hands this set claims
     trump: str = ""  # param or suit supplying the implicit trump for `sp`
     kind: str = "block"  # "block" | "ladder" | "root" | "on"
@@ -165,6 +168,7 @@ class RuleSet:
             rules=[r.substitute(args) for r in self.rules],
             loc=self.loc,
             cover=self.cover,
+            fallback=self.fallback,
             domain=subst(self.domain, args),
             trump=subst(self.trump, args),
             kind=self.kind,
@@ -179,6 +183,7 @@ class RuleSet:
             rules=[r.substitute(bindings) for r in self.rules],
             loc=self.loc,
             cover=self.cover,
+            fallback=self.fallback,
             domain=subst(self.domain, bindings),
             trump=subst(self.trump, bindings),
             kind=self.kind,
@@ -454,16 +459,21 @@ def _apply_attr(rule: CallRule, kw: str, value: str, node: Node) -> None:
             )
 
 
-def parse_rule_body(nodes: list[Node], program: Program) -> tuple[list[CallRule], bool, str, str]:
+def parse_rule_body(
+    nodes: list[Node], program: Program
+) -> tuple[list[CallRule], bool, str, str, bool]:
     """Shared body parser for blocks, ladders, and the root."""
     rules: list[CallRule] = []
     cover = False
+    fallback = False
     domain = ""
     trump = ""
     for n in nodes:
         head = n.head
         if head == "cover":
             cover = True
+        elif head == "fallback":
+            fallback = True
         elif head == "domain":
             domain = n.rest
         elif head == "trump":
@@ -477,7 +487,7 @@ def parse_rule_body(nodes: list[Node], program: Program) -> tuple[list[CallRule]
             )
         else:
             rules.append(parse_call_rule(n, program))
-    return rules, cover, domain, trump
+    return rules, cover, domain, trump, fallback
 
 
 #: Blocks the compiler supplies so an author never has to spell them out.
@@ -546,7 +556,7 @@ def _parse_decl(node: Node, program: Program) -> None:
 
         case "ladder" | "block":
             name, params = parse_signature(rest, node.loc)
-            rules, cover, domain, trump = parse_rule_body(node.children, program)
+            rules, cover, domain, trump, fallback = parse_rule_body(node.children, program)
             if name in program.blocks:
                 raise node.error(f"{head} {name!r} is already declared")
             program.blocks[name] = RuleSet(
@@ -561,7 +571,7 @@ def _parse_decl(node: Node, program: Program) -> None:
             )
 
         case "open":
-            rules, cover, domain, trump = parse_rule_body(node.children, program)
+            rules, cover, domain, trump, fallback = parse_rule_body(node.children, program)
             if program.root is not None:
                 program.root.rules += rules
                 program.root.cover = program.root.cover or cover
@@ -583,7 +593,7 @@ def _parse_decl(node: Node, program: Program) -> None:
                     "`on` needs a situation",
                     "e.g. on responder, partner-opened 1-major as M, uncontested",
                 )
-            rules, cover, domain, trump = parse_rule_body(node.children, program)
+            rules, cover, domain, trump, fallback = parse_rule_body(node.children, program)
             program.situations.append(
                 RuleSet(
                     name=f"on {rest.strip()}",
@@ -591,6 +601,7 @@ def _parse_decl(node: Node, program: Program) -> None:
                     rules=rules,
                     loc=node.loc,
                     cover=cover,
+                    fallback=fallback,
                     domain=domain,
                     trump=trump,
                     kind="on",
