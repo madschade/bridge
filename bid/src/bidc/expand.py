@@ -40,13 +40,14 @@ Proof obligations, all exact over the 21,280 hand classes:
 
 from __future__ import annotations
 
+import hashlib
 from dataclasses import dataclass, field, replace
 
 from .calls import PASS, STRAIN_RANK, STRAINS, Call, parse_call
 from .constraints import Constraint
 from .decl import CallRule, Invocation, Program, RuleSet
 from .expr import Env, parse_constraint
-from .hands import Bounds, bounds, popcount, witnesses
+from .hands import Bounds, bounds, hcp_ceiling_mask, min_hcp, popcount, witnesses
 from .introspect import match_keywords
 from .lines import Loc, SourceError
 from .situation import Guard, Matcher, parse_guard
@@ -84,7 +85,7 @@ class Diagnostic:
 class OutNode:
     """One node in the compiled graph. `children` are node ids (a DAG)."""
 
-    id: int
+    id: str
     call: Call
     when: Constraint
     display: str
@@ -99,6 +100,10 @@ class OutNode:
     children: list[int] = field(default_factory=list)
     #: The first path on which this node was compiled, for diagnostics.
     sample_path: str = ""
+    #: Where it came from: the rule, and the situation that chose its rule set.
+    #: For `explain`; not exported.
+    rule_loc: str = ""
+    situation_loc: str = ""
 
 
 @dataclass(slots=True)
@@ -127,11 +132,26 @@ class Graph:
         return out
 
 
+def position_id(st: State) -> str:
+    """A position's id: its sharing key, which is everything the rest of the
+    auction can depend on. Auctions reaching the same position share it."""
+    return hashlib.blake2b(repr(st.key()).encode(), digest_size=8).hexdigest()
+
+
+def node_id(st: State, call: Call) -> str:
+    """A node's id, derived from what it is: the position (its sharing key) and
+    the call. Equal positions make equal calls, so the id is the same in every
+    worker that compiles it, and the same across runs. Nothing has to be
+    renumbered when pieces of the graph are combined, and a subtree two workers
+    both compiled merges into one."""
+    raw = repr((st.key(), call.segment)).encode()
+    return hashlib.blake2b(raw, digest_size=8).hexdigest()
+
+
 class Expander:
     def __init__(self, program: Program) -> None:
         self.p = program
         self.graph = Graph()
-        self._next_id = 0
         self._memo: dict[tuple, list[int]] = {}
         self._guard_cache: list[tuple[Guard, RuleSet]] | None = None
         self._cache: dict[tuple[str, str | None], Constraint] = {}
@@ -140,11 +160,27 @@ class Expander:
         #: signature is what an `on` guard would have to say to cover it, which
         #: makes the report a work list rather than a count.
         self.unfinished: list[tuple[str, str]] = []
+        #: The position each `unfinished` entry stands for, in step with it.
+        self.gap_positions: list[str] = []
+        #: Each bare `else` rule seen: [rule, call, first path, ever emitted].
+        self._else_used: dict = {}
+        #: Parallel compilation (see `parallel.py`). A job compiles the subtree
+        #: below one position: `prefix` is the auction leading to it, followed one
+        #: call at a time without compiling the alternatives or re-running the
+        #: proofs there (the job that owns those positions does both). `budget`
+        #: caps the nodes a job builds; past it, positions not yet started are
+        #: `delegated` — left for a job of their own — rather than compiled.
+        #: The parent checks the root once with `no_recurse`, emitting the
+        #: openings without compiling below them.
+        self.prefix: tuple[str, ...] = ()
+        self.budget: int | None = None
+        self.delegated: list[str] = []
+        self.no_recurse = False
         #: Rule sets without `cover` that left some hands with no call, keyed by
         #: the set's location: [set, positions, first path, first uncovered mask].
         self.partial: dict = {}
         #: Paths already recorded, so the dedup check stays O(1) as the list grows.
-        self._gap_paths: set[str] = set()
+        self._gap_positions: set[str] = set()
         self.depth_capped: list[str] = []
         self._seen_diag: set[tuple] = set()
 
@@ -188,17 +224,17 @@ class Expander:
 
     @staticmethod
     def _partner_bounds(st: State) -> Bounds:
-        """What partner can hold here, from partner's own accumulated promise.
+        """What partner can hold here: partner's own accumulated promise, capped
+        by the deck — forty points less what the other three seats have shown at
+        a minimum. After a 22+ opening the two defenders hold at most eighteen
+        between them, whatever each one's own calls allow.
 
-        Not capped by the deck (forty points less the others' floors): the sharing
-        key holds partner's mask but not the opponents', so a deck cap could give
-        two positions that share a subtree different readings of one rule.
+        Sound to share on: the sharing key holds all four seats' promises, so
+        two positions with one key read the same deck.
         """
-        return bounds(st.partners.mask())
-
-    def _id(self) -> int:
-        self._next_id += 1
-        return self._next_id
+        others = sum(min_hcp(st.shown[s].mask()) for s in range(4) if s != st.partner_seat)
+        mask = st.partners.mask() & hcp_ceiling_mask(max(0, 40 - others))
+        return bounds(mask or st.partners.mask())
 
     def _diag(self, level: str, msg: str, loc: Loc | None, path: str, hint: str) -> None:
         # One report per (rule, kind of problem); a shared subtree would
@@ -218,13 +254,32 @@ class Expander:
     # -- entry ------------------------------------------------------------
 
     def run(self) -> Graph:
+        self.expand_root()
+        return self.finish()
+
+    def expand_root(self) -> list[int]:
+        """Compile from the root, without the end-of-run reports."""
         if self.p.root is None:
             raise SourceError(None, "no `open` declaration: nothing to compile")
         self.graph.roots = self._expand_seat(initial(), self.p.root)
+        return self.graph.roots
+
+    def finish(self) -> Graph:
+        """Append the end-of-run reports: gaps, partial rule sets, dead `else`s,
+        positions cut at max-depth."""
         if self.unfinished:
             self.graph.diagnostics.append(Diagnostic(WARN, self._gap_report(), hint=""))
         if self.partial:
             self.graph.diagnostics.append(Diagnostic(WARN, self._partial_report(), hint=""))
+        for r, call, path, used in self._else_used.values():
+            if not used:
+                self.warn(
+                    f"`else` on {call.segment} is unreachable everywhere it applies: "
+                    "the other rules always claim every hand",
+                    r.loc,
+                    path,
+                    "remove it, or narrow a sibling",
+                )
         if self.depth_capped:
             self.graph.diagnostics.append(
                 Diagnostic(
@@ -414,6 +469,20 @@ class Expander:
             self.depth_capped.append(st.auction.path)
             return []
 
+        if st.depth < len(self.prefix):
+            # On the way to this job's position: only the prefix call is
+            # followed, so the result is partial and must not be shared.
+            return self._expand_seat(st, active)
+        if (
+            self.budget is not None
+            and st.depth > len(self.prefix)
+            and len(self.graph.nodes) >= self.budget
+        ):
+            # Over budget: a job of its own compiles this position. Not
+            # remembered, so nothing here reuses the empty placeholder.
+            self.delegated.append(st.auction.path)
+            return []
+
         key = self._share_key(st, active)
         hit = self._memo.get(key)
         if hit is not None:
@@ -446,9 +515,19 @@ class Expander:
         """
         if st.auction.finished:
             return
-        if st.auction.path in self._gap_paths:
+        if not (st.mine.mask() & st.dealable()):
+            # No hand this seat could hold reaches here — what the four seats
+            # have shown adds up to more than the deck. Not a hole in the
+            # system: a position that cannot occur.
             return
-        self._gap_paths.add(st.auction.path)
+        # Once per position, not per auction reaching it: a shared subtree's
+        # gaps would otherwise be listed under whichever auctions happened to
+        # compile it, which depends on the walk order (and, in parallel, on
+        # where the work was split).
+        pos = position_id(st)
+        if pos in self._gap_positions:
+            return
+        self._gap_positions.add(pos)
         bits = [st.role.value]
         if st.contested:
             bits.append("contested")
@@ -460,6 +539,7 @@ class Expander:
             bits.append("with a fit")
         bits.append(f"turn {self._our_turn(st)}")
         self.unfinished.append((", ".join(bits), st.auction.path))
+        self.gap_positions.append(pos)
 
     @staticmethod
     def _our_turn(st: State) -> int:
@@ -483,6 +563,10 @@ class Expander:
         legal_segments = {c.segment for c in legal}
         rules = self._splice(active)
 
+        dealable = st.dealable()
+        # The hands this seat can still hold: what its own calls allow, within
+        # what the deck leaves it.
+        holdable = st.mine.mask() & dealable
         matched: list[tuple[CallRule, Call, Constraint]] = []
         catchall: tuple[CallRule, Call] | None = None
         for r in rules:
@@ -540,13 +624,16 @@ class Expander:
                 )
                 continue
 
-            if not st.mine.conjoin(promise).satisfiable():
-                # Satisfiable in itself, but not for a seat that has already
-                # shown what this one has. That is ordinary: a rule set serves
-                # many positions and the hands reaching them differ, exactly as a
-                # two-level bid is simply unavailable once the auction is higher.
-                # Skipped rather than reported — if the skip leaves hands with no
-                # call, `cover` says so, which is the obligation that matters.
+            if not st.mine.conjoin(promise).satisfiable() or not (promise.mask() & holdable):
+                # Satisfiable in itself, but by no hand this seat can actually
+                # hold: one its own calls have ruled out, or one the deck rules
+                # out given what the other three have shown — or the two
+                # together, which is why the test is on their intersection (after a 22+ opening
+                # and a 10+ overcall the fourth hand holds at most eight). That
+                # is ordinary: a rule set serves many positions and the hands
+                # reaching them differ. Skipped rather than reported, so no node
+                # is made for a call nobody here can make — if the skip leaves
+                # hands with no call, `cover` says so.
                 continue
 
             matched.append((r, call, promise))
@@ -559,31 +646,39 @@ class Expander:
             for _, _, p in matched:
                 claimed |= p.mask()
             gap = reachable & ~claimed
-            if gap == 0:
-                # Every hand is already claimed, so the catch-all is dead code.
-                # Emitting it would put an empty rule in the graph that the
-                # matcher could never choose.
-                self.warn(
-                    f"`else` on {call.segment} is unreachable: the other rules "
-                    "here already claim every hand",
-                    r.loc,
-                    st.auction.path,
-                    "remove it, or narrow a sibling",
-                )
-            else:
+            # At a position where every hand is already claimed the catch-all is
+            # not emitted: it would be an empty rule the matcher never chooses.
+            # That is ordinary for a rule set serving many positions — opposite
+            # 22+ there is always a game, so the "stop" catch-all never fires
+            # there. It is only dead code if that is true everywhere, which
+            # `run` reports once the walk is done.
+            self._else_used.setdefault(r.loc, [r, call, st.auction.path, False])
+            if gap != 0:
+                self._else_used[r.loc][3] = True
                 matched.append((r, call, Constraint.catchall(gap)))
 
-        self._check_coverage(st, active, matched)
-        self._check_else(st, matched, reachable)
-        self._check_disjoint(st, matched)
+        if st.depth >= len(self.prefix):
+            self._check_coverage(st, active, matched)
+            self._check_else(st, matched, reachable)
+            self._check_disjoint(st, matched)
+
+        if st.depth < len(self.prefix):
+            # On the way to this job's position, only the prefix call is
+            # followed. Filtered here, not earlier: every sibling must still
+            # count towards what the catch-all leaves, or the prefix call's
+            # meaning — and so its id — would differ from the full compile's.
+            matched = [m for m in matched if m[1].segment == self.prefix[st.depth]]
 
         # Only the calls the system makes become nodes. A legal call with no rule
         # is not part of the system, so it does not belong in the system's graph.
-        return [self._emit_system(st, r, c, p) for r, c, p in matched]
+        where = str(active.loc) if active.loc else ""
+        return [self._emit_system(st, r, c, p, where) for r, c, p in matched]
 
-    def _emit_system(self, st: State, r: CallRule, call: Call, promise: Constraint) -> int:
+    def _emit_system(
+        self, st: State, r: CallRule, call: Call, promise: Constraint, situation_loc: str = ""
+    ) -> str:
         node = OutNode(
-            id=self._id(),
+            id=node_id(st, call),
             call=call,
             # Emitted at every seat: the constraint is what the call showed,
             # whichever side made it.
@@ -597,6 +692,8 @@ class Expander:
             priority=self._priority(r) or None,
             kind=SYSTEM if st.is_dealer_side else OPPONENT,
             sample_path=st.auction.then(call).path,
+            rule_loc=str(r.loc) if r.loc else "",
+            situation_loc=situation_loc,
         )
         self.graph.add(node)
 
@@ -609,8 +706,19 @@ class Expander:
             asking=(r.asking or None),
             add_flags=frozenset(f for f in r.sets if not f.startswith("__")),
         )
+        # The node's cached mask was needed only for the checks at this position,
+        # which are done. Dropping it keeps a large graph's memory to its structure
+        # (2.7 KB a node otherwise); it is recomputed from the terms if ever read.
+        # Not for a catch-all, whose mask is the only record of the hands it
+        # covers — its terms say "any".
+        if not node.when.is_any():
+            object.__setattr__(node.when, "_mask", None)
+
         # The other side speaks next, under the same system.
-        node.children = [] if nxt.auction.finished else self._expand(nxt, self._dispatch(nxt))
+        if nxt.auction.finished or self.no_recurse:
+            node.children = []
+        else:
+            node.children = self._expand(nxt, self._dispatch(nxt))
         return node.id
 
     @staticmethod
@@ -859,6 +967,12 @@ class Expander:
                 return self._cmp(st.standing_level, op + num)
             case ["depth", spec]:
                 return self._cmp(st.depth, spec)
+            # How many suits the other side has naturally shown.
+            case ["their-suits", spec]:
+                return self._cmp(len(st.suits[1 - st.side]), spec)
+            # Whether the other side has naturally shown this suit.
+            case ["they-showed", suit]:
+                return suit.upper() in st.suits[1 - st.side]
             case ["role", name]:
                 return st.role.value == name
             case [a, "==", b]:

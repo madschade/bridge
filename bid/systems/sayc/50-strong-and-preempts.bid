@@ -36,6 +36,56 @@ on responder, partner-opened 2C, our-first-turn, uncontested
     shows 8+ HCP; five+ diamonds
   # No `pass` rule: 2C is forcing to game.
 
+# --- they bid over 2C --------------------------------------------------------
+# Positives stay natural (a five-card suit and 8+); pass is now the waiting call,
+# since 2D is no longer available as one; a double is for penalties.
+
+ladder strong-positive(V, T, prio)
+  ^{V}  hcp 8+, {V} 5+   priority {prio}   if {V} != {T}, level <=2
+    shows 8+ HCP; five+ {V:name}
+    why   A natural positive over their bid: the suit and the values.
+
+on responder, partner-opened 2C, our-first-turn, they-overcalled as T, contested
+  cover
+  X  hcp 5+, {T} 4+   priority 9
+    alias X (penalty)
+    shows four+ {T:name}
+    why   Opposite 22+ and with their suit held, they will not make it.
+  ^N  hcp 8+, balanced, {T} 2+   priority 6
+    shows 8+ HCP; balanced; their suit held
+    why   A positive with a balanced hand and their suit stopped.
+  use strong-positive(V=S, T={T}, prio=5)
+  use strong-positive(V=H, T={T}, prio=4)
+  use strong-positive(V=D, T={T}, prio=3)
+  use strong-positive(V=C, T={T}, prio=2)
+  pass  priority -1   else
+    alias Pass (waiting)
+    shows no positive response
+    why   With 2D gone, pass is the waiting call; opener will describe the hand.
+
+# --- after 2C is doubled ----------------------------------------------------
+# SAYC: over the double, 2D is natural and positive. The other positives keep
+# their meanings, and pass is the waiting call the double has freed 2D from.
+
+on responder, partner-opened 2C, our-first-turn, they-doubled, contested
+  cover
+  2D   hcp 8+, D 5+, H<=4, S<=4   priority 2
+    shows 8+ HCP; five+ diamonds; natural and positive
+    why   The double takes away 2D's waiting meaning: it is a natural positive.
+  2H   hcp 8+, H 5+   priority 2
+    shows 8+ HCP; five+ hearts
+  2S   hcp 8+, S 5+, H<=4   priority 2
+    shows 8+ HCP; five+ spades
+  3C   hcp 8+, C 5+, H<=4, S<=4, D<=4   priority 2
+    shows 8+ HCP; five+ clubs
+  2NT  hcp 8+, balanced   priority 1
+    shows 8+ HCP; balanced
+  pass  priority -1   else
+    alias Pass (waiting)
+    shows no positive response
+    why   Pass now does what 2D does without the double: it waits for opener's
+          description.
+
 # Opener's rebid after 2C. The suit rebids live in a ladder offering two heights,
 # because responder's reply may already have used up the cheap one: over a 2D
 # waiting bid the majors are available at the two level, over a 2NT positive they
@@ -52,8 +102,9 @@ ladder strong-rebid(V, two, three)
           cheap level away. Every two-level rule outranks every three-level one, so
           the cheaper call is always preferred where it is still legal.
 
-on opener, we-opened 2C, our-calls 1, below-game, uncontested
-  cover
+# Opener's rebids, as a block: the same whether or not they have bid over the
+# answer. SAYC: calls keep their meaning over an intervening bid.
+block strong-rebids
   2NT  hcp 22-24, balanced   priority 40
     shows 22-24 HCP; balanced
     why   The balanced rebid, now that responder has shown nothing in particular.
@@ -67,11 +118,26 @@ on opener, we-opened 2C, our-calls 1, below-game, uncontested
   use strong-rebid(D, two=26, three=16)
   use strong-rebid(C, two=25, three=15)
 
-  4NT  any   priority -1   else
+  4NT   priority -1   else
     shows a hand none of the rebids above can show at this height
     why   Responder's reply has outrun every descriptive bid: no balanced range
           fits, and the suit is already higher than four of it would be. 4NT keeps
           the auction alive at the only level still available.
+
+on opener, we-opened 2C, our-calls 1, below-game, no-intervening-bid
+  cover
+  use strong-rebids
+
+# They bid over responder's answer. The same rebids, with their suit kept out, and
+# a penalty double for a hand that holds their suit. The auction is still forcing
+# to game: a bid of theirs does not change that.
+on opener, we-opened 2C, our-calls 1, below-game, they-overcalled as T, contested
+  cover
+  X  {T} 4+   priority 60
+    alias X (penalty)
+    shows four+ {T:name}
+    why   Twenty-two points and length in their suit: they will not make it.
+  use strong-rebids
 
 # --- after a weak two ------------------------------------------------------
 # Opener is limited to 10 and has exactly six trumps, so responder is captain.
@@ -99,6 +165,13 @@ on responder, partner-opened weak-two as T, our-first-turn, uncontested
     why   To play, not an invitation: nine trumps between the hands, so the
           three level is safe and takes another level away from the opponents.
     agree {T}
+  # A new suit is forcing for one round and shows five or more (SAYC's "raise
+  # only non-forcing"). The booklet sets no strength; a forcing call opposite a
+  # weak two needs game interest, taken here as 14+.
+  use weak-two-new-suit(V=S, T={T}, prio=8)
+  use weak-two-new-suit(V=H, T={T}, prio=7)
+  use weak-two-new-suit(V=D, T={T}, prio=6)
+  use weak-two-new-suit(V=C, T={T}, prio=5)
   3NT  hcp 16+, {T} <=2, balanced   priority 1
     shows 16+ HCP; balanced; no fit
     why   Opener's six-card suit will supply tricks even opposite a doubleton.
@@ -107,6 +180,27 @@ on responder, partner-opened weak-two as T, our-first-turn, uncontested
     shows no reason to move
     why   A weak two is a finished description. Without a fit or a very strong
           hand there is nothing to add, and the preempt has already done its job.
+
+ladder weak-two-new-suit(V, T, prio)
+  ^{V}  hcp 14+, {V} 5+, {T} <=2   priority {prio}   if {V} != {T}
+    shows 14+ HCP; five+ {V:name}; forcing
+    why   A suit of our own with game interest: forcing for a round, so opener
+          can raise it or describe the weak two further.
+    forcing forcing
+
+# Opener over the forcing new suit: raise a major with three, otherwise rebid the
+# suit with a minimum (5-8) or show a maximum (9-11) in notrump.
+on opener, we-opened weak-two as T, partner-bid suit as R, forcing, no-intervening-bid
+  cover
+  ^{R}  {R} 3+   priority 3   agree {R}   if {R} != {T}
+    shows three+ {R:name}
+    why   A fit for partner's suit is the first thing to report.
+  ^{T}  hcp <=8   priority 2
+    shows a minimum weak two; no fit
+    why   Nothing extra and no fit: rebid the suit at the cheapest level.
+  ^N  hcp 9+   priority 1
+    shows a maximum weak two; no fit
+    why   A maximum without support: notrump says so and leaves room.
 
 # Opener's answer to the feature ask (SAYC: minimum 5-8, so maximum 9-11). A
 # minimum rebids the suit; a maximum names a side suit holding an ace or king, or
@@ -120,7 +214,7 @@ ladder feature(V, T, prio)
     why   The feature is what responder asked for: an outside honour is a trick
           or a stopper, and it decides whether the long suit can be reached.
 
-on opener, we-opened weak-two as T, asking feature, uncontested
+on opener, we-opened weak-two as T, asking feature, no-intervening-bid
   cover
   3NT  hcp 9+, note "no outside ace or king"   priority 0
     shows a maximum weak two with no feature
@@ -134,6 +228,17 @@ on opener, we-opened weak-two as T, asking feature, uncontested
   use feature(V=H, T={T}, prio=3)
   use feature(V=D, T={T}, prio=2)
   use feature(V=C, T={T}, prio=1)
+
+# Partner raised our weak two: SAYC makes any raise to play. The preempt has
+# described the hand and partner has chosen the level, so opener passes —
+# whatever the level, and over a double too. Outranks the "at game" slam set,
+# which would otherwise read a raise to game as a try.
+on opener, we-opened weak-two as T, partner-bid suit as T, our-calls 1, partner-calls 1, partner-contract, unforced
+  cover
+  pass   priority -1   else
+    shows nothing more to say
+    why   A raise of a weak two is to play. Opener's hand is already described,
+          to within a few points; partner, who knows both, set the contract.
 
 # --- after a three-level preempt -------------------------------------------
 
@@ -155,3 +260,10 @@ on responder, partner-opened preempt as T, our-first-turn, uncontested
     else
     shows no reason to move
     why   The preempt has set the level. Opener has told the whole story.
+
+# The same after a three-level preempt raised by partner: to play.
+on opener, we-opened preempt as T, partner-bid suit as T, our-calls 1, partner-calls 1, partner-contract, unforced
+  cover
+  pass   priority -1   else
+    shows nothing more to say
+    why   The preempt described the hand; partner's raise set the contract.

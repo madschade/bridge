@@ -167,6 +167,17 @@ def length_mask(suit: str, length: int) -> int:
     return bits
 
 
+@cache
+def min_hcp(mask: int) -> int:
+    """The fewest HCP any hand in `mask` holds (0 for an empty mask). Exact, where
+    a constraint's own `min_hcp` reads only its stated floors: a promise of "5+"
+    whose shape and other limits leave no hand under 9 has a floor of 9 here."""
+    for v in range(HCP_VALUES):
+        if mask & hcp_value_mask(v):
+            return v
+    return 0
+
+
 @dataclass(frozen=True, slots=True)
 class Bounds:
     """What a set of hands is known to hold: the HCP range, the support-point

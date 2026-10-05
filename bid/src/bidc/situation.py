@@ -140,9 +140,30 @@ class Matcher:
             case ["anyone"]:
                 return True
 
+            # Negation of any condition that binds nothing: `not partner-passed`.
+            # A binding made under `not` would name something that does not
+            # exist, so the inner condition may not bind.
+            case ["not", *rest] if rest:
+                if "as" in rest:
+                    raise SourceError(
+                        loc,
+                        f"`{clause}`: a negated condition cannot bind a name",
+                        "bind it in a separate condition, outside the `not`",
+                    )
+                return not self._clause(" ".join(rest), loc)
+
             # contest
             case ["uncontested"]:
                 return not self.st.contested
+            # The other side has made no *bid* — a double or redouble is
+            # allowed. SAYC: bids keep their meaning over a double, so a
+            # constructive structure written for an uncontested auction still
+            # applies after one.
+            case ["no-intervening-bid"]:
+                other = 1 - self.st.side
+                return not any(
+                    c.is_bid for i, c in enumerate(self.st.auction.calls) if i % 2 == other
+                )
             case ["contested"]:
                 return self.st.contested
 
@@ -189,6 +210,22 @@ class Matcher:
                 return _cmp(n, spec)
             case ["undoubled"]:
                 return self.st.auction.doubled_state() == 0
+            # Partner made the standing bid: the contract on the table is
+            # partner's, not ours or our side's in general.
+            case ["partner-contract"]:
+                sb = self.st.auction.last_bid()
+                return sb is not None and sb[1] % 4 == self.st.partner_seat
+            # This seat made the standing bid.
+            case ["my-contract"]:
+                sb = self.st.auction.last_bid()
+                return sb is not None and sb[1] % 4 == self.st.seat
+            # The strain of the standing bid.
+            case ["contract-suit"]:
+                sb = self.st.auction.last_bid()
+                return sb is not None and sb[0].strain != "N"
+            case ["contract-notrump"]:
+                sb = self.st.auction.last_bid()
+                return sb is not None and sb[0].strain == "N"
             case ["they-own-contract"]:
                 return self.st.auction.last_bid() is not None and not self.st.we_own_contract
 
@@ -263,17 +300,18 @@ class Matcher:
                 )
                 return _cmp(n, spec)
 
-            # How many calls this seat has made since partner's *first* bid — for
-            # an advancer, the overcall. An advancer who passed before partner came
-            # in has called once but not yet answered; `our-first-turn` cannot see
-            # the difference. Measured from the first bid, not the latest, so the
-            # first answer is not offered again each time partner bids on.
+            # How many calls this seat has made since partner first came in — a
+            # bid or a double; for an advancer, the overcall or takeout double. An
+            # advancer who passed before partner came in has called once but not
+            # yet answered; `our-first-turn` cannot see the difference. Measured
+            # from partner's first entry, not the latest, so the first answer is
+            # not offered again each time partner bids on.
             case ["our-calls-since-partner-entered", spec]:
                 entered = next(
                     (
                         i
                         for i, c in enumerate(self.st.auction.calls)
-                        if c.is_bid and i % 4 == self.st.partner_seat
+                        if (c.is_bid or c.kind is Kind.DOUBLE) and i % 4 == self.st.partner_seat
                     ),
                     None,
                 )
@@ -298,11 +336,49 @@ class Matcher:
             # promises 8+ cannot apply there.
             case ["our-first-turn"]:
                 return not any(i % 4 == self.st.seat for i in range(len(self.st.auction)))
+            # This seat has made a call other than pass: bid, doubled or
+            # redoubled. A seat that has only passed has declined its chance, and
+            # in SAYC it stays out (balancing in the pass-out seat aside).
+            case ["we-have-acted"]:
+                return self._seat_acted()
+            # The converse, for a seat that has had a turn: every call it has
+            # made is a pass.
+            case ["only-passed"]:
+                has_called = any(i % 4 == self.st.seat for i in range(len(self.st.auction)))
+                return has_called and not self._seat_acted()
+            # Bids and doubles this seat has made since the other side first came
+            # in (bid or doubled). For the opening side that is since the
+            # overcall; for the defenders, since the opening. Zero means this
+            # seat's first competitive decision is still to come.
+            case ["competed", spec]:
+                return _cmp(self.st.competed(self.st.seat), spec)
+            # Partner has bid or doubled since this seat last did.
+            case ["partner-acted-since-me"]:
+                return self.st.partner_acted_since(self.st.seat)
+            # Partner has made a bid since this seat last bid or doubled — new
+            # information about partner's hand. A double repeats a judgement
+            # rather than adding one.
+            case ["partner-bid-since-me"]:
+                return self.st.partner_bid_since(self.st.seat)
+            # Partner has bid since this seat last called, a pass included: a bid
+            # this seat has not yet answered.
+            case ["partner-bid-since-my-call"]:
+                return self.st.partner_bid_since_call(self.st.seat)
             case ["we-have-bid"]:
                 return self.st.last_bid_by(self.st.seat) is not None
 
             # A double is not a bid, so `partner-bid` never sees one — and a
             # negative double is forcing, which makes answering it mandatory.
+            # Partner's last call was a pass: partner has said nothing since.
+            case ["partner-redoubled"]:
+                return self._last_call_by(self.st.partner_seat) == Kind.REDOUBLE
+            # The standing contract has been doubled and redoubled.
+            case ["doubled"]:
+                return self.st.auction.doubled_state() == 1
+            case ["redoubled"]:
+                return self.st.auction.doubled_state() == 2
+            case ["partner-passed"]:
+                return self._last_call_by(self.st.partner_seat) == Kind.PASS
             case ["partner-doubled"]:
                 return self._last_call_by(self.st.partner_seat) == Kind.DOUBLE
             # Our own last call was a double: what to do after it stands, is
@@ -340,6 +416,13 @@ class Matcher:
                 # invitation, so it cannot tell opener's simple raise from his
                 # jump raise — and those call for different answers.
                 return self.st.force is Force.NONE
+            # The other side's obligations. A side whose last call forces, or
+            # asks a question, has not chosen its contract: it will not play
+            # where it is, so there is nothing yet to compete against or double.
+            case ["they-forcing"]:
+                return self._they_forcing()
+            case ["they-not-forcing"]:
+                return not self._they_forcing()
             case ["asking", name]:
                 return self.st.asking == name
             case ["asking"]:
@@ -466,6 +549,20 @@ class Matcher:
     def _call_count(self, seat: int) -> int:
         """How many calls that seat has made, passes included."""
         return sum(1 for i in range(len(self.st.auction.calls)) if i % 4 == seat)
+
+    def _seat_acted(self) -> bool:
+        return any(
+            c.kind is not Kind.PASS
+            for i, c in enumerate(self.st.auction.calls)
+            if i % 4 == self.st.seat
+        )
+
+    def _they_forcing(self) -> bool:
+        other = 1 - self.st.seat % 2
+        return (
+            self.st.forces[other] in (Force.FORCING, Force.GAME_FORCING)
+            or self.st.askings[other] is not None
+        )
 
     def _last_call_by(self, seat: int):
         """The kind of that seat's most recent call, or None if it has not called."""

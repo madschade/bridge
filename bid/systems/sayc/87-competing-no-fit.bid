@@ -1,0 +1,405 @@
+# ===========================================================================
+# Competing without an agreed fit
+# ===========================================================================
+# The opponents hold the contract, our side has agreed no suit, and nothing
+# forces us. SAYC leaves later competitive rounds to judgement; these are the
+# principles, in partnership totals.
+#
+# Who competes:
+#   - a seat that has only passed stays out (the defender's rule passes for it;
+#     the first-chance reopening in the pass-out seat is the one exception);
+#   - a seat makes a competitive decision once, and again only when partner has
+#     bid since — new information. (A double by partner repeats a judgement
+#     rather than adding to it.) Each rule set below is therefore used from two
+#     situations: `competed 0`, or `competed >=1, partner-bid-since-me`. The two
+#     cannot both hold.
+#
+# What it competes in is whatever our side has already shown — partner's suit,
+# else our own — never a new suit once one is on the table:
+#   partner has bid a suit      raise it if the trumps say so (Law of Total
+#                               Tricks: eight trumps the two level, nine the
+#                               three, ten the four)
+#   only we have bid a suit     rebid it with six
+#   neither has bid a suit      a six-card suit, at the two level or lower
+#   in every case               double for penalties with the balance of power
+#                               (23+ between us); otherwise pass
+#
+# Raises stop once their contract is above the three level: from there the
+# choice is a penalty double or pass.
+#
+# All `fallback`: any specific agreement outranks them.
+
+# --- the rules, by what our side has shown ------------------------------------
+
+block compete-in-partners-suit(P)
+  5{P}  team {P} 11+   priority 9   agree {P}   if level <=3
+    shows eleven+ {P:name} between us
+    why   Eleven trumps: the five level.
+  4{P}  team {P} 10+ | team {P} 8+, team-sp 25+   priority 8   agree {P}   if {P} > D, level <=3
+    shows ten+ {P:name} between us, or a fit and game values
+    why   Ten trumps is the four level; with game values and a major fit, bid
+          the game.
+  4{P}  team {P} 10+   priority 8   agree {P}   if {P} < H, level <=3
+    shows ten+ {P:name} between us
+    why   Ten trumps is the four level.
+  3{P}  team {P} 9+   priority 7   agree {P}   if level <=2
+    shows nine+ {P:name} between us
+    why   Nine trumps: the three level.
+  2{P}  team {P} 8+   priority 6   agree {P}   if level <=1
+    shows eight+ {P:name} between us
+    why   Eight trumps: the two level.
+  X  team-hcp 23+   priority 4
+    alias X (penalty)
+    shows the balance of power
+    why   The points are ours and partner's suit is not a fit to bid on: double
+          them rather than let them play undoubled.
+  pass  priority -1   else
+    shows nothing to add
+    why   No fit to compete in and not the balance of power.
+
+block compete-in-own-suit(W)
+  ^{W}  {W} 6+   priority 6   if level <=2
+    shows six+ {W:name}
+    why   Our suit is the one on the table; with six of it, compete in it.
+  X  team-hcp 23+   priority 4
+    alias X (penalty)
+    shows the balance of power
+    why   The points are ours: double them.
+  pass  priority -1   else
+    shows nothing to add
+    why   Not six of our suit and not the balance of power.
+
+ladder new-suit-compete(V, O, prio)
+  ^{V}  {V} 6+, hcp 8+   priority {prio}   if {V} != {O}, level <=2
+    shows six+ {V:name}
+    why   No suit of ours is on the table yet; a six-card suit is a contract.
+
+block compete-with-no-suit-yet(O)
+  use new-suit-compete(V=S, O={O}, prio=3)
+  use new-suit-compete(V=H, O={O}, prio=2)
+  use new-suit-compete(V=D, O={O}, prio=1)
+  use new-suit-compete(V=C, O={O}, prio=0)
+  X  team-hcp 23+   priority 4
+    alias X (penalty)
+    shows the balance of power
+    why   The points are ours: double them.
+  pass  priority -1   else
+    shows nothing to add
+    why   No suit worth bidding and not the balance of power.
+
+block compete-against-notrump
+  X  team-hcp 23+   priority 4
+    alias X (penalty)
+    shows the balance of power
+    why   They are in notrump and the points are ours: double.
+  pass  priority -1   else
+    shows nothing to add
+    why   Not the balance of power.
+
+# --- when they apply ----------------------------------------------------------
+# `partner-calls >=1` and the extra binding on the first pair rank "partner's
+# suit" above "our own suit" where both have been bid.
+
+on anyone, no-fit, partner-bid suit as P, partner-calls >=1, their-suit as O, they-own-contract, not-forcing, undoubled, we-have-acted, competed 0, they-not-forcing, contested
+  fallback
+  cover
+  trump {P}
+  use compete-in-partners-suit(P={P})
+
+on anyone, no-fit, partner-bid suit as P, partner-calls >=1, their-suit as O, they-own-contract, not-forcing, undoubled, we-have-acted, competed >=1, partner-bid-since-me, they-not-forcing, contested
+  fallback
+  cover
+  trump {P}
+  use compete-in-partners-suit(P={P})
+
+on anyone, no-fit, we-bid suit as W, their-suit as O, they-own-contract, not-forcing, undoubled, we-have-acted, competed 0, they-not-forcing, contested
+  fallback
+  cover
+  use compete-in-own-suit(W={W})
+
+on anyone, no-fit, we-bid suit as W, their-suit as O, they-own-contract, not-forcing, undoubled, we-have-acted, competed >=1, partner-bid-since-me, they-not-forcing, contested
+  fallback
+  cover
+  use compete-in-own-suit(W={W})
+
+on anyone, no-fit, their-suit as O, they-own-contract, not-forcing, undoubled, we-have-acted, competed 0, they-not-forcing, contested
+  fallback
+  cover
+  use compete-with-no-suit-yet(O={O})
+
+on anyone, no-fit, their-suit as O, they-own-contract, not-forcing, undoubled, we-have-acted, competed >=1, partner-bid-since-me, they-not-forcing, contested
+  fallback
+  cover
+  use compete-with-no-suit-yet(O={O})
+
+on anyone, no-fit, they-own-contract, not-forcing, undoubled, we-have-acted, competed 0, they-not-forcing, contested
+  fallback
+  cover
+  use compete-against-notrump
+
+on anyone, no-fit, they-own-contract, not-forcing, undoubled, we-have-acted, competed >=1, partner-bid-since-me, they-not-forcing, contested
+  fallback
+  cover
+  use compete-against-notrump
+
+# --- a game force, and they have bid over it -----------------------------------
+# Our side is forced to game (a cuebid, a jump shift, a 2/1 game force) and the
+# opponents have come in. Their bid does not lower our values — the force still
+# holds (state.py) — but it gives us two new calls. Directly over their bid:
+# double for penalties with length in their suit; bid naturally, as without
+# the interference; or pass, which is forcing — "no clear action, partner
+# decides". After partner's forcing pass the hand may not pass: it bids to say
+# it would rather play, or doubles to say it would rather defend.
+
+# Their suit, `T`, is never a suit of ours to show; and partner's last suit may
+# be a cuebid of theirs, which the `if`s keep from being raised.
+ladder gf-suit(V, P, T, prio)
+  ^{V}  {V} 5+   priority {prio}   if {V} != {P}, {V} != {T}
+    shows five+ {V:name}
+    why   Still looking for a strain: a five-card suit, as without their bid.
+
+block gf-over-interference(P, T)
+  ^{P}  {P} 3+   priority 9   agree {P}   if {P} > D, {P} != {T}
+    shows three+ {P:name}
+    why   A fit for partner's major; the force carries us to game in it.
+  ^{P}  {P} 4+   priority 6   agree {P}   if {P} < H, {P} != {T}
+    shows four+ {P:name}
+    why   A fit for partner's minor.
+  use gf-suit(V=S, P={P}, T={T}, prio=8)
+  use gf-suit(V=H, P={P}, T={T}, prio=7)
+  use gf-suit(V=D, P={P}, T={T}, prio=5)
+  use gf-suit(V=C, P={P}, T={T}, prio=4)
+  ^N  {T} 3+   priority 3
+    shows something in {T:name}; no suit to show
+    why   Their suit held and nothing else to say: notrump.
+
+# Directly over their bid, partner's last suit to hand. A penalty double needs
+# a contract to double: not when their bid is itself forcing or artificial (a
+# cuebid, an ask), which the set after this one handles.
+on anyone, no-fit, partner-bid suit as P, their-suit as T, game-forcing, they-own-contract, they-not-forcing, trailing-passes 0, undoubled, contested
+  fallback
+  cover
+  X  {T} 4+   priority 10
+    alias X (penalty)
+    shows length in {T:name}
+    why   Game is ours on values, and their suit sits badly for them: defending
+          doubled scores at least as well as our game.
+  use gf-over-interference(P={P}, T={T})
+  pass   priority -1   else
+    alias Pass (forcing)
+    shows no clear action
+    why   We are forced to game, so this pass cannot end the auction: partner
+          must bid or double, and decides with the hand this one has not
+          described.
+
+on anyone, no-fit, partner-bid suit as P, their-suit as T, game-forcing, they-own-contract, they-forcing, trailing-passes 0, undoubled, contested
+  fallback
+  cover
+  use gf-over-interference(P={P}, T={T})
+  pass   priority -1   else
+    alias Pass (forcing)
+    shows no clear action
+    why   Their bid is not a contract, and ours is forced to game: pass, and
+          the auction comes back round.
+
+# After partner's forcing pass: bid to play, or double to defend.
+on anyone, no-fit, partner-bid suit as P, their-suit as T, game-forcing, they-own-contract, trailing-passes 2, undoubled, contested
+  fallback
+  cover
+  use gf-over-interference(P={P}, T={T})
+  X   priority -1   else
+    alias X (penalty)
+    shows no wish to play
+    why   Partner's pass handed the decision here, and pass is not an option:
+          with nothing to bid, double and defend.
+
+# The same three, partner's last bid notrump: nothing of partner's to raise.
+block gf-over-interference-nt(T)
+  use gf-suit(V=S, P=N, T={T}, prio=8)
+  use gf-suit(V=H, P=N, T={T}, prio=7)
+  use gf-suit(V=D, P=N, T={T}, prio=5)
+  use gf-suit(V=C, P=N, T={T}, prio=4)
+  ^N  {T} 3+   priority 3
+    shows something in {T:name}
+    why   Partner's notrump and their suit held here too: notrump.
+
+on anyone, no-fit, partner-bid notrump, their-suit as T, game-forcing, they-own-contract, they-not-forcing, trailing-passes 0, undoubled, contested
+  fallback
+  cover
+  X  {T} 4+   priority 10
+    alias X (penalty)
+    shows length in {T:name}
+    why   Game is ours on values, and their suit sits badly for them: defending
+          doubled scores at least as well as our game.
+  use gf-over-interference-nt(T={T})
+  pass   priority -1   else
+    alias Pass (forcing)
+    shows no clear action
+    why   We are forced to game, so this pass cannot end the auction: partner
+          must bid or double.
+
+on anyone, no-fit, partner-bid notrump, their-suit as T, game-forcing, they-own-contract, they-forcing, trailing-passes 0, undoubled, contested
+  fallback
+  cover
+  use gf-over-interference-nt(T={T})
+  pass   priority -1   else
+    alias Pass (forcing)
+    shows no clear action
+    why   Their bid is not a contract, and ours is forced to game: pass, and
+          the auction comes back round.
+
+on anyone, no-fit, partner-bid notrump, their-suit as T, game-forcing, they-own-contract, trailing-passes 2, undoubled, contested
+  fallback
+  cover
+  use gf-over-interference-nt(T={T})
+  X   priority -1   else
+    alias X (penalty)
+    shows no wish to play
+    why   Partner's pass handed the decision here, and pass is not an option:
+          with nothing to bid, double and defend.
+
+# One of us doubled them inside the force: the double is the decision, and the
+# game force is answered by the penalty it collects. Partner leaves it in.
+on anyone, game-forcing, they-own-contract, doubled, contested
+  fallback
+  cover
+  pass   priority -1   else
+    alias Pass (penalty)
+    shows content to defend
+    why   The double chose defence over our game; nothing since changes that.
+
+# With a fit agreed: bid it — game, or ask for aces with slam values — unless
+# their suit is ours to defend.
+on anyone, fit as F, their-suit as T, game-forcing, they-own-contract, undoubled, contested
+  fallback
+  cover
+  trump {F}
+  4NT  team-sp 33+   priority 4   if level <=4   @blackwood
+    shows slam values; asks for aces
+    why   Game is certain and slam is there unless two aces are missing.
+    forcing forcing
+    asking blackwood
+  X  {T} 4+, team-sp <=32   priority 3
+    alias X (penalty)
+    shows length in {T:name}
+    why   Their suit sits badly for them: defending doubled beats our game.
+  ^{F}   priority -1   else
+    shows our fit
+    why   The fit is agreed and the force is on: bid it, at game once the
+          auction is there.
+
+# --- partner has bid a suit in competition, and it is our contract -------------
+# Partner's bid is new information, so this is one decision — and it must not
+# start a back-and-forth inside our own side. So there are no invitations, no
+# raises below game and no corrections to another suit (each would hand partner
+# a fresh decision of its own): game when it is certain, counted from partner's
+# minimum, or pass. Partner chose the strain and the level.
+
+on anyone, no-fit, partner-contract, partner-bid suit as P, not-forcing, undoubled, contested
+  fallback
+  cover
+  trump {P}
+  4{P}  team {P} 8+, team-sp 25+   priority 3   agree {P}   if {P} > D, level <=3
+    shows a fit; game values
+    why   A fit for partner's major and game between the hands: bid it.
+  5{P}  team {P} 8+, team-sp 29+   priority 3   agree {P}   if {P} < H, level <=4
+    shows a fit; values for five of the minor
+    why   Eleven tricks with the fit and twenty-nine between the hands.
+  3NT  team-hcp 25+   priority 2   if level <=2
+    shows game values; no fit
+    why   Game between the hands and no fit for partner's suit.
+  pass  priority -1   else
+    shows nothing to add
+    why   Partner chose the contract; short of a certain game there is no reason
+          to move it, and any other call would only invite another round.
+
+# The same with a fit already agreed: partner competed in it, or chose another
+# contract over it. Game in the fit when certain, as above; partner's own choice
+# of strain is never corrected. Where partner's range is narrow (seven points or
+# less) the placing chapter (65-placing-the-contract.bid) can count better than
+# "certain game or pass", and invite; this is the wide-range case.
+on anyone, fit as F, partner-contract, partner-bid suit as P, unforced, undoubled, partner-range >=8, contested
+  fallback
+  cover
+  trump {F}
+  4{F}  team-sp 25+   priority 3   if {P} == {F}, {F} > D, level <=3
+    shows game values
+    why   Partner competed in our major; with game between the hands, bid it.
+  5{F}  team-sp 29+   priority 3   if {P} == {F}, {F} < H, level <=4
+    shows values for five of the minor
+    why   Eleven tricks: twenty-nine between the hands and the fit.
+  pass  priority -1   else
+    shows nothing to add
+    why   Partner chose the contract in competition; short of a certain game,
+          moving it would only invite another round.
+
+# --- a seat that has only passed ----------------------------------------------
+# Any seat — opener's partner, a defender, an advancer — that has only passed
+# while the opponents bid: it declined its chances, and stays out. More specific
+# than the defenders' own rule (80-competitive.bid), which also passes, so the
+# two never tie.
+on anyone, they-own-contract, our-calls >=1, only-passed, not-forcing, undoubled
+  fallback
+  cover
+  pass   priority -1   else
+    shows nothing to add
+    why   This hand has only passed; the auction has given it no new reason to
+          come in.
+
+# --- their auction is still going ------------------------------------------------
+# Their last call forces their partner, or asks a question — a cuebid, Blackwood,
+# an artificial answer. They have not chosen a contract and will not play this
+# one, so there is nothing to compete against or to double for penalties yet:
+# the decision waits for the contract they reach.
+#
+# Not when partner has bid since this hand last called: then our own side is
+# still describing its hands — responder's new suit, say, interrupted by their
+# cuebid — and answering partner is the business of the constructive chapters,
+# not a reason to fall silent. Ranked above the passing fallbacks around it
+# (more clauses), which pass for other reasons.
+on anyone, they-own-contract, they-forcing, our-calls >=1, not partner-bid-since-my-call, not-forcing, undoubled, contested
+  fallback
+  cover
+  pass   priority -1   else
+    shows nothing to add while their auction is forcing
+    why   Their bid is not a contract: they are still exchanging information.
+          Compete, or double, once they have settled on where to play.
+
+# --- the decision is made -------------------------------------------------------
+# The other half of "decide once": a seat that has competed, with nothing new
+# from partner since, passes. Least specific of all, so any competing rule that
+# applies wins. (85-competitive.bid has the same for an agreed fit.)
+on anyone, they-own-contract, we-have-acted, competed >=1, our-calls >=1, not-forcing
+  fallback
+  cover
+  pass   priority -1   else
+    shows a decision already made
+    why   This hand has competed and partner has added nothing since: the
+          decision stands, and the hand defends.
+
+# Their contract, doubled by our side, and nothing new: the double stands.
+on anyone, they-own-contract, doubled, not-forcing
+  fallback
+  cover
+  pass   priority -1   else
+    shows content to defend the double
+    why   Our side has doubled them; without new information there is nothing
+          to change.
+
+# --- after a redouble ----------------------------------------------------------
+# Partner redoubled our contract: partner has made the decision.
+on anyone, partner-redoubled, we-own-contract
+  fallback
+  cover
+  pass   priority -1   else
+    shows content to play it redoubled
+    why   Partner's redouble says we make it; nothing to add.
+
+# They redoubled our double of their contract: the double stands.
+on anyone, they-own-contract, redoubled
+  fallback
+  cover
+  pass   priority -1   else
+    shows content to defend
+    why   We doubled because we expect to beat it; a redouble does not change
+          the cards.

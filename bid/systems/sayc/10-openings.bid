@@ -13,13 +13,18 @@ block openings
 
   # --- strong and artificial ---------------------------------------------
   2C  hcp 22+                           priority 10   @strong-2c
-    shows 22+ HCP, or nine playing tricks
+    shows 22+ HCP, or nine playing tricks (25-27 balanced opens 3NT)
     why   2C is the only forcing opening. Everything 22 and up starts here so
           that the 1-level openings stay bounded at 21, which is what makes a
           single raise by partner safe.
     forcing game-forcing
 
   # --- the notrump ladder -------------------------------------------------
+  3NT opening-3nt                       priority 11
+    shows 25-27 HCP; balanced
+    why   25-27 balanced in one bid, below the 2C route, which then starts every
+          other strong hand.
+
   2NT opening-2nt                       priority 9
     shows 20-21 HCP; balanced
     why   20-21 balanced is too strong for a 1-level opening (partner may pass)

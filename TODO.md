@@ -11,27 +11,19 @@ read it online: https://www.bridgehands.com/Conventions/SAYC_System_Notes.pdf).
 
 **Still differs from the booklet:**
 
-- **Missing responses to a major:** strong jump shifts (slam invitation) and
-  3NT (15-17 balanced, two-card support).
-- **Missing over 1NT:** 2♠ as a relay to 3♣ for a minor-suit sign-off; 3♣/3♦
-  invitational with a six-card suit; 3♥/3♠ slam interest with six; 4♣ Gerber
-  (also over 2NT and over notrump rebids); opener's jump acceptance of a
-  transfer with 17 and four trumps; responder's continuations after a
-  transfer (2NT/3M invitational, new suit game forcing, 3NT choice of games).
-- **Missing over 2NT/3NT openings:** transfers (3♦/3♥, 4♦/4♥) and Stayman over
-  3NT.
-- **Missing defensive conventions:** Michaels cuebid, the unusual 2NT jump
-  overcall, the cuebid response to an overcall (asks about the overcall's
-  quality), and 2NT asking for advancer's minor after a Michaels cuebid.
-- **Takeout double of our opening:** SAYC's responses — new suit at the one
-  level forcing, 2♣ non-forcing, 2NT a limit raise or better, redouble 10+,
-  jump raise preemptive, jump shift weak — need checking against
-  `85-competitive.bid`.
-- **Redouble meanings** (penalty, strength over a takeout double, SOS) and
-  doubles of their conventions (10+ points).
-- **Slam bidding:** Blackwood with step responses, 5NT for kings, Grand Slam
-  Force; responder's follow-ups to opener's Jacoby answer.
-- **Weak two:** a new suit in response is forcing one round and shows five+.
+- **Grand Slam Force and cuebid slam tries** are not written; slam is asked
+  for with Blackwood or Gerber and otherwise bid by count.
+- **The defenders after our redouble** (an SOS or to-play redouble) have no
+  rules.
+- **Opener's rebid when the opponents overcall partner's response above the
+  one level** (`1C P 1H 2S`): a gap. At the one level the uncontested
+  structure applies; the pass and the double the overcall makes available are
+  not written.
+- **After a Jacoby transfer:** a new suit in the other major is not written
+  (the minors are).
+
+Not SAYC, so deliberately absent: lead-directing doubles of their artificial
+bids (Stayman, transfers, a 2♣ waiting bid). The defender passes there.
 
 Accepted simplifications, stated in the source and the README rather than
 hidden: third/fourth-seat openings use first-seat rules; a passed hand's calls
@@ -43,9 +35,8 @@ keep their unpassed meanings; `balanced` admits 5-4-2-2.
 
 - **"position(s) have no rule"** — nothing describes the position.
 - **"position(s) leave some hands without a call"** — a rule set without
-  `cover` applies but does not answer every hand. Today that is the `at-game`
-  pass in `70-responder-rebid.bid`, which deliberately leaves slam-capable
-  hands unanswered until slam bidding exists.
+  `cover` applies but does not answer every hand. Today that is the strong
+  responses to 1♣/1♦ (see below).
 
 ## Consumers
 
@@ -80,37 +71,25 @@ keep their unpassed meanings; `balanced` admits 5-4-2-2.
 
 ## bid — the SAYC system
 
-- **Strong responses to a one-level opening.** Strong jump shifts and strong
-  raises of a minor are missing, so 18+ responding hands with no second suit
-  over 1♣/1♦ have no call (reported as "leave some hands without a call").
-
 - **Write the remaining situations.** `bidc check` lists every position no
   situation describes, grouped by the situation to write.
-- **Slam bidding.** Blackwood / keycard asks and cuebidding have no rules. Hands
-  that could make slam once partner has bid game are reported as unanswered
-  (see "leave some hands without a call"), not told to pass.
-- **Responder's second call after opener's new-suit rebid** (preference,
-  raising the second suit, answering a reverse or a jump shift). Opener's rebid
-  is complete; what follows it is the largest uncontested gap.
-- **The overcaller's answer when advancer's call is forcing** (a cuebid, a new
-  suit) is reported as a gap.
-- **Balancing in the pass-out seat.** A defender's later turns pass while the
-  opponents' auction is live (that is SAYC); in the pass-out seat, where
-  passing ends the auction low, balancing applies and is not written. Those
-  positions are reported as gaps.
+- **Opener's third call after responder answers a reverse** (`1C P 1H P 2D P
+  2H P`, `… 2N P`, `… 3D P`): not written. Responder's answer is
+  (`70-responder-rebid.bid`), and a jump shift continues through the general
+  game-forcing chapter (`65-placing-the-contract.bid`).
+- **After a transfer in a 2C auction, a balanced five-card major** should offer
+  3NT as a choice of games; responder always raises today.
 - **`sp` is not SAYC's dummy count.** The compiler's support points count a
   void as 5 and a singleton as 3 whatever the trump length; SAYC counts 3/2/1
   with only three trumps. Changing it means changing `supportPoints` in the
   app's matcher too (the soundness invariant).
-- **2♣ Stayman over partner's 1NT overcall.** It is the only convention SAYC
-  uses there (no transfers). Without it, chapter 1 answers the advancer with
-  plain notrump raises.
-- **A doubled 1NT/2NT.** In SAYC, Stayman and transfers stay on after a
-  double; after a bid they are off, and a cuebid stands in for Stayman. Chapter
-  1 deliberately does not apply to doubled contracts, so these are gaps.
+- **A doubled 2NT.** After a doubled 1NT the conventional responses stay on, as
+  SAYC says; the same is not yet written for 2NT.
 - **Opener after the opponents come in** (`85-competitive.bid`, both after a
   suit overcall and after a notrump overcall) describes only the common cases;
   complete them and add `cover`.
+- **Opener after a negative double when LHO bids again** (`1C 1S X 2S`): a
+  free bid, not written. The forced case (LHO passes) is.
 
 ## play — card-play strategies
 

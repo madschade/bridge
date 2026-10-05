@@ -512,7 +512,7 @@ def test_the_completeness_figures_agree_with_the_flat_expansion(compiled, rows):
     the harder of the two to check by eye: a shared node is reached by many paths,
     so getting the weighting wrong understates the totals in a way that still
     looks plausible. The flat file is the naive expansion, so it cannot make that
-    mistake — it can only be too big for the cap, which is asserted separately.
+    mistake — it can only be cut short by a cap, which is asserted separately.
     """
     from bidc.cli import path_totals
 
@@ -557,3 +557,76 @@ def test_a_shared_leaf_is_finished_on_every_path_that_reaches_it(compiled):
         f"{len(disagree)} shared leaf/leaves are finished on one path and not on "
         f"another, e.g. {[compiled.nodes[i].sample_path for i in disagree[:3]]}"
     )
+
+
+def test_parallel_compilation_emits_the_same_auctions_as_one_process():
+    """One worker per opening must produce exactly the single-process output:
+    the same rows in `bids.json` and the same gaps. Node counts may differ —
+    subtrees shared between openings are compiled once per worker — but every
+    auction, and what each call means, must not."""
+    from bidc.cli import read_sources
+    from bidc.expand import Expander
+    from bidc.parallel import compile_parallel
+
+    from .conftest import MINI
+
+    program, _ = read_sources(MINI)
+    serial = Expander(program)
+    serial.run()
+    program, _ = read_sources(MINI)
+    parallel = compile_parallel(MINI, program, jobs=2)
+
+    a, _ = emit_flat(serial.graph)
+    b, _ = emit_flat(parallel.graph)
+    assert a == b
+    assert sorted(serial.gap_positions) == sorted(parallel.gap_positions)
+    assert [d.message for d in serial.graph.errors] == [d.message for d in parallel.graph.errors]
+
+
+def test_parallel_with_delegation_matches_serial():
+    """A tiny budget makes jobs hand most positions on to further jobs; the
+    merged graph must still be the single-process one, node for node."""
+    from bidc.cli import read_sources
+    from bidc.expand import Expander
+    from bidc.parallel import compile_parallel
+
+    from .conftest import MINI
+
+    program, _ = read_sources(MINI)
+    serial = Expander(program)
+    serial.run()
+    program, _ = read_sources(MINI)
+    parallel = compile_parallel(MINI, program, jobs=2, budget=3)
+
+    assert parallel.jobs_run > len(serial.graph.roots)
+    assert parallel.merge_conflicts == 0
+    assert set(parallel.graph.nodes) == set(serial.graph.nodes)
+    for i, node in serial.graph.nodes.items():
+        assert parallel.graph.nodes[i].children == node.children
+    assert sorted(serial.gap_positions) == sorted(parallel.gap_positions)
+
+
+def test_streamed_artifacts_match_the_in_memory_documents(compiled, program, rows, tmp_path):
+    """`write_all` writes each file as it walks the graph; what it writes must be
+    exactly the documents `emit_graph` and `emit_flat` build in memory."""
+    import json
+
+    from bidc.emit import write_all
+
+    stats = write_all(compiled, program, tmp_path)
+    assert json.loads((tmp_path / "graph.json").read_text()) == emit_graph(compiled, program)
+    assert json.loads((tmp_path / "bids.json").read_text()) == rows
+    assert stats.flat_rows == len(rows) and stats.flat_truncated_at is None
+    assert stats.db_rows == len(rows)
+    assert stats.bytes_flat == (tmp_path / "bids.json").stat().st_size
+    assert stats.bytes_graph == (tmp_path / "graph.json").stat().st_size
+
+
+def test_a_capped_stream_reports_where_it_stopped(compiled, program, rows, tmp_path):
+    import json
+
+    from bidc.emit import write_all
+
+    stats = write_all(compiled, program, tmp_path, cap=5)
+    assert stats.flat_rows == 5 and stats.flat_truncated_at == 5
+    assert json.loads((tmp_path / "bids.json").read_text()) == rows[:5]

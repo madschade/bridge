@@ -8,7 +8,7 @@ from pathlib import Path
 
 from .decl import Program, parse_program
 from .emit import OPPONENT, SYSTEM, fmt_bytes, write_all
-from .expand import Graph
+from .expand import Expander, Graph
 from .lines import SourceError, read_file
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -67,14 +67,22 @@ def read_sources(src_dir: Path) -> tuple[Program, list[Path]]:
     return program, files
 
 
+#: Worker processes for a compile; None means one per CPU. Set by `--jobs`.
+JOBS: int | None = None
+
+
 def build_expander(src_dir: Path):
-    """Compile one system, keeping the expander."""
+    """Compile one system, keeping the expander: one worker per opening, unless
+    `--jobs 1` asks for a single process."""
     from .expand import Expander
+    from .parallel import compile_parallel
 
     program, _ = read_sources(src_dir)
-    ex = Expander(program)
-    ex.run()
-    return program, ex
+    if JOBS == 1:
+        ex = Expander(program)
+        ex.run()
+        return program, ex
+    return program, compile_parallel(src_dir, program, JOBS)
 
 
 def build(src_dir: Path, *, colour: bool = True) -> tuple[Program, Graph]:
@@ -229,9 +237,21 @@ def cmd_explain(args) -> int:
     """Walk the graph to one position and show what the system says there."""
     from .calls import parse_path
 
-    _program, graph = build(_one_system(args))
     target = args.auction.replace("-", "/").upper().replace("NT", "N")
     want = parse_path(target) if target else None
+
+    # Only the path and the position at its end are compiled, not the system:
+    # the auction is the job's prefix, and a zero budget hands every position
+    # below the target to a job that is never run.
+    program, _ = read_sources(_one_system(args))
+    ex = Expander(program)
+    if want:
+        ex.prefix = tuple(c.segment for c in want.calls)
+        ex.budget = 0
+    else:
+        ex.no_recurse = True
+    ex.expand_root()
+    graph = ex.graph
 
     level = graph.roots
     trail: list[int] = []
@@ -280,6 +300,9 @@ def cmd_explain(args) -> int:
         mark = "·" if n.kind == OPPONENT else " "
         head = f"  {mark} {n.call.segment:3s} {n.display:22s}"
         print(f"{head} {n.when}" if not n.when.is_any() else head.rstrip())
+    situations = {graph.nodes[i].situation_loc for i in level} - {""}
+    for loc in sorted(situations):
+        print(f"{DIM}situation   {loc}{OFF}")
     return 0
 
 
@@ -287,7 +310,7 @@ def path_totals(graph: Graph) -> dict[str, int]:
     """Root-to-leaf totals over the DAG, without materialising the expansion.
 
     Counted on the DAG rather than on `bids.json` for two reasons: the flat file
-    is capped, so a measurement taken from it would change when the cap did, and
+    can be capped, so a measurement taken from it would change with the cap, and
     a shared node is reached by many paths — each leaf has to be weighted by how
     many ways there are to arrive at it, which is what makes these numbers
     answer "how many auctions does the system see through to the end".
@@ -454,6 +477,9 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="bidc", description="compile a bridge bidding system")
     ap.add_argument("--src", type=Path, default=DEFAULT_SRC, help="source directory")
     ap.add_argument("--no-colour", action="store_true")
+    ap.add_argument(
+        "--jobs", type=int, default=None, help="worker processes (default: one per CPU)"
+    )
     sub = ap.add_subparsers(dest="cmd", required=True)
 
     c = sub.add_parser("check", help="compile and report; non-zero exit on error")
@@ -464,7 +490,7 @@ def main(argv: list[str] | None = None) -> int:
     b.add_argument("--out", type=Path, default=DEFAULT_OUT)
     b.add_argument("--no-flat", action="store_true", help="skip the flat bids.json")
     b.add_argument("--no-db", action="store_true", help="skip the SQLite mirror")
-    b.add_argument("--cap", type=int, default=400_000, help="max flat rows")
+    b.add_argument("--cap", type=int, default=None, help="max flat rows (default: no cap)")
     b.add_argument("--force", action="store_true", help="write even with errors")
     b.set_defaults(fn=cmd_build)
 
@@ -476,7 +502,7 @@ def main(argv: list[str] | None = None) -> int:
     x.add_argument("--to", type=Path, required=True, help="destination directory")
     x.add_argument("--system", help="which system, when several are present")
     x.add_argument("--no-db", action="store_true", help="skip the SQLite mirror")
-    x.add_argument("--cap", type=int, default=400_000, help="max flat rows")
+    x.add_argument("--cap", type=int, default=None, help="max flat rows (default: no cap)")
     x.add_argument("--create", action="store_true", help="create the directory")
     x.add_argument("-y", "--yes", action="store_true", help="overwrite existing files")
     x.add_argument("--force", action="store_true", help="export even with errors")
@@ -500,6 +526,8 @@ def main(argv: list[str] | None = None) -> int:
         p.set_defaults(fn=fn)
 
     args = ap.parse_args(argv)
+    global JOBS
+    JOBS = args.jobs
     try:
         return args.fn(args)
     except SourceError as exc:

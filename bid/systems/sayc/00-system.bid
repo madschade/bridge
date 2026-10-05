@@ -6,7 +6,7 @@ system sayc
   name Standard American Yellow Card
   summary Five-card majors, strong 1NT (15-17), strong artificial 2C,
           weak two-bids, Stayman and Jacoby transfers.
-  max-depth 16
+  max-depth 26
 
 # --- shorthands ------------------------------------------------------------
 # `def` names a constraint so a judgment is written once.
@@ -39,6 +39,7 @@ def suit-strength
 
 def opening-1nt  hcp 15-17, balanced
 def opening-2nt  hcp 20-21, balanced
+def opening-3nt  hcp 25-27, balanced
 
 # Responding strength tiers, used throughout.
 def cannot-respond  hcp <=5

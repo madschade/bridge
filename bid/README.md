@@ -121,7 +121,8 @@ rule set serves 1♥ and 1♠ alike. More clauses means more specific, and the m
 specific match wins; two equally specific matches are an error. Both
 partnerships bid the same system, so the same situations apply at every seat
 and roles are read relative to whoever is to call. `bidc check` lists the full
-condition vocabulary when it meets an unknown one.
+condition vocabulary when it meets an unknown one. `not` negates any condition
+that binds nothing (`not partner-passed`); it counts as one clause.
 
 ### A call rule
 
@@ -375,7 +376,9 @@ bid/
 │       ├── 70-responder-rebid.bid
 │       ├── 80-competitive.bid         coming in over their opening
 │       ├── 85-competitive.bid         when the opponents come in over ours
-│       └── 90-advancer.bid            partner overcalled
+│       ├── 90-advancer.bid            partner overcalled or doubled
+│       ├── 92-doubled-contracts.bid   stand, run, or redouble (SOS, to play)
+│       └── 95-slam.bid                Blackwood, Gerber, slam by count (honours as `note`)
 ├── editors/vscode/        syntax highlighting for .bid (symlink into ~/.vscode/extensions)
 ├── tests/
 │   ├── fixtures/mini/     a small system the unit tests compile (not SAYC)

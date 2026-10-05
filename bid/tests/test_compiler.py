@@ -700,6 +700,16 @@ def test_the_condition_vocabulary_is_read_off_the_matcher():
             pytest.fail(f"{clause!r} is listed but not recognised: {e.message}")
 
 
+def test_not_negates_a_condition_and_refuses_to_bind():
+    from bidc.situation import Matcher, parse_guard
+
+    st = _state_with_a_call()
+    held = Matcher(st).match(parse_guard("uncontested")) is not None
+    assert (Matcher(st).match(parse_guard("not uncontested")) is not None) is not held
+    with pytest.raises(SourceError, match="cannot bind"):
+        Matcher(st).match(parse_guard("not we-opened suit as X"))
+
+
 def test_an_unknown_condition_is_offered_the_derived_list():
     """The diagnostic on a misspelling has to name real conditions, which is the
     whole reason the list exists."""
@@ -716,6 +726,7 @@ def test_an_unknown_condition_is_offered_the_derived_list():
 #: A minimal argument for each condition that takes one, so the recognition test
 #: above can form a well-shaped clause. Conditions taking no argument are absent.
 _ARGS = {
+    "not": "uncontested",
     "partner-opened": "any",
     "we-opened": "any",
     "they-opened": "any",
@@ -729,6 +740,7 @@ _ARGS = {
     "our-calls-since-opening": ">=1",
     "our-calls-since-partner-entered": ">=1",
     "partner-range": "<=7",
+    "competed": "0",
     "trailing-passes": "<=1",
     "partner-calls": ">=1",
     "level": ">=1",
@@ -1005,3 +1017,103 @@ def test_team_sp_reads_partner_in_the_unit_they_limited():
     assert parse_constraint("team-sp-max 25+", env).to_json() == {
         "supportPoints": {"trump": "S", "min": 10}
     }
+
+
+def test_stayman_is_answered_at_the_cheapest_level():
+    """Regression: opener answered 1NT-2C at the three level, because the answer
+    sets were split by the standing level and 2C is already at the two level."""
+    g = compile_src(
+        """
+open
+  1N  any   priority 1
+on overcaller
+  pass any   priority -1
+on responder, partner-opened 1NT
+  2C  any
+    asking stayman
+on opener, asking stayman
+  cover
+  ^H  H 4+   priority 2
+  ^S  S 4+, H<=3   priority 2
+  ^D  H<=3, S<=3
+    else
+"""
+    )
+    answers = {
+        n.sample_path
+        for n in g.nodes.values()
+        if n.sample_path.startswith("1N/P/2C/P/") and n.sample_path.count("/") == 4
+    }
+    assert answers == {"1N/P/2C/P/2H", "1N/P/2C/P/2S", "1N/P/2C/P/2D"}
+
+
+def test_an_else_is_dead_only_if_unreachable_everywhere():
+    """A general rule set serves many positions; its catch-all may be needed at
+    some and not others. Only an `else` no position ever reaches is reported."""
+    src = """
+open
+  1S  hcp 12+, S 5+   priority 1
+  1NT  hcp 0-11   priority 0
+on overcaller
+  pass any   priority -1
+on responder
+  4S  any   priority 1
+  pass  priority -1   else
+"""
+    g = compile_src(src)
+    assert any("unreachable everywhere" in d.message for d in g.warnings)
+    g = compile_src(src.replace("4S  any", "4S  hcp 10+"))
+    assert not any("unreachable" in d.message for d in g.warnings)
+
+
+def test_competition_facts_track_who_acted_since_the_opponents_came_in():
+    """`competed` counts a seat's bids and doubles since the other side first
+    came in; `partner-acted-since-me` says whether partner has acted since this
+    seat last did. Rule sets build "decide once, again only with new
+    information" out of the two."""
+    from bidc.situation import Matcher, parse_guard
+    from bidc.state import initial
+
+    st = initial()
+    for c in ["1H", "1S", "2H", "2S"]:  # N opens, E overcalls, S raises, W raises
+        st = st.after(parse_path(c).calls[0], Constraint.any())
+    # North: opened before the overcall, has not competed since.
+    assert Matcher(st).match(parse_guard("competed 0")) is not None
+    st = st.after(parse_path("3H").calls[0], Constraint.any())  # North competes
+    st = st.after(parse_path("3S").calls[0], Constraint.any())  # East competes
+    st = st.after(PASS, Constraint.any())  # South
+    st = st.after(PASS, Constraint.any())  # West
+    # North again: has competed (3H), and partner has only passed since.
+    assert Matcher(st).match(parse_guard("competed >=1")) is not None
+    assert Matcher(st).match(parse_guard("partner-acted-since-me")) is None
+
+
+def test_a_game_force_lasts_until_game():
+    """A later call's weaker obligation does not release a game force, nor does
+    their bid; reaching game does."""
+    from bidc.state import Force, initial
+
+    any_ = Constraint.any()
+    st = initial().after(Call.bid(1, "C"), any_)
+    st = st.after(PASS, any_)
+    st = st.after(Call.bid(2, "D"), any_, force=Force.GAME_FORCING)  # responder
+    st = st.after(Call.bid(2, "S"), any_)  # their overcall
+    assert st.forces[st.seat % 2] is Force.GAME_FORCING
+    st = st.after(Call.bid(3, "D"), any_)  # opener's raise, no force of its own
+    assert st.forces[0] is Force.GAME_FORCING
+    st = st.after(PASS, any_)
+    st = st.after(Call.bid(5, "D"), any_)  # game
+    assert st.forces[0] is Force.NONE
+
+
+def test_support_points_in_two_suits_conjoin_without_losing_hands():
+    """A hand showing support points for one suit and then another is described
+    by both — conjunction must keep exactly the hands that satisfy both, not
+    treat the pair as a contradiction."""
+    from bidc.constraints import Range, Term
+
+    d = Constraint.of(Term(support_points=(("D", Range(10, None)),)))
+    s = Constraint.of(Term(support_points=(("S", Range(14, None)),)))
+    both = d.conjoin(s)
+    assert both.satisfiable()
+    assert both.mask() == d.mask() & s.mask()

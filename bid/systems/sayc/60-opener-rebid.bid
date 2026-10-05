@@ -15,7 +15,7 @@
 # Game is already certain, so opener's job is to describe shortness: a singleton
 # or void opposite wasted honours is what decides the slam.
 
-on opener, our-calls 1, fit as M, game-forcing, uncontested
+on opener, our-calls 1, fit as M, game-forcing, no-intervening-bid
   cover
   trump {M}
   # Descending priority by rank: a hand short in two suits shows the cheaper
@@ -91,7 +91,7 @@ ladder opener-new-suit(V, O, R, jump, one, rev, low)
   # (a higher one would still be biddable at the one level); after a two-level
   # response it is any suit above both. Two rules, one call: the guards cannot
   # both hold.
-  ^{V}  {V} 4+, {O}>={V}, hcp 17+   priority {rev}   if {V} > {O}, {V} < {R}
+  ^{V}  {V} 4+, {O}>={V}, hcp 17+   priority {rev}   if {V} > {O}, {V} < {R}, level <=1
     shows four+ {V:name}; at least as many {O:name}; 17+ HCP
     why   The reverse. To go back to our first suit partner now has to bid at the
           three level, so the bid promises the strength to stand that — and,
@@ -202,15 +202,16 @@ block opener-rebid-new-suit(O, R)
           values — a reverse would overstate it, and a five-card suit rebid is the
           lesser lie.
 
-on opener, our-calls 1, we-opened 1-suit as O, partner-bid suit as R, forcing, uncontested
+on opener, our-calls 1, we-opened 1-suit as O, partner-bid suit as R, forcing, no-intervening-bid
   cover
   use opener-rebid-new-suit(O={O}, R={R})
 
-# The same rebids when the opponents have come in over partner's response. The
-# overcall releases opener from the force, and the cheapest-bid patterns follow
-# the auction up, so the structure still means what it says; but a stopper, a
-# penalty double and a pass have meanings of their own here that it does not
-# describe.
-# TODO: opener's rebid in competition — add the pass and the double, then `cover`.
-on opener, we-opened 1-suit as O, partner-bid suit as R, forcing
+# The same rebids when the opponents have overcalled partner's one-level
+# response at the one level (1C P 1H 1S). SAYC: calls keep their meanings over an
+# intervening bid, and at the one level the cheapest-bid and jump patterns still
+# land on the calls they name. A higher overcall shifts them, so it is left as a
+# gap rather than given calls that mean something else.
+# TODO: opener's rebid over a two-level overcall of the response; and the pass
+# and the double, which the overcall makes available.
+on opener, our-calls 1, we-opened 1-suit as O, partner-bid suit as R, forcing, level <=1, contested
   use opener-rebid-new-suit(O={O}, R={R})

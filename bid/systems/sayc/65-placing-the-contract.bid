@@ -25,9 +25,7 @@
 # cannot be, and this does not apply. `undoubled`: once they double, the question
 # is whether to stand it, not whether there is a game.
 #
-# TODO: correcting to a long suit of our own when there is no fit; 2C Stayman
-# over partner's 1NT overcall (SAYC's one convention there), which this falls
-# back to plain notrump raises without.
+# TODO: correcting to a long suit of our own when there is no fit.
 
 # --- with a fit --------------------------------------------------------------
 
@@ -50,7 +48,7 @@ on anyone, fit as F, unforced, below-game, we-own-contract, undoubled, partner-r
   5{F}  team-sp 29+   priority 5   if {F} < H
     shows the values for five of the minor
     why   Eleven tricks need about twenty-nine between the hands.
-  3NT  team-hcp 25-28   priority 5   if {F} < H
+  3NT  team-hcp 25-28   priority 6   if {F} < H
     shows game values; a minor fit
     why   With a minor fit and game values, nine tricks in notrump are easier
           than eleven in the minor.
@@ -173,3 +171,75 @@ on anyone, no-fit, partner-bid notrump, invitational, below-game, we-own-contrac
     shows a decline
     why   Short of game opposite the middle of partner's range.
 
+
+# --- forcing to game -------------------------------------------------------------
+# A game force is on (a jump shift, a 2/1 that has become one, a cuebid) and the
+# auction is still below game, with no specific agreement for the position.
+# SAYC says only that such auctions are natural; these are the natural moves.
+# Every call below game keeps the force, so neither hand can stop short; once
+# game is reached, the "at game" sets (70-responder-rebid.bid, 95-slam.bid)
+# decide whether to go on. Not when they have doubled: then the question is the
+# double.
+
+# A fit: ask for aces with slam values, otherwise bid the game — 3NT rather
+# than eleven tricks in a minor when balanced and there is room.
+on anyone, fit as F, game-forcing, below-game, we-own-contract, undoubled
+  fallback
+  cover
+  trump {F}
+  4NT  team-sp 33+   priority 4   if level <=4   @blackwood
+    shows slam values; asks for aces
+    why   Game is certain and slam is there unless two aces are missing.
+    forcing forcing
+    asking blackwood
+  3NT  team-hcp 25+, balanced   priority 3   if {F} < H, level <=2
+    shows a balanced hand; game in notrump
+    why   Nine tricks in notrump before eleven in a minor.
+  4{F}  any   priority 1   if {F} > D
+    shows the game in our major
+    why   The fit is found and slam is not there: bid the game.
+  5{F}  any   priority 1   if {F} < H
+    shows the game in our minor
+    why   The fit is found and there is no better game: bid it.
+
+# Still looking for a strain, partner's last bid a suit. Raise it with
+# support; otherwise show a five-card suit; otherwise notrump.
+ladder forcing-suit(V, P, prio)
+  ^{V}  {V} 5+   priority {prio}   if {V} != {P}
+    shows five+ {V:name}
+    why   Still looking for a fit: a five-card suit is the next thing to show.
+    forcing game-forcing
+
+on anyone, no-fit, partner-bid suit as P, game-forcing, below-game, we-own-contract, undoubled
+  fallback
+  cover
+  trump {P}
+  ^{P}  {P} 3+   priority 9   agree {P}   if {P} > D
+    shows three+ {P:name}
+    why   Partner's major and our support: the fit is found, and the force
+          carries us to game in it.
+    forcing game-forcing
+  ^{P}  {P} 4+   priority 6   agree {P}   if {P} < H
+    shows four+ {P:name}
+    why   A minor fit: worth showing, though notrump may still be the game.
+    forcing game-forcing
+  use forcing-suit(V=S, P={P}, prio=8)
+  use forcing-suit(V=H, P={P}, prio=7)
+  use forcing-suit(V=D, P={P}, prio=5)
+  use forcing-suit(V=C, P={P}, prio=4)
+  ^N   priority -1   else
+    shows no fit and no suit to show
+    why   Nothing to raise and no long suit: notrump, which is game at the
+          three level.
+
+# The same, partner's last bid notrump.
+on anyone, no-fit, partner-bid notrump, game-forcing, below-game, we-own-contract, undoubled
+  fallback
+  cover
+  use forcing-suit(V=S, P=N, prio=8)
+  use forcing-suit(V=H, P=N, prio=7)
+  use forcing-suit(V=D, P=N, prio=5)
+  use forcing-suit(V=C, P=N, prio=4)
+  ^N   priority -1   else
+    shows no suit to show
+    why   Partner chose notrump and there is no long suit to offer: raise it.

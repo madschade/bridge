@@ -103,7 +103,9 @@ class Term:
 
     hcp: Range | None = None
     total_points: Range | None = None
-    support_points: tuple[str, Range] | None = None  # (trump, range)
+    #: Support points, per trump suit: a hand can be described in more than one
+    #: (the `sp` it shows for diamonds and the `sp` it shows for spades).
+    support_points: tuple[tuple[str, Range], ...] = ()
     rule_of_20: Range | None = None
     length: tuple[tuple[str, Range], ...] = ()
     shortness: Range | None = None
@@ -117,8 +119,7 @@ class Term:
             return False
         if self.total_points and not self.total_points.contains(hc.total_points()):
             return False
-        if self.support_points:
-            trump, rng = self.support_points
+        for trump, rng in self.support_points:
             if not rng.contains(hc.support_points(trump)):
                 return False
         if self.rule_of_20 and not self.rule_of_20.contains(hc.rule_of_20()):
@@ -151,19 +152,18 @@ class Term:
         if short is _EMPTY:
             return None
 
-        sp = self.support_points
-        if other.support_points:
-            if sp is None:
-                sp = other.support_points
-            elif sp[0] == other.support_points[0]:
-                merged = sp[1].intersect(other.support_points[1])
+        # Per trump suit, like lengths: the same suit intersects, different
+        # suits sit side by side. (Treating two suits as a contradiction would
+        # drop hands that hold both — and with them the floors built on them.)
+        sps = dict(self.support_points)
+        for trump, rng in other.support_points:
+            if trump in sps:
+                merged = sps[trump].intersect(rng)
                 if merged is None:
                     return None
-                sp = (sp[0], merged)
+                sps[trump] = merged
             else:
-                # Support points for two different trump suits cannot be merged
-                # into one atom, so the pair is treated as unsatisfiable.
-                return None
+                sps[trump] = rng
 
         lens = self.length_map()
         for suit, rng in other.length:
@@ -178,7 +178,7 @@ class Term:
         return Term(
             hcp=hcp,
             total_points=tp,
-            support_points=sp,
+            support_points=tuple((t, sps[t]) for t in SUITS if t in sps),
             rule_of_20=r20,
             length=tuple((s, lens[s]) for s in SUITS if s in lens),
             shortness=short,
@@ -194,8 +194,12 @@ class Term:
             out["hcp"] = self.hcp.to_json()
         if self.total_points:
             out["totalPoints"] = self.total_points.to_json()
-        if self.support_points:
-            trump, rng = self.support_points
+        if len(self.support_points) > 1:
+            # The output format carries one trump suit per term. A rule's own
+            # constraint names one; two arise only by conjunction, which is
+            # never exported.
+            raise ValueError(f"a term with support points in two suits: {self}")
+        for trump, rng in self.support_points:
             out["supportPoints"] = {"trump": trump, **rng.to_json()}
         if self.rule_of_20:
             out["ruleOf20"] = self.rule_of_20.to_json()
@@ -219,8 +223,8 @@ class Term:
             parts.append(f"hcp {self.hcp}")
         if self.total_points:
             parts.append(f"tp {self.total_points}")
-        if self.support_points:
-            parts.append(f"sp({self.support_points[0]}) {self.support_points[1]}")
+        for trump, rng in self.support_points:
+            parts.append(f"sp({trump}) {rng}")
         if self.rule_of_20:
             parts.append(f"r20 {self.rule_of_20}")
         for s, r in self.length:
@@ -419,8 +423,7 @@ def _term_mask(t: Term) -> int:
         bits &= _range_mask("hcp", t.hcp)
     if t.total_points:
         bits &= _range_mask("tp", t.total_points)
-    if t.support_points:
-        trump, rng = t.support_points
+    for trump, rng in t.support_points:
         bits &= _range_mask("sp", rng, trump)
     if t.rule_of_20:
         bits &= _range_mask("r20", t.rule_of_20)

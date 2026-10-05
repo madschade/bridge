@@ -57,6 +57,13 @@ on responder, partner-opened 1-major as M, other-major as X, our-first-turn, unc
 
   use two-level-new-suit({M})
 
+  3NT  hcp 15-17, balanced, {M} 2, {X} <=3   priority 3
+    shows 15-17 HCP; balanced; two-card {M:name} support
+    why   Game values with no fit and no suit to show: notrump in one bid, and
+          opener can still correct to the major with a long suit.
+
+  use strong-jump-shifts({M})
+
   1NT  hcp 6-10, {M} <=2   priority 1
     shows 6-10 HCP
     denies three-card {M:name} support
@@ -90,3 +97,19 @@ ladder two-level-new-suit(M)
   2H  hcp 11+, H 5+, {M} <=3, H>C, H>D   priority 2   if H != {M}
     shows 11+ HCP; five+ hearts
     forcing forcing
+
+# Strong jump shifts: a jump in a new suit invites slam. 19+ and a five-card suit;
+# with four-card support for a major the strong raise is Jacoby 2NT instead.
+ladder strong-jump-shift(V, O, prio)
+  ^^{V}  hcp 19+, {V} 5+, {O} <=3   priority {prio}   if {V} != {O}
+    shows 19+ HCP; five+ {V:name}; slam interest
+    why   The jump says game is certain and slam is in view, before describing
+          anything else. Partner's rebid starts the slam investigation.
+    forcing game-forcing
+
+block strong-jump-shifts(O)
+  use strong-jump-shift(V=S, O={O}, prio=9)
+  use strong-jump-shift(V=H, O={O}, prio=8)
+  use strong-jump-shift(V=D, O={O}, prio=7)
+  use strong-jump-shift(V=C, O={O}, prio=6)
+

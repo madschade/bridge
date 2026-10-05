@@ -156,7 +156,7 @@ class _Parser:
                     "sp needs a trump suit",
                     "write sp(H), or use sp inside a ladder that declares a trump",
                 )
-            return Constraint.of(Term(support_points=(trump, self.range())))
+            return Constraint.of(Term(support_points=((trump, self.range()),)))
 
         if low in RANGE_METRICS:
             return Constraint.of(Term(**{RANGE_METRICS[low]: self.range()}))
@@ -207,7 +207,7 @@ class _Parser:
                 known = {"": lo, "max": hi, "mid": mid}[which]
                 rng = self.range().shift(-known)
                 term = (
-                    Term(hcp=rng) if base == "hcp" else Term(support_points=(self.env.trump, rng))
+                    Term(hcp=rng) if base == "hcp" else Term(support_points=((self.env.trump, rng),))
                 )
             # Partner may already have the total covered: then this is no bound
             # at all, and an empty one must not reach the export.

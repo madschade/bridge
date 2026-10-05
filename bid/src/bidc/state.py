@@ -22,12 +22,13 @@ the compiler reports it as an error rather than emitting an unreachable node.
 
 from __future__ import annotations
 
+import hashlib
 from dataclasses import dataclass, field, replace
 from enum import StrEnum
 
 from .calls import Auction, Call, Kind
 from .constraints import Constraint
-from .hands import SUITS, hcp_ceiling_mask
+from .hands import SUITS, hcp_ceiling_mask, min_hcp
 
 
 class Role(StrEnum):
@@ -50,6 +51,22 @@ class Force(StrEnum):
     GAME_FORCING = "game-forcing"  # must reach game
     SIGNOFF = "signoff"  # pass unless exceptional
     ASKING = "asking"  # a convention expects a specific answer
+
+
+#: Each distinct hand mask seen in a sharing key, by a short fingerprint. A mask
+#: is a 21,280-bit integer (2.7 KB); a key holding four of them per remembered
+#: position costs gigabytes on a large system. The fingerprint is a hash of the
+#: mask's bits, so it is the same in every worker process — which is what lets
+#: node ids derived from keys agree across workers.
+_MASK_IDS: dict[int, str] = {}
+
+
+def intern_mask(mask: int) -> str:
+    n = _MASK_IDS.get(mask)
+    if n is None:
+        raw = mask.to_bytes((mask.bit_length() + 7) // 8 or 1, "little")
+        n = _MASK_IDS[mask] = hashlib.blake2b(raw, digest_size=12).hexdigest()
+    return n
 
 
 @dataclass(frozen=True, slots=True)
@@ -238,7 +255,9 @@ class State:
         meaningful over hands that can be dealt, so this — not the whole
         21,280-class universe — is what `cover` and `else` are measured against.
         """
-        others = sum(self.shown[s].min_hcp() for s in range(4) if s != self.seat)
+        # Each other seat's exact floor, read off its hands rather than its stated
+        # range: what a seat has shown can imply more than any one call said.
+        others = sum(min_hcp(self.shown[s].mask()) for s in range(4) if s != self.seat)
         return self.mine.mask() & hcp_ceiling_mask(max(0, 40 - others))
 
     # -- advancing ---------------------------------------------------------
@@ -272,10 +291,30 @@ class State:
         # `1C P 1S P` still has opener facing a forcing bid.
         forces = list(self.forces)
         askings = list(self.askings)
+        # A game force binds the partnership until game is bid: a later call
+        # that sets a weaker obligation of its own — a natural rebid, a raise —
+        # does not release it. A call that reaches game does, as does an asking
+        # convention, which states its own obligation.
+        if (
+            self.forces[side] is Force.GAME_FORCING
+            and not _reaches_game(call)
+            and asking is None
+            and force in (Force.NONE, Force.INVITATIONAL, Force.FORCING)
+        ):
+            force = Force.GAME_FORCING
+        if force is Force.GAME_FORCING and _reaches_game(call):
+            # Game is bid: the force has done its work, whatever the rule says.
+            force = Force.NONE
         forces[side] = force
         askings[side] = asking
-        if call.kind is not Kind.PASS:
-            forces[1 - side] = Force.NONE
+        # Only an intervening *bid* cancels the other side's obligation or the
+        # convention it has in progress. SAYC: over a double, bids keep their
+        # meaning — a forcing bid is still forcing, Stayman is still Stayman.
+        # A game force survives even a bid: their interference does not lower
+        # the values that made game certain.
+        if call.is_bid:
+            if forces[1 - side] is not Force.GAME_FORCING:
+                forces[1 - side] = Force.NONE
             askings[1 - side] = None
 
         fits = list(self.fits)
@@ -324,7 +363,7 @@ class State:
             self.auction.doubled_state(),
             self._trailing_passes(),
             standing is not None,  # has anyone bid? (settles the pass-out rule)
-            tuple(self.shown[s].mask() for s in rel),
+            tuple(intern_mask(self.shown[s].mask()) for s in rel),
             (self.fits[side], self.fits[other]),
             (self.suits[side], self.suits[other]),
             (self.forces[side].value, self.forces[other].value),
@@ -332,6 +371,53 @@ class State:
             tuple(sorted(self.flags)),
             self.dispatch_facts(),
         )
+
+    def competed(self, seat: int) -> int:
+        """Non-pass calls by `seat` since the other side's first non-pass call."""
+        calls = self.auction.calls
+        entered = next(
+            (i for i, c in enumerate(calls) if c.kind is not Kind.PASS and i % 2 != seat % 2),
+            None,
+        )
+        if entered is None:
+            return 0
+        return sum(
+            1
+            for i in range(entered + 1, len(calls))
+            if i % 4 == seat and calls[i].kind is not Kind.PASS
+        )
+
+    def partner_acted_since(self, seat: int) -> bool:
+        """Has `seat`'s partner bid or doubled since `seat` last did?"""
+        calls = self.auction.calls
+        mine = [i for i, c in enumerate(calls) if i % 4 == seat and c.kind is not Kind.PASS]
+        if not mine:
+            return False
+        partner = (seat + 2) % 4
+        return any(
+            calls[i].kind is not Kind.PASS
+            for i in range(mine[-1] + 1, len(calls))
+            if i % 4 == partner
+        )
+
+    def partner_bid_since(self, seat: int) -> bool:
+        """Has `seat`'s partner made a *bid* since `seat` last bid or doubled?"""
+        calls = self.auction.calls
+        mine = [i for i, c in enumerate(calls) if i % 4 == seat and c.kind is not Kind.PASS]
+        if not mine:
+            return False
+        partner = (seat + 2) % 4
+        return any(calls[i].is_bid for i in range(mine[-1] + 1, len(calls)) if i % 4 == partner)
+
+    def partner_bid_since_call(self, seat: int) -> bool:
+        """Has `seat`'s partner bid since `seat`'s last call of any kind — a pass
+        included? A bid this seat has yet to answer."""
+        calls = self.auction.calls
+        mine = [i for i in range(len(calls)) if i % 4 == seat]
+        if not mine:
+            return False
+        partner = (seat + 2) % 4
+        return any(calls[i].is_bid for i in range(mine[-1] + 1, len(calls)) if i % 4 == partner)
 
     def dispatch_facts(self) -> tuple:
         """The auction facts situation guards read, relative to the seat to call.
@@ -343,8 +429,17 @@ class State:
         """
         calls = self.auction.calls
         opening = next((i for i, c in enumerate(calls) if c.is_bid), None)
+        # A seat's first entry — bid or double — as `our-calls-since-partner-entered`
+        # reads it. The two must agree, or the key would miss a fact a guard sees.
         first_bid = {
-            s: next((i for i, c in enumerate(calls) if c.is_bid and i % 4 == s), None)
+            s: next(
+                (
+                    i
+                    for i, c in enumerate(calls)
+                    if (c.is_bid or c.kind is Kind.DOUBLE) and i % 4 == s
+                ),
+                None,
+            )
             for s in range(4)
         }
 
@@ -354,6 +449,10 @@ class State:
             last_bid = next((calls[i] for i in reversed(mine) if calls[i].is_bid), None)
             return (
                 len(mine),
+                self.competed(s),
+                self.partner_acted_since(s),
+                self.partner_bid_since(s),
+                self.partner_bid_since_call(s),
                 sum(1 for i in mine if opening is not None and i > opening),
                 sum(1 for i in mine if partner_in is not None and i > partner_in),
                 last_bid,
@@ -404,3 +503,11 @@ def suits_other_than(*excluded: str | None) -> tuple[str, ...]:
 
 def replace_state(st: State, **kw) -> State:
     return replace(st, **kw)
+
+
+#: The lowest game level in each strain.
+_GAME_LEVEL = {"N": 3, "H": 4, "S": 4, "C": 5, "D": 5}
+
+
+def _reaches_game(call: Call) -> bool:
+    return call.is_bid and call.level >= _GAME_LEVEL[call.strain]

@@ -1,0 +1,98 @@
+# ===========================================================================
+# Doubled contracts
+# ===========================================================================
+# Our side's contract has been doubled and it is our turn: stand it, run from it,
+# or redouble. SAYC defines the redoubles — SOS at the three level or lower
+# (asking partner to choose another suit; it shows support for at least two
+# unbid suits), and to play at the four level or higher. The rest is the general
+# principle: stand with a fit, run to a long suit without one.
+#
+# All `fallback`: a specific agreement elsewhere (1NT doubled, a transfer
+# doubled, a takeout double of an opening) outranks these.
+
+# Rescuing: a five-card suit of our own, short in partner's.
+ladder rescue(V, P, prio)
+  ^{V}  {V} 5+, {P} <=1   priority {prio}   if {V} != {P}
+    shows five+ {V:name}; short in partner's suit
+    why   Partner's suit is doubled and we have no help for it; a five-card suit
+          of our own is a safer place to play.
+
+# --- partner's suit contract, doubled, three level or lower ------------------
+on anyone, partner-contract, partner-bid suit as P, they-doubled, level <=3, contested
+  fallback
+  cover
+  use rescue(V=S, P={P}, prio=5)
+  use rescue(V=H, P={P}, prio=4)
+  use rescue(V=D, P={P}, prio=3)
+  use rescue(V=C, P={P}, prio=2)
+  XX  {P} <=1, C<=4, D<=4, H<=4, S<=4   priority 1
+    alias XX (SOS)
+    shows shortness in partner's suit; support for the other suits
+    why   SAYC's SOS redouble: no fit and no suit to run to, so ask partner to
+          pick another suit — we can support at least two of them.
+    asking sos
+  pass  priority -1   else
+    shows a fit, or nothing better
+    why   With two or more of partner's suit the doubled contract is as good as
+          any; running would only find a worse one.
+
+# --- partner's suit contract, doubled, four level or higher ------------------
+on anyone, partner-contract, partner-bid suit as P, they-doubled, level >=4, contested
+  fallback
+  cover
+  trump {P}
+  XX  team-sp 29+   priority 1
+    alias XX (to play)
+    shows the values to make it
+    why   SAYC: a redouble at the four level or higher is to play. With clearly
+          more than the contract needs, double the stakes.
+  pass  priority -1   else
+    shows nothing to add
+    why   Partner chose the contract; stand the double.
+
+# --- partner's notrump contract, doubled --------------------------------------
+on anyone, partner-contract, partner-bid notrump, they-doubled, contested
+  fallback
+  cover
+  XX  team-hcp 30+   priority 1
+    alias XX (to play)
+    shows the values to make it
+    why   Thirty between the hands: the double is wrong, and a redouble says so.
+  pass  priority -1   else
+    shows nothing to add
+    why   Partner chose the contract; stand the double.
+
+# --- our own contract, doubled and left in by partner -------------------------
+on anyone, my-contract, they-doubled, contested
+  fallback
+  cover
+  pass   priority -1   else
+    shows content to play it
+    why   We chose this contract and partner has heard the double; standing it is
+          the default, and SOS belongs to partner.
+
+# --- answering an SOS redouble ------------------------------------------------
+# Partner can stand any of the other suits: bid our longest of them. `X` is the
+# doubled suit for this instance; `A`, `B` the other two.
+ladder sos-answer(V, A, B, X, W, p)
+  ^{V}  {V}>={A}, {V}>={B}   priority {p}   if {W} == {X}
+    shows our longest other suit
+    why   Partner asked us to choose; the longest suit makes the most trumps.
+
+on anyone, asking sos, we-bid suit as W
+  cover
+  pass  {W} 6+   priority 9
+    shows a long suit; content to play it redoubled
+    why   Six or more of the doubled suit: this is still the best contract.
+  use sos-answer(V=H, A=D, B=C, X=S, W={W}, p=3)
+  use sos-answer(V=D, A=H, B=C, X=S, W={W}, p=2)
+  use sos-answer(V=C, A=H, B=D, X=S, W={W}, p=1)
+  use sos-answer(V=S, A=D, B=C, X=H, W={W}, p=4)
+  use sos-answer(V=D, A=S, B=C, X=H, W={W}, p=2)
+  use sos-answer(V=C, A=S, B=D, X=H, W={W}, p=1)
+  use sos-answer(V=S, A=H, B=C, X=D, W={W}, p=4)
+  use sos-answer(V=H, A=S, B=C, X=D, W={W}, p=3)
+  use sos-answer(V=C, A=S, B=H, X=D, W={W}, p=1)
+  use sos-answer(V=S, A=H, B=D, X=C, W={W}, p=4)
+  use sos-answer(V=H, A=S, B=D, X=C, W={W}, p=3)
+  use sos-answer(V=D, A=S, B=H, X=C, W={W}, p=2)
