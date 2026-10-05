@@ -305,6 +305,12 @@ class State:
         if force is Force.GAME_FORCING and _reaches_game(call):
             # Game is bid: the force has done its work, whatever the rule says.
             force = Force.NONE
+        if force is Force.FORCING and asking is None and _reaches_game(call):
+            # A one-round force asks for one more description; a bid that is
+            # already game (or beyond) leaves nothing below game to describe in.
+            # An ask — Blackwood, the Grand Slam Force — states its own
+            # obligation, and is kept.
+            force = Force.NONE
         if force is Force.INVITATIONAL and call.is_bid and call.level == _GAME_LEVEL[call.strain]:
             # A jump that an intervening bid has pushed onto game itself invites
             # nothing: it is the game. (Above game — a five-level slam try in a

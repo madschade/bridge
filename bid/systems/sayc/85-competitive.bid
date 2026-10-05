@@ -162,6 +162,53 @@ ladder free-bid(O, T)
     shows 11+ HCP; five+ clubs
     forcing forcing
 
+# --- opener, when they overcall at the three level or higher ------------------
+# Partner responded and the opponents have come in above the two level, where
+# the rebid structure's cheapest-bid patterns no longer land on their calls
+# (60-opener-rebid.bid). SAYC: bids keep their meanings over an intervening bid,
+# and a cuebid of their suit shows game values without a clear direction. The
+# overcall has released opener from bidding, so pass is the minimum.
+ladder opener-high-suit(V, O, R, p)
+  ^{V}  hcp 15+, {V} 5+   priority {p}   if {V} != {O}, {V} != {R}, not they-showed {V}
+    shows five+ {V:name}; 15+ HCP
+    why   A new suit at this height promises the values to stand it.
+    forcing forcing
+
+on opener, our-calls 1, we-opened 1-suit as O, partner-bid suit as R, their-suit as T, no-fit, not game-forcing, level >=3, contested
+  cover
+  trump {R}
+  ^{T}  hcp 19+   priority 10   if {T} != {R}, {T} != {O}
+    shows a cuebid: game values, no clear direction
+    why   SAYC: cuebidding their suit shows game values without a clear
+          direction for the moment.
+    forcing game-forcing
+  X  {T} 4+, hcp 15+   priority 9
+    alias X (penalty)
+    shows length in {T:name}; extra values
+    why   Their suit sits badly for them over this hand, and the values are
+          here.
+  4{R}  {R} 4+ | {R} 3+, team-sp 25+   priority 8   agree {R}   if {R} > D, not they-showed {R}
+    shows a fit for {R:name}
+    why   Four trumps make nine; with game values three will do: bid the game
+          in partner's major.
+  3NT  team-hcp 25+, {T} 3+   priority 7   if level 3
+    shows game values; their suit held
+    why   Game between the hands and a stopper in their suit.
+  ^{R}  {R} 4+   priority 6   agree {R}   if {R} < H, not they-showed {R}
+    shows four+ {R:name}
+    why   A fit for partner's minor, competing.
+  ^{O}  {O} 6+   priority 5   if {O} != {R}
+    shows six+ {O:name}
+    why   Our own long suit, at the height their overcall forces.
+  use opener-high-suit(V=S, O={O}, R={R}, p=4)
+  use opener-high-suit(V=H, O={O}, R={R}, p=3)
+  use opener-high-suit(V=D, O={O}, R={R}, p=2)
+  use opener-high-suit(V=C, O={O}, R={R}, p=1)
+  pass  priority -1   else
+    shows nothing to add
+    why   Their overcall released this hand from bidding; with nothing more to
+          show, pass.
+
 # --- opener, after partner's negative double ----------------------------------
 # Partner's double named the unbid major(s) (see `negative-double`) and is
 # forcing: with their overcall passed back, opener must bid. Opener treats the

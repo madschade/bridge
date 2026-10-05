@@ -949,6 +949,17 @@ class Expander:
                 return st.contested
             case ["uncontested"]:
                 return not st.contested
+            # The other side has made no *bid* (a double is allowed): bids keep
+            # their meanings over a double, so rules split on this, not on
+            # `contested`.
+            case ["no-intervening-bid"]:
+                other = 1 - st.side
+                return not any(
+                    c.is_bid for i, c in enumerate(st.auction.calls) if i % 2 == other
+                )
+            case ["intervening-bid"]:
+                other = 1 - st.side
+                return any(c.is_bid for i, c in enumerate(st.auction.calls) if i % 2 == other)
             case ["fit"]:
                 return st.has_fit
             case ["fit", suit]:

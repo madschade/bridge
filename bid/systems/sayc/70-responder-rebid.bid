@@ -258,20 +258,49 @@ on opener, we-opened 1-suit as O, our-calls 1, partner-bid 1NT, no-intervening-b
 # `level <=3`, not `below-game`: opener's 3NT here describes a medium hand, it is
 # not a contract, so responder still returns to the major. Over opener's 4M the
 # "game reached" rule answers instead.
+# SAYC: after opener's answer responder signs off in game, bids Blackwood, or
+# cuebids to cooperate on slam. A cuebid is a side suit below the game: it shows
+# a control there (an ace or king — a `note`, since a hand class carries no
+# honours) and slam values that depend on opener's.
+ladder jacoby-cuebid(V, M, p)
+  ^{V}  team-sp-max 33+, team-sp <=32, note "a control in {V:name}"   priority {p}   if {V} != {M}, {V} < {M}
+    shows a slam try; a control in {V:name}
+    why   Slam is there opposite the better of opener's hands, not the worse;
+          the cuebid shows where this hand's control is and asks opener to
+          judge.
+    forcing forcing
+    asking cuebid
+
 on responder, our-calls 1, fit as M, we-bid 2NT, level <=3, undoubled, no-intervening-bid
   cover
   trump {M}
-  4NT  team-sp 33+   priority 1   @blackwood
+  4NT  team-sp 33+   priority 5   @blackwood
     shows slam values; asks for aces
     why   Opener's answer has shown enough for slam: check the aces.
     forcing forcing
     asking blackwood
+  use jacoby-cuebid(V=C, M={M}, p=4)
+  use jacoby-cuebid(V=D, M={M}, p=3)
+  use jacoby-cuebid(V=H, M={M}, p=2)
   4{M}   priority -1   else
-    shows a game-forcing raise with no slam ambition shown
-    why   The Jacoby raise already committed to game and opener has described his
-          shortness. Bidding it is the contract that commitment named. A hand
-          wanting more would start a keycard ask here, which this system does not
-          describe.
+    shows a game-forcing raise with no slam ambition
+    why   The Jacoby raise already committed to game and opener has described
+          the hand; short of slam values opposite opener's best, bid the game.
+
+# Opener over responder's cuebid: accept with Blackwood when slam is there
+# opposite the middle of what responder has shown, otherwise sign off in game.
+on opener, asking cuebid, fit as F
+  cover
+  trump {F}
+  4NT  team-sp-mid 33+   priority 2   if level <=4   @blackwood
+    shows acceptance; asks for aces
+    why   With the control partner showed, slam is there opposite the middle of
+          partner's range: check the aces.
+    forcing forcing
+    asking blackwood
+  ^{F}   priority -1   else
+    shows a decline
+    why   Partner's try needed more than this hand has: back to game.
 
 # --- responder after opener's suit rebid over 2C ---------------------------
 # `partner-calls >=2` because 2C is artificial. Without it, `partner-bid suit as R`
@@ -434,7 +463,7 @@ block answer-reverse(O, R)
 on responder, our-calls 1, partner-opened 1-suit as O, partner-bid suit as R, we-bid suit as W, forcing, not game-forcing, below-game, we-own-contract, undoubled
   cover
   trump {R}
-  ^{R}  {R} 4+   priority 6   agree {R}   if {R} != {W}
+  ^{R}  {R} 4+   priority 6   agree {R}   if {R} != {W}, level <=2
     shows four+ {R:name}
     why   A fit for opener's second suit, below game: opener, with the extras
           the reverse promised, decides how high.
@@ -448,7 +477,7 @@ on responder, our-calls 1, partner-opened 1-suit as O, partner-bid suit as R, we
 on responder, our-calls 1, partner-opened 1-suit as O, partner-bid suit as R, we-bid notrump, forcing, not game-forcing, below-game, we-own-contract, undoubled
   cover
   trump {R}
-  ^{R}  {R} 4+   priority 6   agree {R}
+  ^{R}  {R} 4+   priority 6   agree {R}   if level <=2
     shows four+ {R:name}
     why   A fit for opener's second suit, below game: opener, with the extras
           the reverse promised, decides how high.

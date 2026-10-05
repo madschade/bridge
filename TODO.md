@@ -9,21 +9,13 @@ including the `team-` totals the general chapters rely on.
 Checked against the ACBL Standard Yellow Card booklet (rev. April 2003 —
 read it online: https://www.bridgehands.com/Conventions/SAYC_System_Notes.pdf).
 
-**Still differs from the booklet:**
+**Still differs from the booklet:** nothing known (2026-10-05). Positions a
+general chapter answers where SAYC practice is more specific are listed under
+"bid — the SAYC system" below.
 
-- **Grand Slam Force and cuebid slam tries** are not written; slam is asked
-  for with Blackwood or Gerber and otherwise bid by count.
-- **The defenders after our redouble** (an SOS or to-play redouble) have no
-  rules.
-- **Opener's rebid when the opponents overcall partner's response above the
-  one level** (`1C P 1H 2S`): a gap. At the one level the uncontested
-  structure applies; the pass and the double the overcall makes available are
-  not written.
-- **After a Jacoby transfer:** a new suit in the other major is not written
-  (the minors are).
-
-Not SAYC, so deliberately absent: lead-directing doubles of their artificial
-bids (Stayman, transfers, a 2♣ waiting bid). The defender passes there.
+Not SAYC, so deliberately absent: doubles of their artificial bids, lead-directing
+or takeout (Stayman, transfers, a strong 2♣ opening, a 2♦ waiting bid). The
+defender passes there, or overcalls a strong 2♣ naturally with a six-card suit.
 
 Accepted simplifications, stated in the source and the README rather than
 hidden: third/fourth-seat openings use first-seat rules; a passed hand's calls
@@ -35,8 +27,10 @@ keep their unpassed meanings; `balanced` admits 5-4-2-2.
 
 - **"position(s) have no rule"** — nothing describes the position.
 - **"position(s) leave some hands without a call"** — a rule set without
-  `cover` applies but does not answer every hand. Today that is the strong
-  responses to 1♣/1♦ (see below).
+  `cover` applies but does not answer every hand.
+
+Both are at zero for SAYC (2026-10-05): every auction the system generates
+ends, within the 40-call safety limit, with 0 errors and 0 warnings.
 
 ## Consumers
 
@@ -71,12 +65,14 @@ keep their unpassed meanings; `balanced` admits 5-4-2-2.
 
 ## bid — the SAYC system
 
-- **Write the remaining situations.** `bidc check` lists every position no
-  situation describes, grouped by the situation to write.
+Every position has a rule. What remains is positions answered by a general
+chapter (placing the contract, the forcing chapters, competing) where SAYC
+practice has something more specific:
+
 - **Opener's third call after responder answers a reverse** (`1C P 1H P 2D P
-  2H P`, `… 2N P`, `… 3D P`): not written. Responder's answer is
-  (`70-responder-rebid.bid`), and a jump shift continues through the general
-  game-forcing chapter (`65-placing-the-contract.bid`).
+  2H P`): the placing and forcing chapters answer it.
+- **Opener after a negative double when LHO bids again** (`1C 1S X 2S`): the
+  competing chapters answer it; the forced case (LHO passes) has its own set.
 - **After a transfer in a 2C auction, a balanced five-card major** should offer
   3NT as a choice of games; responder always raises today.
 - **`sp` is not SAYC's dummy count.** The compiler's support points count a
@@ -85,11 +81,6 @@ keep their unpassed meanings; `balanced` admits 5-4-2-2.
   app's matcher too (the soundness invariant).
 - **A doubled 2NT.** After a doubled 1NT the conventional responses stay on, as
   SAYC says; the same is not yet written for 2NT.
-- **Opener after the opponents come in** (`85-competitive.bid`, both after a
-  suit overcall and after a notrump overcall) describes only the common cases;
-  complete them and add `cover`.
-- **Opener after a negative double when LHO bids again** (`1C 1S X 2S`): a
-  free bid, not written. The forced case (LHO passes) is.
 
 ## play — card-play strategies
 

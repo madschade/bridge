@@ -21,6 +21,14 @@ on anyone, fit as F, unforced, at-game, we-own-contract, undoubled
   cover
   trump {F}
 
+  5NT  team-sp 37+, note "the grand depends on the trump honours"   priority 5   if level 4   @grand-slam-force
+    alias 5NT (Grand Slam Force)
+    shows grand-slam values; asks about the top trump honours
+    why   SAYC's Grand Slam Force: the values for thirteen tricks are there, and
+          the question is whether the trumps are solid enough. Jumping to 5NT
+          asks it directly.
+    forcing forcing
+    asking gsf
   4NT  team-sp 33+   priority 4   if level 4   @blackwood
     shows slam values; asks for aces
     why   Thirty-three between the hands with a fit: slam is there unless two
@@ -177,6 +185,20 @@ on anyone, asking gerber-answered
   4NT  note "two aces missing"   priority 2   if level 4
     shows a sign-off in 4NT
     why   Two aces missing: 4NT is to play.
+    asking slam-placed
+
+# --- the Grand Slam Force ------------------------------------------------------
+# SAYC: seven of the trump suit with two of the three top honours (ace, king,
+# queen), six with fewer. Either answer is the contract.
+on anyone, asking gsf, fit as F
+  cover
+  7{F}  note "two of the three top trump honours"   priority 2
+    shows two of the ace, king and queen of trumps
+    why   Partner has the rest of the grand; the trumps are solid enough.
+    asking slam-placed
+  6{F}  note "fewer than two of the three top trump honours"   priority 1
+    shows fewer than two top trump honours
+    why   A trump loser is possible: stop in six.
     asking slam-placed
 
 # --- the asker has placed the contract ----------------------------------------

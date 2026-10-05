@@ -1117,3 +1117,18 @@ def test_support_points_in_two_suits_conjoin_without_losing_hands():
     both = d.conjoin(s)
     assert both.satisfiable()
     assert both.mask() == d.mask() & s.mask()
+
+
+def test_a_bid_at_game_carries_no_force_or_invitation_below_it():
+    """A one-round force or an invitation on a call that is already game invites
+    nothing; a slam try above game keeps its invitation, and an ask its force."""
+    from bidc.state import Force, initial
+
+    any_ = Constraint.any()
+    st = initial().after(Call.bid(1, "H"), any_).after(PASS, any_)
+    assert st.after(Call.bid(4, "D"), any_, force=Force.FORCING).forces[0] is Force.FORCING
+    assert st.after(Call.bid(5, "D"), any_, force=Force.FORCING).forces[0] is Force.NONE
+    assert st.after(Call.bid(4, "H"), any_, force=Force.INVITATIONAL).forces[0] is Force.NONE
+    assert st.after(Call.bid(5, "H"), any_, force=Force.INVITATIONAL).forces[0] is Force.INVITATIONAL
+    asked = st.after(Call.bid(5, "N"), any_, force=Force.FORCING, asking="gsf")
+    assert asked.forces[0] is Force.FORCING and asked.askings[0] == "gsf"
