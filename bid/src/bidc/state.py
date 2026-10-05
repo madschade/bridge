@@ -305,6 +305,11 @@ class State:
         if force is Force.GAME_FORCING and _reaches_game(call):
             # Game is bid: the force has done its work, whatever the rule says.
             force = Force.NONE
+        if force is Force.INVITATIONAL and call.is_bid and call.level == _GAME_LEVEL[call.strain]:
+            # A jump that an intervening bid has pushed onto game itself invites
+            # nothing: it is the game. (Above game — a five-level slam try in a
+            # major — the invitation stands.)
+            force = Force.NONE
         forces[side] = force
         askings[side] = asking
         # Only an intervening *bid* cancels the other side's obligation or the
@@ -419,6 +424,24 @@ class State:
         partner = (seat + 2) % 4
         return any(calls[i].is_bid for i in range(mine[-1] + 1, len(calls)) if i % 4 == partner)
 
+    def ran_from_double(self, seat: int) -> bool:
+        """Was `seat`'s most recent bid a run from a double: made when the last
+        bid was its own side's and the opponents had doubled it?"""
+        calls = self.auction.calls
+        mine = [i for i in range(len(calls)) if i % 4 == seat and calls[i].is_bid]
+        if not mine:
+            return False
+        before = [(i, c) for i, c in enumerate(calls[: mine[-1]]) if c.kind is not Kind.PASS]
+        if len(before) < 2:
+            return False
+        (di, dbl), (bi, bid) = before[-1], before[-2]
+        return (
+            dbl.kind is Kind.DOUBLE
+            and di % 2 != seat % 2
+            and bid.is_bid
+            and bi % 2 == seat % 2
+        )
+
     def dispatch_facts(self) -> tuple:
         """The auction facts situation guards read, relative to the seat to call.
 
@@ -453,6 +476,7 @@ class State:
                 self.partner_acted_since(s),
                 self.partner_bid_since(s),
                 self.partner_bid_since_call(s),
+                self.ran_from_double(s),
                 sum(1 for i in mine if opening is not None and i > opening),
                 sum(1 for i in mine if partner_in is not None and i > partner_in),
                 last_bid,

@@ -255,9 +255,25 @@ class Matcher:
                 return self._they_overcalled_notrump()
             case ["they-overcalled", "as", var]:
                 return self._they_overcalled(var)
+            # The suit they are bidding now: the strain of their most recent bid,
+            # which is the suit a double or a competitive bid is aimed at. When
+            # they went back to an earlier suit (1S .. 2C .. 2D .. 2S) that is
+            # spades, not the last new suit. After a notrump bid, the last suit
+            # they showed.
             case ["their-suit", "as", var]:
                 if not self.st.their_suits:
                     return False
+                other = 1 - self.st.seat % 2
+                last = next(
+                    (
+                        c
+                        for i, c in reversed(list(enumerate(self.st.auction.calls)))
+                        if i % 2 == other and c.is_bid
+                    ),
+                    None,
+                )
+                if last is not None and last.strain != "N":
+                    return self._bind(var, last.strain)
                 return self._bind(var, self.st.their_suits[-1])
 
             # partner's most recent bid
@@ -364,6 +380,9 @@ class Matcher:
             # this seat has not yet answered.
             case ["partner-bid-since-my-call"]:
                 return self.st.partner_bid_since_call(self.st.seat)
+            # Partner's last bid ran from a double of our side's contract.
+            case ["partner-ran"]:
+                return self.st.ran_from_double(self.st.partner_seat)
             case ["we-have-bid"]:
                 return self.st.last_bid_by(self.st.seat) is not None
 

@@ -101,8 +101,16 @@ ladder advance-new-suit(V, T, O, prio)
 # `our-calls >=1` is what separates this from the block above: on our first turn
 # the double barely changes the answer, but once we have already passed, the
 # double is the new information and passing it out is a real choice.
+#
+# `partner-contract`: it is partner's bid that was doubled. Once this hand has
+# raised and that is doubled in turn, the contract is its own, and standing by
+# it is the doubled-contracts chapter's business — not another raise. And
+# `level <=3`: "one more level into the double" is a part-score judgement; at
+# the four level and above the question is whether to stand the double.
+# `not partner-ran`: partner's suit here is a rescue from our own doubled
+# contract, not an overcall — the doubled-contracts chapter leaves it be.
 
-on advancer, partner-bid suit as T, they-doubled, their-suit as O, contested, our-calls >=1
+on advancer, partner-bid suit as T, they-doubled, not partner-ran, their-suit as O, partner-contract, level <=3, contested, our-calls >=1
   cover
   trump {T}
 

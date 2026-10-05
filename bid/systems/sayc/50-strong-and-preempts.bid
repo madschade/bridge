@@ -214,7 +214,10 @@ ladder feature(V, T, prio)
     why   The feature is what responder asked for: an outside honour is a trick
           or a stopper, and it decides whether the long suit can be reached.
 
-on opener, we-opened weak-two as T, asking feature, no-intervening-bid
+# The asking state is cancelled by a bid of theirs over the 2NT, so it alone says
+# the question is still live — whether or not they came in before it (SAYC: the
+# 2NT enquiry stays on over interference).
+on opener, we-opened weak-two as T, asking feature
   cover
   3NT  hcp 9+, note "no outside ace or king"   priority 0
     shows a maximum weak two with no feature
@@ -228,6 +231,31 @@ on opener, we-opened weak-two as T, asking feature, no-intervening-bid
   use feature(V=H, T={T}, prio=3)
   use feature(V=D, T={T}, prio=2)
   use feature(V=C, T={T}, prio=1)
+
+# Responder over an overcall of our weak two. SAYC: 2NT is still the forcing
+# enquiry; raises are still to play; a double is for penalties, and without any
+# of these, pass.
+on responder, partner-opened weak-two as T, our-first-turn, they-overcalled as O, contested
+  cover
+  trump {T}
+  2NT  hcp 15+, {T} <=2   priority 4   if level <=2   @feature-ask
+    shows 15+ HCP; an enquiry
+    why   SAYC keeps the feature ask on over interference: game interest, and
+          a question about opener's outside strength.
+    asking feature
+  4{T}  sp 14+, {T} 3+ | {T} 4+, hcp <=13   priority 3   agree {T}
+    shows game values with a fit, or four+ {T:name} to preempt
+    why   To play, as without the overcall.
+  3{T}  {T} 3, hcp <=13   priority 2   agree {T}
+    shows three {T:name}; to play
+    why   Nine trumps between the hands: the three level, to play.
+  X  {O} 4+, hcp 10+   priority 1
+    alias X (penalty)
+    shows length in {O:name}
+    why   Their suit sits badly for them, and the values are here.
+  pass  priority -1   else
+    shows nothing to add
+    why   No fit to raise, no question to ask and nothing to double with.
 
 # Partner raised our weak two: SAYC makes any raise to play. The preempt has
 # described the hand and partner has chosen the level, so opener passes —
@@ -260,6 +288,31 @@ on responder, partner-opened preempt as T, our-first-turn, uncontested
     else
     shows no reason to move
     why   The preempt has set the level. Opener has told the whole story.
+
+# Responder over an overcall of our three-level preempt: raise to play by the
+# trumps (opener has seven), double for penalties, or pass.
+on responder, partner-opened preempt as T, our-first-turn, they-overcalled as O, contested
+  cover
+  trump {T}
+  4{T}  sp 13+, {T} 2+ | {T} 3+, hcp <=12   priority 3   agree {T}   if {T} > D
+    shows a fit; game, or the level the trumps take
+    why   Seven trumps opposite two or more: game in the major, or ten trumps
+          and the four level against their contract.
+  5{T}  sp 16+, {T} 2+ | {T} 4+, hcp <=12   priority 3   agree {T}   if {T} < H
+    shows a fit; game, or the level the trumps take
+    why   Eleven trumps between the hands, or the values for game in the minor.
+  ^{T}  {T} 2+   priority 2   agree {T}   if {T} < H, level <=3
+    shows a fit; to play
+    why   The cheapest raise of a minor preempt, to play: it takes away their
+          room once more. (In a major the cheapest raise is the game, above.)
+  X  {O} 4+, hcp 10+   priority 1
+    alias X (penalty)
+    shows length in {O:name}
+    why   Their suit sits badly for them, and the values are here.
+  pass  priority -1   else
+    shows nothing to add
+    why   The preempt has described the hand; with no fit and nothing to double,
+          let them play.
 
 # The same after a three-level preempt raised by partner: to play.
 on opener, we-opened preempt as T, partner-bid suit as T, our-calls 1, partner-calls 1, partner-contract, unforced

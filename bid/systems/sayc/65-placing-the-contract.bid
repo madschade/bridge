@@ -19,17 +19,18 @@
 # measure. Notrump counts HCP.
 #
 # `fallback`: a general principle, so any specific agreement elsewhere outranks
-# it, and it applies only where none does. `partner-range <=7`: partner has made
-# a limit bid — 1NT, a raise, a minimum rebid — so their range is narrow enough to
-# answer the question from. Opposite an unlimited bid (a one-level opening, 2C) it
-# cannot be, and this does not apply. `undoubled`: once they double, the question
-# is whether to stand it, not whether there is a game.
+# it, and it applies only where none does. Partner's range may be narrow (a limit
+# bid) or wide (a competitive call, a limit raise with a shortness branch); the
+# answer is the same question either way — game when certain from partner's
+# minimum, an invitation when possible at partner's maximum, otherwise stop — and
+# a wide range simply makes the invitation the common answer. `undoubled`: once
+# they double, the question is whether to stand it, not whether there is a game.
 #
 # TODO: correcting to a long suit of our own when there is no fit.
 
 # --- with a fit --------------------------------------------------------------
 
-on anyone, fit as F, unforced, below-game, we-own-contract, undoubled, partner-range <=7
+on anyone, fit as F, unforced, below-game, we-own-contract, undoubled
   fallback
   cover
   trump {F}
@@ -67,7 +68,7 @@ on anyone, fit as F, unforced, below-game, we-own-contract, undoubled, partner-r
 # No suit has been agreed, but partner's suit may well be one: `team {P} 8+` reads
 # their promised length and ours. Raise when it is, in notrump when it is not.
 
-on anyone, no-fit, partner-bid suit as P, unforced, below-game, we-own-contract, undoubled, partner-range <=7
+on anyone, no-fit, partner-bid suit as P, unforced, below-game, we-own-contract, undoubled
   fallback
   cover
   trump {P}
@@ -99,7 +100,7 @@ on anyone, no-fit, partner-bid suit as P, unforced, below-game, we-own-contract,
 
 # --- no fit agreed, partner's last bid notrump ------------------------------
 
-on anyone, no-fit, partner-bid notrump, unforced, below-game, we-own-contract, undoubled, partner-range <=7
+on anyone, no-fit, partner-bid notrump, unforced, below-game, we-own-contract, undoubled
   fallback
   cover
 
@@ -121,7 +122,7 @@ on anyone, no-fit, partner-bid notrump, unforced, below-game, we-own-contract, u
 # partner's range, not only its top. That is the SAYC rule of thumb in numbers —
 # opposite 1NT-2NT's 8-9 it accepts with 17, opposite a 10-12 limit raise with 14.
 
-on anyone, fit as F, invitational, below-game, we-own-contract, undoubled, partner-range <=7
+on anyone, fit as F, invitational, below-game, we-own-contract, undoubled
   fallback
   cover
   trump {F}
@@ -142,7 +143,7 @@ on anyone, fit as F, invitational, below-game, we-own-contract, undoubled, partn
     why   Opposite the middle of partner's range the partnership is short of
           game. Partner invited so that this hand could say so.
 
-on anyone, no-fit, partner-bid suit as P, invitational, below-game, we-own-contract, undoubled, partner-range <=7
+on anyone, no-fit, partner-bid suit as P, invitational, below-game, we-own-contract, undoubled
   fallback
   cover
   trump {P}
@@ -159,7 +160,7 @@ on anyone, no-fit, partner-bid suit as P, invitational, below-game, we-own-contr
     shows a decline
     why   Short of game opposite the middle of partner's range.
 
-on anyone, no-fit, partner-bid notrump, invitational, below-game, we-own-contract, undoubled, partner-range <=7
+on anyone, no-fit, partner-bid notrump, invitational, below-game, we-own-contract, undoubled
   fallback
   cover
 
@@ -243,3 +244,78 @@ on anyone, no-fit, partner-bid notrump, game-forcing, below-game, we-own-contrac
   ^N   priority -1   else
     shows no suit to show
     why   Partner chose notrump and there is no long suit to offer: raise it.
+
+# --- forcing for one round -------------------------------------------------------
+# Partner's last call forces one more bid (a new suit, a reverse, a cuebid) but
+# not game, and no specific agreement covers the position. (Where the cheapest
+# raise or notrump is itself the game, the game rules step aside for it: one
+# call, one rule.) Game where the totals
+# reach it; otherwise the cheapest natural description — raise partner, show a
+# five-card suit, or notrump — which leaves partner to decide. A suit the
+# opponents have shown is never raised or shown: partner's "suit" may be a
+# cuebid of theirs.
+
+# A suit of our own: a major with four cards, a minor with five — a major is
+# worth showing for the fit it may find, a minor only for its length. Majors
+# first, so a four-card major comes before a five-card minor.
+ladder forced-suit(V, P, len, prio)
+  ^{V}  {V} {len}+   priority {prio}   if {V} != {P}, not they-showed {V}
+    shows {len}+ {V:name}
+    why   Partner's bid asked for one more description: a suit of our own.
+
+on anyone, fit as F, forcing, not game-forcing, below-game, we-own-contract, undoubled
+  fallback
+  cover
+  trump {F}
+  4{F}  team-sp 25+   priority 5   if {F} > D, level <=2
+    shows game values with the fit
+    why   Twenty-five between the hands and an agreed major: bid the game.
+  5{F}  team-sp 29+   priority 5   if {F} < H, level <=3
+    shows the values for five of the minor
+    why   Eleven tricks need about twenty-nine between the hands.
+  3NT  team-hcp 25-28   priority 6   if {F} < H
+    shows game values; a minor fit
+    why   Nine tricks in notrump before eleven in the minor.
+  ^{F}  priority -1   else
+    shows the fit, without game values
+    why   Partner's bid forced one more call; the fit, at the cheapest level, is
+          the honest one.
+
+on anyone, no-fit, partner-bid suit as P, forcing, not game-forcing, below-game, we-own-contract, undoubled
+  fallback
+  cover
+  trump {P}
+  4{P}  team {P} 8+, team-sp 25+   priority 9   agree {P}   if {P} > D, not they-showed {P}
+    shows a fit for {P:name}; game values
+    why   Eight trumps and twenty-five between the hands: game in the major.
+  3NT  team-hcp 25+   priority 8   if level <=2
+    shows game values
+    why   Game between the hands, and no major fit: notrump.
+  ^{P}  {P} 3+   priority 7   agree {P}   if {P} > D, not they-showed {P}
+    shows three+ {P:name}
+    why   Support for partner's major, at the cheapest level.
+  ^{P}  {P} 4+   priority 6   agree {P}   if {P} < H, not they-showed {P}
+    shows four+ {P:name}
+    why   Support for partner's minor, at the cheapest level.
+  use forced-suit(V=S, P={P}, len=4, prio=4)
+  use forced-suit(V=H, P={P}, len=4, prio=3)
+  use forced-suit(V=D, P={P}, len=5, prio=2)
+  use forced-suit(V=C, P={P}, len=5, prio=1)
+  ^N  priority -1   else
+    shows no fit and no suit to show
+    why   Nothing to raise and nothing to show: notrump at the cheapest level.
+
+on anyone, no-fit, forcing, not game-forcing, below-game, we-own-contract, undoubled
+  fallback
+  cover
+  3NT  team-hcp 25+   priority 8   if level <=2
+    shows game values
+    why   Game between the hands, and no fit found: notrump.
+  use forced-suit(V=S, P=N, len=4, prio=4)
+  use forced-suit(V=H, P=N, len=4, prio=3)
+  use forced-suit(V=D, P=N, len=5, prio=2)
+  use forced-suit(V=C, P=N, len=5, prio=1)
+  ^N  priority -1   else
+    shows no suit to show
+    why   Partner's last bid was notrump, or no suit of partner's to raise:
+          notrump at the cheapest level.

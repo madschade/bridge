@@ -100,27 +100,30 @@ block come-in-over(T, ntlo, nthi)
           lowest unbid suits.
     forcing forcing
     asking unusual-nt
+    sets unusual-nt
   2NT  hcp 6+, C 5+, H 5+   priority 31   if {T} == D, level <=1
     shows the unusual notrump: five+ clubs and five+ hearts
     forcing forcing
     asking unusual-nt
+    sets unusual-nt
   2NT  hcp 6+, C 5+, D 5+   priority 31   if {T} > D, level <=1
     shows the unusual notrump: five+ clubs and five+ diamonds
     forcing forcing
     asking unusual-nt
+    sets unusual-nt
 
   pass   priority -1   else
     shows no call worth making over the opening
     why   Overcalling on a bad hand with a bad suit hands the opponents a penalty
           and tells them where the cards are. Passing keeps both secrets.
 
-on overcaller, they-opened suit as T, our-calls-since-opening 0, contested
+on overcaller, they-opened suit as T, not they-opened 2C, our-calls-since-opening 0, contested
   cover
   use come-in-over(T={T}, ntlo=15, nthi=18)
 
 # Reopening: the opening has gone pass, pass round to us, and passing ends the
 # auction. The same calls, with the reopening 1NT range.
-on overcaller, they-opened suit as T, our-calls-since-opening 0, trailing-passes 2, contested
+on overcaller, they-opened suit as T, not they-opened 2C, our-calls-since-opening 0, trailing-passes 2, contested
   cover
   use come-in-over(T={T}, ntlo=10, nthi=15)
 
@@ -128,6 +131,25 @@ on overcaller, they-opened suit as T, our-calls-since-opening 0, trailing-passes
 # A different problem from a suit opening: there is no suit of theirs to be short
 # in, so a double cannot be takeout. It is a penalty suggestion instead, and it is
 # the one double in the system that means "I think they are going down".
+
+# Over a strong, artificial 2C. The opening says nothing about clubs, so there
+# is no suit to double for takeout — SAYC defines no conventional defence here.
+# A natural overcall needs a six-card suit, the room being the opponents'.
+ladder over-strong-2c(V, p)
+  ^{V}  hcp 8+, {V} 6+   priority {p}
+    shows six+ {V:name}; 8+ HCP
+    why   Natural. Their 2C promises the balance of the cards, so only a long
+          suit is worth naming — for the lead, or a later sacrifice.
+
+on overcaller, they-opened 2C, our-calls-since-opening 0, contested
+  cover
+  use over-strong-2c(V=S, p=4)
+  use over-strong-2c(V=H, p=3)
+  use over-strong-2c(V=D, p=2)
+  use over-strong-2c(V=C, p=1)
+  pass  priority -1   else
+    shows no long suit to name
+    why   They have the strength; without a long suit there is nothing to say.
 
 on overcaller, they-opened notrump, our-calls-since-opening 0, contested
   cover
@@ -200,11 +222,11 @@ on overcaller, our-calls-since-opening >=1, not-forcing, undoubled
 # short in, and a notrump part-score is not stopped in a fit.
 
 ladder balance-suit(V, O, prio)
-  ^{V}  hcp 7+, {V} 5+   priority {prio}   if {V} > {O}, level <=2
+  ^{V}  hcp 7+, {V} 5+   priority {prio}   if {V} > {O}, not they-showed {V}, level <=2
     shows five+ {V:name}; balancing
     why   They have stopped low with a fit; a five-card suit competes for the
           part-score at the same level.
-  ^{V}  hcp 9+, {V} 6+   priority {prio}   if {V} < {O}, level <=2
+  ^{V}  hcp 9+, {V} 6+   priority {prio}   if {V} < {O}, not they-showed {V}, level <=2
     shows six+ {V:name}; balancing a level higher
     why   A suit below theirs has to go up a level, which takes a sixth card and
           a little more.
@@ -291,3 +313,26 @@ on advancer, asking unusual-nt, their-suit as O, our-calls-since-partner-entered
   use unusual-pick(V=C, W=D, X=H, O={O}, p=1, jp=5)
   use unusual-pick(V=D, W=C, X=S, O={O}, p=2, jp=6)
   use unusual-pick(V=C, W=D, X=S, O={O}, p=1, jp=5)
+
+# They bid over partner's unusual notrump: we are no longer forced. Bid the
+# better of partner's two suits with four of it — unless their bid took that
+# suit (a cuebid) — or pass.
+ladder unusual-free(V, W, X, O, p)
+  ^{V}  {V} 4+, {V}>={W}   priority {p}   agree {V}   if {O} == {X}, not they-showed {V}, level <=3
+    shows four+ {V:name}
+    why   A fit for one of partner's suits, bid freely over their interference.
+
+on advancer, flag unusual-nt, partner-bid notrump, they-opened suit as O, our-calls-since-partner-entered 0, they-own-contract, contested
+  cover
+  use unusual-free(V=H, W=D, X=C, O={O}, p=2)
+  use unusual-free(V=D, W=H, X=C, O={O}, p=1)
+  use unusual-free(V=H, W=C, X=D, O={O}, p=2)
+  use unusual-free(V=C, W=H, X=D, O={O}, p=1)
+  use unusual-free(V=D, W=C, X=H, O={O}, p=2)
+  use unusual-free(V=C, W=D, X=H, O={O}, p=1)
+  use unusual-free(V=D, W=C, X=S, O={O}, p=2)
+  use unusual-free(V=C, W=D, X=S, O={O}, p=1)
+  pass  priority -1   else
+    shows no fit worth bidding over their interference
+    why   Their bid released us from choosing; without four of either suit,
+          pass and let partner act again.

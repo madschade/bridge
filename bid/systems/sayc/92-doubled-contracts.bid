@@ -18,7 +18,7 @@ ladder rescue(V, P, prio)
           of our own is a safer place to play.
 
 # --- partner's suit contract, doubled, three level or lower ------------------
-on anyone, partner-contract, partner-bid suit as P, they-doubled, level <=3, contested
+on anyone, partner-contract, partner-bid suit as P, they-doubled, not partner-ran, level <=3, contested
   fallback
   cover
   use rescue(V=S, P={P}, prio=5)
@@ -35,6 +35,16 @@ on anyone, partner-contract, partner-bid suit as P, they-doubled, level <=3, con
     shows a fit, or nothing better
     why   With two or more of partner's suit the doubled contract is as good as
           any; running would only find a worse one.
+
+# Partner's contract is itself a run from our doubled one: don't rescue the
+# rescue. Partner heard the double and chose this strain over ours; running
+# again only goes a level higher into the same double.
+on anyone, partner-contract, partner-bid suit as P, they-doubled, partner-ran, level <=3, contested
+  fallback
+  cover
+  pass  priority -1   else
+    shows acceptance of partner's choice
+    why   Partner has already run once, knowing our suit; the choice is made.
 
 # --- partner's suit contract, doubled, four level or higher ------------------
 on anyone, partner-contract, partner-bid suit as P, they-doubled, level >=4, contested

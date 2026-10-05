@@ -71,16 +71,17 @@ on opener, our-calls 1, fit as M, game-forcing, no-intervening-bid
 
 # One new suit, every way opener can show it. Instantiated once per suit; the
 # rules that would name the suit opened or the suit partner bid are skipped by
-# their guards, or by the laws of bridge.
+# their guards, or by the laws of bridge — and in a contested auction, a suit
+# the opponents have shown, where the bid would be a cuebid.
 ladder opener-new-suit(V, O, R, jump, one, rev, low)
-  ^^{V}  {V} 4+, hcp 19+   priority {jump}   if {V} != {O}, {V} != {R}
+  ^^{V}  {V} 4+, hcp 19+   priority {jump}   if {V} != {O}, {V} != {R}, not they-showed {V}
     shows four+ {V:name}; 19+ HCP
     why   The jump shift. Game is certain opposite any response, so opener jumps
           to say so and names a second suit on the way. Forcing to game: neither
           hand may pass below it.
     forcing game-forcing
 
-  1{V}  {V} 4+, hcp <=18   priority {one}
+  1{V}  {V} 4+, hcp <=18   priority {one}   if not they-showed {V}
     shows four+ {V:name}
     why   A new suit at the one level costs nothing and may find a second fit,
           so it is bid on any hand short of a jump shift. Partner must not take
@@ -91,14 +92,14 @@ ladder opener-new-suit(V, O, R, jump, one, rev, low)
   # (a higher one would still be biddable at the one level); after a two-level
   # response it is any suit above both. Two rules, one call: the guards cannot
   # both hold.
-  ^{V}  {V} 4+, {O}>={V}, hcp 17+   priority {rev}   if {V} > {O}, {V} < {R}, level <=1
+  ^{V}  {V} 4+, {O}>={V}, hcp 17+   priority {rev}   if {V} > {O}, {V} < {R}, level <=1, not they-showed {V}
     shows four+ {V:name}; at least as many {O:name}; 17+ HCP
     why   The reverse. To go back to our first suit partner now has to bid at the
           three level, so the bid promises the strength to stand that — and,
           since the first suit came first, that it is no shorter. Forcing for
           a round.
     forcing forcing
-  ^{V}  {V} 4+, {O}>={V}, hcp 17+   priority {rev}   if {V} > {O}, {V} != {R}, level >=2
+  ^{V}  {V} 4+, {O}>={V}, hcp 17+   priority {rev}   if {V} > {O}, {V} != {R}, level >=2, not they-showed {V}
     shows four+ {V:name}; at least as many {O:name}; 17+ HCP
     why   The reverse after a two-level response: the same idea one round later.
           Partner already holds ten or more, so extra strength here is slam
@@ -107,7 +108,7 @@ ladder opener-new-suit(V, O, R, jump, one, rev, low)
 
   # A suit below the one opened. With six of our own and a minimum, rebid those
   # instead: the long suit is the better description.
-  ^{V}  {V} 4+, ({O} <=5 | hcp 17+), hcp <=18   priority {low}   if {V} < {O}, {V} != {R}
+  ^{V}  {V} 4+, ({O} <=5 | hcp 17+), hcp <=18   priority {low}   if {V} < {O}, {V} != {R}, not they-showed {V}
     shows four+ {V:name}
     denies the values for a jump shift
     why   A second suit below the first. Partner can return to our first suit at
@@ -183,12 +184,20 @@ block opener-rebid-new-suit(O, R)
     shows a minimum opening; balanced
     denies four-card {R:name} support
     why   A minimum balanced hand with no fit, said as cheaply as possible.
-  ^^N  hcp 18-19, balanced, {R} <=3   priority 20
+  # After a one-level response the jump is 2NT, an invitation; after a two-level
+  # one it is 3NT, the game itself. Two rules, one call: the guards cannot both
+  # hold.
+  ^^N  hcp 18-19, balanced, {R} <=3   priority 20   if level <=1
     shows 18-19 HCP; balanced
     denies four-card {R:name} support
     why   Too strong to open 1NT and too weak to open 2NT. Jumping now shows it
           exactly.
     forcing invitational
+  ^^N  hcp 18-19, balanced, {R} <=3   priority 20   if level >=2
+    shows 18-19 HCP; balanced
+    denies four-card {R:name} support
+    why   Too strong to open 1NT and too weak to open 2NT; opposite a two-level
+          response that is game, so the jump bids it.
 
   # The floor of the structure, priority below everything else: the minimum six-
   # card suit, and the hand no other rebid fits — a minimum whose second suit
@@ -206,12 +215,20 @@ on opener, our-calls 1, we-opened 1-suit as O, partner-bid suit as R, forcing, n
   cover
   use opener-rebid-new-suit(O={O}, R={R})
 
-# The same rebids when the opponents have overcalled partner's one-level
-# response at the one level (1C P 1H 1S). SAYC: calls keep their meanings over an
-# intervening bid, and at the one level the cheapest-bid and jump patterns still
-# land on the calls they name. A higher overcall shifts them, so it is left as a
-# gap rather than given calls that mean something else.
-# TODO: opener's rebid over a two-level overcall of the response; and the pass
-# and the double, which the overcall makes available.
-on opener, our-calls 1, we-opened 1-suit as O, partner-bid suit as R, forcing, level <=1, contested
+# The same rebids when the opponents have come in — an overcall of partner's
+# response (1C P 1H 1S, 1C P 1H 2S) or partner's free bid over their overcall
+# (1C 1D 2H). SAYC: calls keep their meanings over an intervening bid. The
+# structure is written in cheapest-bid and jump patterns, and serves two-level
+# responses uncontested (a two-over-one), so through the two level the patterns
+# land on the calls they name: a reverse is still a reverse, the cheapest
+# notrump still a minimum. Above it they would not, and it does not apply.
+# TODO: the pass and the double, which the overcall makes available.
+on opener, our-calls 1, we-opened 1-suit as O, partner-bid suit as R, their-suit as T, forcing, level <=2, contested
   use opener-rebid-new-suit(O={O}, R={R})
+  # A strong hand whose natural jump would be into their suit: the cuebid, the
+  # one call left that says "game, strain to be found".
+  ^{T}  hcp 19+   priority 25   if {T} != {R}, {T} != {O}
+    shows a cuebid: 19+ HCP, forcing to game
+    why   The jump this hand would make lands in their suit; their suit itself,
+          bid now, is the strong call and forces to game.
+    forcing game-forcing

@@ -418,9 +418,10 @@ block answer-reverse(O, R)
   4{R}  {R} 4+, team-sp 25+   priority 8   agree {R}   if {R} > D
     shows four+ {R:name}; game values
     why   A fit for the reverse suit and game between the hands.
-  3NT  team-hcp 25+   priority 7
+  3NT  team-hcp 25+   priority 7   if level <=2
     shows game values; no fit for {R:name}
     why   Opener's seventeen and ours make game; with no major fit, notrump.
+          (After a three-level reverse the cheapest notrump is 3NT itself.)
   ^{O}  {O} 3+   priority 4   agree {O}   if {O} != {R}
     shows three+ {O:name}
     why   Preference for opener's first suit, which the reverse shows to be at
@@ -453,3 +454,33 @@ on responder, our-calls 1, partner-opened 1-suit as O, partner-bid suit as R, we
           the reverse promised, decides how high.
     forcing forcing
   use answer-reverse(O={O}, R={R})
+
+# --- responder's promised second bid after a two-over-one --------------------
+# SAYC: a new suit at the two level promises a second bid unless opener's rebid
+# is game. Opener raised responder's suit below game: responder bids again —
+# slam with the values, five of the minor with twenty-nine between the hands,
+# otherwise 3NT, the minimum the promise allows.
+on responder, our-calls 1, flag two-over-one, partner-opened 1-suit as O, fit as F, not-forcing, below-game, level <=3, we-own-contract, undoubled
+  fallback
+  cover
+  trump {F}
+  4NT  team-sp 33+   priority 4   if level <=4   @blackwood
+    shows slam values; asks for aces
+    why   The fit and thirty-three between the hands: slam unless two aces are
+          missing.
+    forcing forcing
+    asking blackwood
+  5{F}  team-sp 29+   priority 3   if {F} < H
+    shows the values for eleven tricks
+    why   A minor fit and twenty-nine between the hands.
+  4{F}  team-sp 25+   priority 3   if {F} > D
+    shows game values
+    why   A major fit and game between the hands.
+  4{O}  {O} 3+   priority 5   if {O} > D, {O} != {F}
+    shows three+ {O:name}
+    why   Opener's major is five long; with three of it the major game is the
+          better one.
+  3NT  priority -1   else
+    shows a minimum second bid
+    why   The two-level response promised to bid again; 3NT is the game opposite
+          an opening and a fit, and the least this hand can say.

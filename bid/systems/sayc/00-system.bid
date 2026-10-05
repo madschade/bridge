@@ -2,11 +2,14 @@
 # Standard American Yellow Card
 # ===========================================================================
 
+# max-depth is a safety net, not a cut: every auction the system generates ends
+# well before forty calls (the longest are competitive auctions that then bid a
+# slam). If one ever reaches it, `bidc check` reports it as depth-capped.
 system sayc
   name Standard American Yellow Card
   summary Five-card majors, strong 1NT (15-17), strong artificial 2C,
           weak two-bids, Stayman and Jacoby transfers.
-  max-depth 26
+  max-depth 40
 
 # --- shorthands ------------------------------------------------------------
 # `def` names a constraint so a judgment is written once.

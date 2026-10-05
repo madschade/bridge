@@ -91,12 +91,15 @@ ladder two-level-new-suit(M)
     why   A two-level new suit promises real values — opener is entitled to bid
           again, so responder must be able to stand the next round.
     forcing forcing
+    sets two-over-one
   2D  hcp 11+, D 4+, {M} <=3, D>C, D>=H   priority 2   if D != {M}
     shows 11+ HCP; four+ diamonds
     forcing forcing
+    sets two-over-one
   2H  hcp 11+, H 5+, {M} <=3, H>C, H>D   priority 2   if H != {M}
     shows 11+ HCP; five+ hearts
     forcing forcing
+    sets two-over-one
 
 # Strong jump shifts: a jump in a new suit invites slam. 19+ and a five-card suit;
 # with four-card support for a major the strong raise is Jacoby 2NT instead.

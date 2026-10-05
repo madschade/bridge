@@ -64,6 +64,7 @@ on responder, partner-opened 1-minor as m, other-minor as o, our-first-turn, unc
           commits the partnership past 1NT. Preferred to raising opener's minor
           — it is one level cheaper and keeps 3NT in reach.
     forcing forcing
+    sets two-over-one
 
   5{m}  hcp 18+, {m} 7+, {o} <=1, H<=2, S<=2   priority 1   agree {m}
     shows 18+ HCP; seven+ {m:name}; nothing else to show

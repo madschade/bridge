@@ -684,7 +684,7 @@ on anyone, fit as F, they-own-contract, not-forcing, competed 0, they-not-forcin
   trump {F}
   use compete-in-our-fit(F={F})
 
-on anyone, fit as F, they-own-contract, not-forcing, competed >=1, partner-bid-since-me, they-not-forcing, contested
+on anyone, fit as F, they-own-contract, not-forcing, competed >=1, partner-bid-since-my-call, they-not-forcing, contested
   cover
   trump {F}
   use compete-in-our-fit(F={F})
