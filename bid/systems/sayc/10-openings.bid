@@ -16,8 +16,10 @@ block openings
     shows 22+ HCP, or nine playing tricks (25-27 balanced opens 3NT)
     why   2C is the only forcing opening. Everything 22 and up starts here so
           that the 1-level openings stay bounded at 21, which is what makes a
-          single raise by partner safe.
-    forcing game-forcing
+          single raise by partner safe. SAYC: a positive response forces to game;
+          after the waiting 2D, opener's 2NT may be passed and a suit rebid forces
+          only to three of a major or four of a minor.
+    forcing forcing
 
   # --- the notrump ladder -------------------------------------------------
   3NT opening-3nt                       priority 11
@@ -70,6 +72,10 @@ block openings
   # one level. Its priority puts it ahead of pass without having to negate the
   # pass rule.
   # Higher suit first, and seven cards ahead of six: see 15-preempts.bid.
+  use four-level(S, prio=12)
+  use four-level(H, prio=11)
+  use four-level(D, prio=10)
+  use four-level(C, prio=9)
   use three-level(S, prio=8)
   use three-level(H, prio=7)
   use three-level(D, prio=6)

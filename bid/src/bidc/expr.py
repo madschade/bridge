@@ -20,6 +20,7 @@ RANGE_METRICS = {
     "ruleof20": "rule_of_20",
     "short": "shortness",
     "shortness": "shortness",
+    "doubletons": "doubletons",
 }
 
 TOKEN = re.compile(
@@ -207,7 +208,9 @@ class _Parser:
                 known = {"": lo, "max": hi, "mid": mid}[which]
                 rng = self.range().shift(-known)
                 term = (
-                    Term(hcp=rng) if base == "hcp" else Term(support_points=((self.env.trump, rng),))
+                    Term(hcp=rng)
+                    if base == "hcp"
+                    else Term(support_points=((self.env.trump, rng),))
                 )
             # Partner may already have the total covered: then this is no bound
             # at all, and an empty one must not reach the export.

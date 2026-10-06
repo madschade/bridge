@@ -291,9 +291,10 @@ on anyone, no-fit, partner-bid suit as P, forcing, not game-forcing, below-game,
   3NT  team-hcp 25+   priority 8   if level <=2
     shows game values
     why   Game between the hands, and no major fit: notrump.
-  ^{P}  {P} 3+   priority 7   agree {P}   if {P} > D, not they-showed {P}
+  ^{P}  {P} 3+   priority 7   agree {P}   if {P} > D, not they-showed {P}, level <=2
     shows three+ {P:name}
-    why   Support for partner's major, at the cheapest level.
+    why   Support for partner's major, at the cheapest level. (At the three
+          level the cheapest raise is the game, above.)
   ^{P}  {P} 4+   priority 6   agree {P}   if {P} < H, not they-showed {P}
     shows four+ {P:name}
     why   Support for partner's minor, at the cheapest level.

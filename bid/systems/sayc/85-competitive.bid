@@ -283,6 +283,31 @@ on opener, we-opened 1-suit as O, our-calls 1, partner-doubled, they-overcalled 
     why   The double is forcing; with no fit, no stopper and no second suit,
           opener repeats the suit opened at the cheapest level.
 
+# LHO bid over the negative double: opener is no longer forced, but the double
+# still promised its suits. With four of a promised major, compete in it — the
+# cheapest level with a minimum, game with extras; double them with length in
+# their suit; otherwise pass, and partner can act again.
+ladder negative-double-free(V, O, T, p)
+  4{V}  {V} 4+, hcp 17+   priority {p}0   agree {V}   if {V} > D, {V} != {O}, {V} != {T}
+    shows four+ {V:name}; extra values
+    why   The fit the double promised, and the values for game.
+  ^{V}  {V} 4+, hcp <=16   priority {p}   agree {V}   if {V} > D, {V} != {O}, {V} != {T}, level <=2
+    shows four+ {V:name}; competing
+    why   The fit the double promised: compete in it over their raise.
+
+on opener, we-opened 1-suit as O, our-calls 1, partner-doubled, they-overcalled as T, trailing-passes 0, contested
+  cover
+  use negative-double-free(V=H, O={O}, T={T}, p=8)
+  use negative-double-free(V=S, O={O}, T={T}, p=7)
+  X  {T} 4+, hcp 15+   priority 5
+    alias X (penalty)
+    shows length in {T:name}; extra values
+    why   Their suit sits under this hand: defending doubled scores best.
+  pass  priority -1   else
+    shows no fit for the promised major and nothing more to say
+    why   Their bid released this hand from answering the double; with no fit,
+          pass.
+
 # --- they used a two-suited convention -------------------------------------
 # Michaels (they cuebid our suit) or the unusual 2NT. Their call shows suits, not
 # the one it names. SAYC: double shows at least 10 points; a cuebid of one of their

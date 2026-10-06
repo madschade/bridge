@@ -51,7 +51,7 @@ on anyone, unforced, at-game, we-own-contract, undoubled
 
 # `no-fit`: preference and belated support, before any suit is agreed. Once one
 # is (a Jacoby raise, say), what follows belongs to that structure.
-on responder, our-calls 1, partner-opened 1-suit as O, partner-bid suit as O, no-fit, no-intervening-bid
+on responder, our-calls 1, partner-opened 1-suit as O, partner-bid suit as O, no-fit, undoubled, no-intervening-bid
   cover
   trump {O}
   4{O}  sp 13+, {O} 3+   priority 4
@@ -83,6 +83,31 @@ on responder, our-calls 1, partner-opened 1-suit as O, partner-bid suit as O, no
     why   Opener's rebid was limited and we have no support and no extra values.
           Passing a known six-card suit at the two level is a sound contract.
 
+# Game in responder's own long major: its own trump suit, so in a block that
+# declares it (a rule set's trump would count support in the wrong suit).
+block game-own-major(W, O, p)
+  trump {W}
+  4{W}  {W} 6+, team-sp 25+   priority {p}   agree {W}   if {W} > D, {W} != {O}
+    shows six+ {W:name}; game values
+    why   A long major of our own and game between the hands.
+
+block game-opener-major(O, W, p)
+  trump {O}
+  4{O}  {O} 3+, team-sp 25+   priority {p}   agree {O}   if {O} > D, {O} != {W}
+    shows three+ {O:name}; game values
+    why   Opener's five-card major and three here: the major game.
+
+# The fourth suit — the one suit nobody has bid — forces one round (SAYC: after
+# opener rebids in a suit, a new suit by responder is forcing; the fourth suit
+# may be artificial). It is the call for game values with no clear direction.
+ladder fourth-suit(V, O, R, W, p)
+  ^{V}  hcp 13+   priority {p}   if {V} != {O}, {V} != {R}, {V} != {W}, {R} != {O}
+    alias {V:sym} (fourth suit)
+    shows game values; may be artificial
+    why   Game values, but no fit and no stopper to bid notrump with: the
+          fourth suit asks opener to describe further, and forces one round.
+    forcing forcing
+
 # --- responder after opener's new-suit rebid ---------------------------------
 # 1H P 1S P 2C P ?: opener has shown two suits and a hand of 13-18. SAYC lists
 # responder's choices: sign off with pass, 1NT or two of a suit already bid;
@@ -93,31 +118,45 @@ on responder, our-calls 1, partner-opened 1-suit as O, partner-bid suit as O, no
 # more clauses than placing-the-contract (65), whose general answer knows nothing
 # of preference.
 
-on responder, our-calls 1, partner-opened 1-suit as O, partner-bid suit as R, no-fit, unforced, below-game, no-intervening-bid, partner-calls 2
+on responder, our-calls 1, partner-opened 1-suit as O, partner-bid suit as R, we-bid suit as W, no-fit, unforced, below-game, undoubled, no-intervening-bid, partner-calls 2
   fallback
   cover
   trump {O}
-  4{O}  {O} 3+, team-sp 25+   priority 8   agree {O}   if {O} > D, {R} != {O}
+  4{O}  {O} 3+, team-sp 25+   priority 9   agree {O}   if {O} > D, {R} != {O}
     shows three+ {O:name}; game values
     why   A fit for opener's first suit and game between the hands.
+  use game-own-major(W={W}, O={O}, p=8)
   3NT  team-hcp 25+   priority 7   if {R} != {O}
     shows game values; no fit
     why   Game between the hands and no eight-card fit to play in.
-  ^^{O}  {O} 3+, hcp 11-12   priority 5   agree {O}   if {R} != {O}, level <=2
-    shows three+ {O:name}; invitational
-    why   A jump preference: three of opener's first suit with invitational
-          values.
-    forcing invitational
-  ^{R}  {R} 4+, hcp 11-12   priority 6   agree {R}   if {R} != {O}, level <=2
+  use fourth-suit(V=S, O={O}, R={R}, W={W}, p=6)
+  use fourth-suit(V=H, O={O}, R={R}, W={W}, p=6)
+  use fourth-suit(V=D, O={O}, R={R}, W={W}, p=6)
+  use fourth-suit(V=C, O={O}, R={R}, W={W}, p=6)
+  ^{R}  {R} 4+, hcp 11-12   priority 5   agree {R}   if {R} != {O}, level <=2
     shows four+ {R:name}; invitational
     why   Raising the second suit to the three level invites; with a minimum
           and a fit, pass it instead.
     forcing invitational
-  2NT  hcp 11-12, {R} <=3   priority 4   if {R} != {O}
+  ^^{W}  {W} 6+, hcp 11-12   priority 4   agree {W}   if {W} != {O}, {W} != {R}, level <=2
+    shows six+ {W:name}; invitational
+    why   SAYC: three of a suit already bid invites. A sixth card in our own
+          suit, and 11-12.
+    forcing invitational
+  ^^{O}  {O} 3+, hcp 11-12   priority 3   agree {O}   if {R} != {O}, level <=2
+    shows three+ {O:name}; invitational
+    why   A jump preference: three of opener's first suit with invitational
+          values.
+    forcing invitational
+  2NT  hcp 11-12, {R} <=3   priority 2   if {R} != {O}
     shows 11-12 HCP; invitational
     why   No fit worth bidding, invitational values: 2NT.
     forcing invitational
-  ^{O}  {O} 2+, {R} <=3   priority 2   agree {O}   if {R} != {O}, level <=3
+  ^{W}  {W} 6+, hcp <=10   priority 1   if {W} != {O}, {W} != {R}
+    shows six+ {W:name}; a minimum
+    why   SAYC: two of a suit already bid is a sign-off. A sixth card in our
+          own suit makes it the contract.
+  ^{O}  {O} 2+, {R} <=3   priority 0   agree {O}   if {R} != {O}, level <=3
     shows preference for {O:name}
     why   Back to opener's first suit, which is at least five: with no better
           fit, that is the best place to play.
@@ -162,6 +201,7 @@ on responder, our-calls 1, partner-opened 1NT, fit as F, level <=2, no-interveni
     shows 10+ HCP; exactly five {F:name}
     why   Game values with only five of them: offer opener the choice. With three
           in support he corrects to four of the major, otherwise he passes.
+    asking choice-of-games
   3{F}  hcp 8-9, {F} 6+   priority 3
     shows 8-9 HCP; six+ {F:name}
     why   Invitational with a known fit. Opener bids game at the top of his range.
@@ -193,11 +233,22 @@ on responder, our-calls 1, partner-opened 2C, partner-bid 2NT, no-intervening-bi
     why   Stayman at the three level. Opener has 22-24 balanced, so game is
           certain however little we hold; the only question is which one.
     asking stayman
-  3NT  H<=3, S<=3   priority 1
+  4C   team-hcp 33+   priority 4   @gerber
+    shows slam values; asks for aces
+    why   SAYC: Gerber over opener's 2NT rebid, as over a 2NT opening.
+    asking gerber
+  4NT  team-hcp-max 33+, team-hcp <=32   priority 1   if level <=3
+    shows a slam invitation
+    why   SAYC: 4NT invites six, as over a 2NT opening.
+    forcing invitational
+  pass  hcp <=2   priority 0
+    shows nothing at all
+    why   SAYC: the same responses as over a 2NT opening, which include
+          passing a hand with no values.
+  3NT  priority -1
     else
     shows no four-card major
-    why   22-24 opposite anything is game, and with no major to find there is
-          nothing to investigate.
+    why   Game opposite 22-24, and no major to find.
 
 # --- opener's rebid after a 1NT response -----------------------------------
 # Responder showed 6-9 with no support and no biddable suit. Opener is limited to
@@ -349,37 +400,22 @@ on opener, we-opened 2C, our-calls 2, we-bid suit as O, partner-bid suit as R, f
           room to try for more.
     agree {R}
     forcing forcing
-  3{O}  {O} 6+   priority 2   if {O} != {R}
+  # SAYC: after the waiting 2D, a suit rebid forces to three of opener's major
+  # or four of his minor — so three of the major may be passed, three of the
+  # minor may not. Two rules, one call: the guards cannot both hold.
+  3{O}  {O} 6+   priority 2   if {O} != {R}, {O} > D
+    shows six+ {O:name}; not forcing
+    why   No fit for responder's suit but a sixth card in ours. Three of the
+          major is where SAYC lets the auction stop.
+  3{O}  {O} 6+   priority 2   if {O} != {R}, {O} < H
     shows six+ {O:name}
-    why   No fit for responder's suit but a sixth card in ours. Repeating it at
-          the three level keeps the auction alive, which a forcing sequence
-          requires.
+    why   No fit for responder's suit but a sixth card in ours. Three of a
+          minor is still short of where the auction may stop.
     forcing forcing
   3NT   priority -1   else
     shows no fit for {R:name} and no sixth card in {O:name}
     why   Two suits that do not fit, opposite 22 or more. Notrump is the strain
           that does not need a fit.
-
-# --- opener's third call with a fit, still below game ----------------------
-# He has bid twice and a trump suit is agreed, so the only question is whether the
-# partnership is worth the game. Separate rules for the two heights because game
-# is four of a major and five of a minor; the guards keep each off the other.
-
-on opener, our-calls 2, fit as M, below-game, unforced, no-intervening-bid
-  cover
-  trump {M}
-  4{M}  sp 15+   priority 2   if {M} != C, {M} != D
-    shows enough for game in a major
-    why   Ten tricks with a known fit needs about twenty-six between the hands,
-          and partner's raise already told us his share.
-  5{M}  sp 18+   priority 2   if {M} != H, {M} != S
-    shows enough for game in a minor
-    why   Eleven tricks is two more than notrump and one more than a major, so a
-          minor-suit game needs real extras to be worth bypassing 3NT.
-  pass   priority -1   else
-    shows a minimum for everything already bid
-    why   Both hands are limited by now and neither has extra. The agreed suit at
-          its current level is where this belongs.
 
 # --- responder answering opener's invitational notrump rebid ---------------
 # Opener's 2NT rebid over a 1NT response showed 17-18 balanced. We promised 6-9,
@@ -400,7 +436,9 @@ on responder, our-calls 1, partner-bid 2NT, invitational, no-intervening-bid
 # Opener has 22+ and has answered a question. Game was never in doubt; this is
 # only about strain.
 
-on responder, our-calls 2, partner-opened 2C, partner-bid suit as A, not-forcing, below-game, no-intervening-bid
+# After Stayman: opener's answer named a major, or denied one (3D). No fit is
+# agreed yet: raise a four-card major, otherwise 3NT.
+on responder, our-calls 2, partner-opened 2C, partner-bid suit as A, no-fit, not-forcing, below-game, level <=3, no-intervening-bid
   cover
   4{A}  {A} 4+   priority 3   agree {A}   if {A} > D
     shows four+ {A:name} opposite opener's answer
@@ -411,6 +449,21 @@ on responder, our-calls 2, partner-opened 2C, partner-bid suit as A, not-forcing
     why   No fit to play in — opener's answer named no major this hand holds
           four of, or denied one — and 22-plus opposite anything makes nine
           tricks the floor.
+
+# After a transfer, completed: the major is agreed and this hand has five or
+# more. With six, or five and shape, bid the game; with five in a balanced hand,
+# 3NT offers the choice (SAYC: the 2NT-opening responses apply).
+on responder, our-calls 2, partner-opened 2C, fit as F, not-forcing, below-game, level <=3, no-intervening-bid
+  cover
+  trump {F}
+  4{F}  {F} 6+ | {F} 5, short <=1   priority 3   if {F} > D
+    shows six+ {F:name}, or five with shape
+    why   An eight-card fit at least, and shape to ruff with: the major game.
+  3NT   priority -1   else
+    shows five {F:name}, balanced; a choice of games
+    why   Five cards in a balanced hand: 3NT, and opener corrects with
+          three-card support.
+    asking choice-of-games
 
 # --- responder facing a forcing call at the third turn in a 2C auction -----
 # Opener cannot be left to play a partscore with 22, so opener's rebids here are
@@ -513,3 +566,119 @@ on responder, our-calls 1, flag two-over-one, partner-opened 1-suit as O, fit as
     shows a minimum second bid
     why   The two-level response promised to bid again; 3NT is the game opposite
           an opening and a fit, and the least this hand can say.
+
+
+# --- responder after a two-over-one, opener's new suit ----------------------------
+# SAYC: a two-level response promises a second bid unless opener's rebid is game,
+# so there is no pass here. The same choices as after a one-level response,
+# except that a jump to three of opener's first suit forces to game — with a
+# limit raise responder would have raised at once.
+on responder, our-calls 1, flag two-over-one, partner-opened 1-suit as O, partner-bid suit as R, we-bid suit as W, no-fit, not-forcing, below-game, undoubled, no-intervening-bid
+  cover
+  trump {O}
+  4{O}  {O} 3+, team-sp 25+, team-sp-max <=32   priority 9   agree {O}   if {O} > D, {R} != {O}, level <=2
+    shows three+ {O:name}; game values, no slam interest
+    why   A fit for opener's major and game, nothing more.
+  ^^{O}  {O} 3+, hcp 13+   priority 8   agree {O}   if {R} != {O}, level <=2
+    shows three+ {O:name}; forcing to game
+    why   SAYC: after a two-over-one, the jump to three of opener's first suit
+          is game-forcing; a limit raise would have been bid at once.
+    forcing game-forcing
+  3NT  team-hcp 25+   priority 7   if {R} != {O}, level <=2
+    shows game values; no fit
+    why   Game between the hands and no fit.
+  4{O}  {O} 2+, team-sp 25+   priority 9   agree {O}   if {O} > D, {R} == {O}
+    shows a fit for opener's rebid major; game values
+    why   Opener rebid a six-card major; two of it is a fit, and game is there.
+  ^{O}  {O} 2+, hcp 11-12   priority 4   agree {O}   if {R} == {O}, level <=2
+    shows a fit for opener's rebid suit; invitational
+    why   Opener's six cards and two here: raising invites.
+    forcing invitational
+  use fourth-suit(V=S, O={O}, R={R}, W={W}, p=6)
+  use fourth-suit(V=H, O={O}, R={R}, W={W}, p=6)
+  use fourth-suit(V=D, O={O}, R={R}, W={W}, p=6)
+  use fourth-suit(V=C, O={O}, R={R}, W={W}, p=6)
+  ^{R}  {R} 4+, hcp 11-12   priority 6   agree {R}   if {R} != {O}, level <=2
+    shows four+ {R:name}; invitational
+    why   Raising opener's second suit invites.
+    forcing invitational
+  ^{W}  {W} 6+, hcp 11-12   priority 5   if {W} != {O}, {W} != {R}
+    shows six+ {W:name}; invitational
+    why   SAYC: three of a suit already bid is an invitation.
+    forcing invitational
+  ^{O}  {O} 2+   priority 2   agree {O}   if {R} != {O}, level <=2
+    shows preference for {O:name}; not forcing
+    why   SAYC: two of opener's first suit is preference, not forcing — a
+          doubleton will do with 11-12.
+  ^N  priority -1   else
+    shows 11-12 with nothing else to say
+    why   SAYC lists 2NT as the invitation; the two-level response promised
+          another call, and with no fit and no suit to rebid it is this one.
+
+# --- responder after opener's 1NT rebid ------------------------------------------
+# SAYC: sign off with pass or two of a suit already bid; a new suit at the next
+# level is not forcing; invite with 2NT or three of a suit already bid; force to
+# game with a jump shift or a reverse; or bid the game.
+ladder after-1nt-new-suit(V, O, W, p)
+  ^^{V}  hcp 13+, {V} 4+   priority 1{p}   if {V} != {O}, {V} < {W}, level <=1
+    shows four+ {V:name}; game-forcing
+    why   SAYC: a jump shift after opener's 1NT is a game force. (A suit above
+          ours is bid as a reverse instead, which is cheaper and also forces.)
+    forcing game-forcing
+  ^{V}  hcp 13+, {V} 4+   priority 1{p}   if {V} != {O}, {V} > {W}, level <=1
+    shows four+ {V:name}; game-forcing
+    why   SAYC: a reverse after opener's 1NT — a new suit above ours at the two
+          level — is a game force.
+    forcing game-forcing
+  ^{V}  hcp <=10, {V} 4+, {W} 5+   priority {p}   if {V} != {O}, {V} < {W}, level <=1
+    shows four+ {V:name}; five+ of our suit; a minimum
+    why   SAYC: a new suit at the next level after opener's 1NT is not forcing:
+          a better place to play than notrump.
+
+on responder, our-calls 1, partner-opened 1-suit as O, partner-bid 1NT, we-bid suit as W, undoubled, no-intervening-bid
+  cover
+  use game-opener-major(O={O}, W={W}, p=31)
+  use game-own-major(W={W}, O={O}, p=30)
+  3NT  team-hcp 25+   priority 29
+    shows game values
+    why   Game between the hands, notrump already chosen by opener.
+  use after-1nt-new-suit(V=S, O={O}, W={W}, p=4)
+  use after-1nt-new-suit(V=H, O={O}, W={W}, p=3)
+  use after-1nt-new-suit(V=D, O={O}, W={W}, p=2)
+  use after-1nt-new-suit(V=C, O={O}, W={W}, p=1)
+  ^^{W}  {W} 6+, hcp 11-12   priority 9   agree {W}   if {W} != {O}
+    shows six+ {W:name}; invitational
+    why   SAYC: three of a suit already bid invites.
+    forcing invitational
+  ^^{O}  {O} 3+, hcp 11-12   priority 8   agree {O}   if {O} != {W}
+    shows three+ {O:name}; invitational
+    why   SAYC: three of a suit already bid invites; opener has five of it.
+    forcing invitational
+  2NT  hcp 11-12   priority 7
+    shows 11-12 HCP; invitational
+    why   SAYC: 2NT invites 3NT.
+    forcing invitational
+  ^{W}  {W} 6+, hcp <=10   priority 6   if {W} != {O}
+    shows six+ {W:name}; a sign-off
+    why   SAYC: two of a suit already bid is a sign-off.
+  ^{O}  {O} 3+, hcp <=10   priority 5   agree {O}   if {O} != {W}
+    shows three+ {O:name}; a sign-off
+    why   SAYC: two of a suit already bid is a sign-off.
+  pass  priority -1   else
+    shows a minimum, content with 1NT
+    why   Opener's 1NT is a limited, balanced hand; with no reason to move,
+          stop.
+
+# --- opener, offered a choice of games ----------------------------------------
+# Responder transferred, then bid 3NT with exactly five of the major (SAYC: 3NT
+# asks for a choice between 3NT and four of the major). Opener picks: the major
+# with three-card support, otherwise 3NT stands.
+on opener, asking choice-of-games, fit as F
+  cover
+  trump {F}
+  ^{F}  {F} 3+   priority 1
+    shows three+ {F:name}
+    why   Five opposite three is an eight-card fit: the major game plays better.
+  pass  priority -1   else
+    shows a doubleton {F:name}
+    why   Five opposite two is no better than notrump: 3NT is the game.

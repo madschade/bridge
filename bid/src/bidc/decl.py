@@ -85,11 +85,6 @@ class CallRule:
     convention: str = ""
     priority: str = ""  # an int, or a `{param}` resolved at expansion
 
-    # TODO: `then` and `contested` are parsed but the expander never reads them;
-    # what follows a call is chosen by situation dispatch alone. Either wire
-    # them into `Expander` or remove them from the language.
-    then: Invocation | None = None
-    contested: Invocation | None = None
     use: list[Invocation] = field(default_factory=list)  # inline a ladder here
     guard: str = ""  # `if ...` state condition
 
@@ -116,8 +111,6 @@ class CallRule:
             convention=subst(self.convention, b),
             priority=subst(self.priority, b),
             is_else=self.is_else,
-            then=self.then.substitute(b) if self.then else None,
-            contested=self.contested.substitute(b) if self.contested else None,
             use=[u.substitute(b) for u in self.use],
             guard=subst(self.guard, b),
             force=self.force,
@@ -297,8 +290,6 @@ def _split_semis(text: str) -> list[str]:
 #: Attributes that may be written inline after the constraint. Order matters:
 #: a *prose* attribute consumes the rest of the line, so prose goes last.
 INLINE_KEYWORDS = (
-    "then",
-    "contested",
     "use",
     "if",
     "alias",
@@ -413,10 +404,6 @@ def _apply_attr(rule: CallRule, kw: str, value: str, node: Node) -> None:
             rule.instruction = value
         case "alias":
             rule.alias = value
-        case "then":
-            rule.then = parse_invocation(value, node.loc)
-        case "contested":
-            rule.contested = parse_invocation(value, node.loc)
         case "use":
             rule.use.append(parse_invocation(value, node.loc))
         case "if" | "where" | "when":
@@ -454,7 +441,7 @@ def _apply_attr(rule: CallRule, kw: str, value: str, node: Node) -> None:
         case _:
             raise node.error(
                 f"unknown attribute {kw!r}",
-                "attributes: shows denies why then contested use if alias "
+                "attributes: shows denies why use if alias "
                 "priority forcing asking agree sets instruction else",
             )
 
@@ -490,35 +477,12 @@ def parse_rule_body(
     return rules, cover, domain, trump, fallback
 
 
-#: Blocks the compiler supplies so an author never has to spell them out.
-#: `pass-out` is a block whose only call is a pass that names itself as its
-#: continuation.
-#: TODO: nothing reaches `pass-out`, since it is only reachable through `then`,
-#: which the expander does not follow (see `CallRule.then`).
-BUILTIN_BLOCKS = """
-block pass-out
-  pass  any  alias (pass)  why Nothing more to say; the contract is agreed.
-        then pass-out
-"""
-
-
 def parse_program(forests: list[list[Node]]) -> Program:
     program = Program()
     for nodes in forests:
         for node in nodes:
             _parse_decl(node, program)
-    _install_builtins(program)
     return program
-
-
-def _install_builtins(program: Program) -> None:
-    """Add built-in blocks, unless the author declared one of the same name."""
-    from .lines import read_nodes
-
-    for node in read_nodes(BUILTIN_BLOCKS, "<builtin>"):
-        name, _ = parse_signature(node.rest, node.loc)
-        if name not in program.blocks:
-            _parse_decl(node, program)
 
 
 def _parse_decl(node: Node, program: Program) -> None:

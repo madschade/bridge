@@ -27,3 +27,14 @@ ladder three-level(T, prio)
     why   Seven cards and no opening values: bid to the level your own trumps
           will stand up at, immediately, before the opponents can describe
           their hands to each other.
+
+# Eight cards: one level higher again. SAYC's booklet presumes four-level
+# openings (a double of one is takeout through 4D, penalty from 4H) without
+# describing them; this is the standard preempt.
+ladder four-level(T, prio)
+  domain {T} 8+
+  trump  {T}
+  4{T}  hcp 5-11, {T} 8+   priority {prio}
+    shows 5-11 HCP; eight+ {T:name}
+    why   Eight trumps and no defence: take the auction to the four level at
+          once.

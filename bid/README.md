@@ -29,6 +29,7 @@ just explain 1H-P-1S
 just stats
 just test              # unit tests, on a small fixture system
 just test-systems      # integration: compile every real system as data
+just conform           # check every system against its specification
                        # `just lint` / `just fmt` live in the repo-root Justfile
 ```
 
@@ -186,7 +187,7 @@ hcp 13+              hcp 15-17            hcp <=10          hcp 15
 H 5+                 S 4-5                short 2+          short <=1
 sp 6-9               sp(H) 6-9            tp 13+            r20 20+
 H>S                  H>=S                 balanced          any
-note "two keycards"
+doubletons <=1       note "two keycards"
 ```
 
 Each metric maps to one `when` key (see [Output](#output)), so a parsed
@@ -194,7 +195,10 @@ constraint exports verbatim. Factors shared by every branch of a disjunction
 are hoisted out of the `anyOf` so the result stays readable.
 
 `sp` takes its trump from the enclosing `trump`, which is what lets one raise
-ladder serve hearts and spades.
+ladder serve hearts and spades. It counts dummy points: HCP plus shortness
+outside the trump suit, worth what the trumps can ruff — void 5, singleton 3,
+doubleton 1 with four or more trumps; 3/2/1 with three; nothing with two or
+fewer.
 
 #### Partnership totals
 
@@ -286,8 +290,8 @@ optionally `denies`, `why`, `followUp`, `conventionId`, `instruction` and
 ### `when`
 
 `when` is the hand a call promises, using exactly these keys: `hcp`,
-`totalPoints`, `supportPoints`, `ruleOf20`, `length`, `shortness`, `longer`,
-`anyOf`, `notes`. A consumer evaluates it as follows:
+`totalPoints`, `supportPoints`, `ruleOf20`, `length`, `shortness`, `doubletons`,
+`longer`, `anyOf`, `notes`. A consumer evaluates it as follows:
 
 - top-level keys are ANDed with each other and with the `anyOf`
 - `notes` are documentation and never evaluated
@@ -328,8 +332,6 @@ real rules cannot be *checked* by either side:
   in `note "..."`, which contributes nothing to the mask *and* which a consumer
   never evaluates. Transparent on both sides, so the invariant holds: it is
   documentation, and it is honest about being documentation.
-- **"at most one doubleton".** `balanced` is approximated as
-  `short 2+, C<=5, D<=5, H<=5, S<=5`, which admits 5-4-2-2.
 - **The tree starts at the opening.** Opening does not depend on how many
   players passed first, so a pass at the root is a leaf: the next seat is at
   the root again. The cost is that a passed hand's later calls do not change
@@ -341,6 +343,41 @@ real rules cannot be *checked* by either side:
 Widening what can be checked therefore means adding a `when` key that consumers
 evaluate **and** a metric here, together. That is the only sound way to grow the
 vocabulary.
+
+## Conformance
+
+`bidc check` proves the system is complete: every auction it generates is
+answered. It cannot see an agreement the system never makes, or a position a
+general rule answers where the specification says something particular.
+Conformance checks the system against its specification instead: each agreement
+the source document states becomes a case, and `bidc conform` judges every case
+against the compiled graph.
+
+A system carries its cases beside its rules, in `systems/<id>/conformance/*.conf`,
+so a new system brings its own specification and the runner is unchanged:
+
+```
+case negative double over a one-heart overcall
+  ref     booklet: competitive bidding, negative doubles
+  auction 1D 1H
+  X shows S 4
+  1S shows S 5+
+  X forcing
+```
+
+| expectation | holds when |
+|---|---|
+| `<call> shows <constraint>` | every hand that makes the call satisfies it — the hands the seat can still hold that choose this call over every higher-priority sibling |
+| `<call> present` / `absent` | the system does / does not make the call here |
+| `hand S-H-D-C <hcp> -> <call>` | that hand class chooses that call |
+| `<call> forcing` / `game-forcing` / `invitational` / `not-forcing` | the obligation the call leaves partner (an ask forces) |
+
+`auction` lists the calls before the position (several `auction` lines may
+follow one another in a case; each check uses the one above it); `trump` sets
+the suit a `shows` constraint's `sp` reads; `ref` points at the source, in
+paraphrase. `known <reason>` records a deliberate deviation: reported, not
+failed — and when it starts passing the run fails until the mark is removed.
+Each case compiles only the path it needs, so a suite runs in seconds.
 
 ## Layout
 
@@ -361,7 +398,9 @@ bid/
 │   ├── decl.py            declarations and rules
 │   ├── expand.py          forward closure, dispatch, sharing, the proofs
 │   ├── emit.py            graph.json / bids.json / bids.db
-│   └── cli.py             check / build / export / explain / stats / editor
+│   ├── parallel.py        the compile across worker processes, split by size
+│   ├── conform.py         a system checked against its specification
+│   └── cli.py             check / build / export / explain / conform / stats / editor
 ├── systems/
 │   └── sayc/              ← the bidding system, as rules
 │       ├── 00-system.bid              metadata and shorthands
@@ -378,12 +417,14 @@ bid/
 │       ├── 85-competitive.bid         when the opponents come in over ours
 │       ├── 90-advancer.bid            partner overcalled or doubled
 │       ├── 92-doubled-contracts.bid   stand, run, or redouble (SOS, to play)
-│       └── 95-slam.bid                Blackwood, Gerber, slam by count (honours as `note`)
+│       ├── 95-slam.bid                Blackwood, Gerber, the Grand Slam Force (honours as `note`)
+│       └── conformance/               the booklet's agreements, as cases (see Conformance)
 ├── editors/vscode/        syntax highlighting for .bid (symlink into ~/.vscode/extensions)
 ├── tests/
 │   ├── fixtures/mini/     a small system the unit tests compile (not SAYC)
 │   ├── test_compiler.py   the proof obligations fire when they should
 │   ├── test_emit.py       the artifacts are valid and agree with each other
+│   ├── test_conform.py    the conformance runner, on the fixture
 │   └── test_systems.py    integration, opt-in: the real systems as data
 └── out/<id>/              ← compiled artifacts (gitignored)
 ```

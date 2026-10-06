@@ -17,13 +17,12 @@ ladder major-raise(M, step)
           to find it. A strong raise goes through Jacoby 2NT instead.
     agree {M}
 
-  3{M}       {M} 3+, (sp 10-12 | sp 13-20, hcp <=10, {M} 3)
-    shows three+ {M:name}; 10-12 support points, or more made of shortness
+  3{M}       {M} 3+, sp 10-12
+    shows three+ {M:name}; 10-12 support points
     why   The limit raise: invitational, not forcing. Opener passes with a
           minimum and bids game with anything extra. Counted in support points,
           so a void or singleton can carry a hand into this range on fewer high
-          cards — and a hand whose extra points are all shortness, with too few
-          high cards for a two-level suit, stays here rather than forcing.
+          cards.
     agree {M}
     forcing invitational
 
@@ -39,8 +38,8 @@ on responder, partner-opened 1-major as M, other-major as X, our-first-turn, unc
 
   use major-raise(M={M}, step=2)
 
-  2NT  sp({M}) 13+, {M} 4+   priority 3   @jacoby-2nt
-    shows 13+ support points; four+ {M:name}; game-forcing
+  2NT  sp({M}) 13+, {M} 3+   priority 4   @jacoby-2nt
+    shows 13+ support points; three+ {M:name}; game-forcing
     why   Jacoby 2NT: a game-forcing raise that keeps the auction low enough to
           investigate slam. Opener answers by describing shortness, which is
           exactly what the strong hand needs to know.
@@ -83,11 +82,10 @@ on responder, partner-opened 1-major as M, other-major as X, our-first-turn, unc
 # trumps, raise instead of introducing a side suit. The length comparisons pick
 # exactly one suit: the longest, up the line when two are equal.
 ladder two-level-new-suit(M)
-  # Four clubs, or — the one exception — a game-forcing hand with three-card
-  # support and no four-card suit it can show (3-4-3-3 over 1S): it has to start
-  # somewhere, and the cheapest three-card minor costs least.
-  2C  hcp 11+, C 4+, {M} <=3, C>=D, C>=H | hcp 13+, C 3, D <=3, {M} 3, H <=4, S <=4   priority 2   if C != {M}
-    shows 11+ HCP; four+ clubs, or a game force with nowhere else to start
+  # SAYC: a two-level response promises four of the suit. (A game-forcing hand
+  # with three-card support raises through Jacoby 2NT, which outranks this.)
+  2C  hcp 11+, C 4+, {M} <=3, C>=D, C>=H   priority 2   if C != {M}
+    shows 11+ HCP; four+ clubs
     why   A two-level new suit promises real values — opener is entitled to bid
           again, so responder must be able to stand the next round.
     forcing forcing

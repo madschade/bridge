@@ -47,6 +47,7 @@ WHEN_KEYS = {
     "ruleOf20",
     "length",
     "shortness",
+    "doubletons",
     "longer",
     "anyOf",
     "notes",

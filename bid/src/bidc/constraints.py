@@ -109,6 +109,8 @@ class Term:
     rule_of_20: Range | None = None
     length: tuple[tuple[str, Range], ...] = ()
     shortness: Range | None = None
+    #: How many suits are exactly two long — `balanced` allows at most one.
+    doubletons: Range | None = None
     longer: tuple[Longer, ...] = ()
     notes: tuple[str, ...] = ()
 
@@ -128,6 +130,8 @@ class Term:
             if not rng.contains(hc.length(suit)):
                 return False
         if self.shortness and not self.shortness.contains(hc.shortest):
+            return False
+        if self.doubletons and not self.doubletons.contains(hc.doubletons):
             return False
         # `notes` contribute nothing: they describe what this model cannot check.
         return all(lg.holds(hc) for lg in self.longer)
@@ -150,6 +154,9 @@ class Term:
             return None
         short = _isect(self.shortness, other.shortness)
         if short is _EMPTY:
+            return None
+        dbl = _isect(self.doubletons, other.doubletons)
+        if dbl is _EMPTY:
             return None
 
         # Per trump suit, like lengths: the same suit intersects, different
@@ -182,6 +189,7 @@ class Term:
             rule_of_20=r20,
             length=tuple((s, lens[s]) for s in SUITS if s in lens),
             shortness=short,
+            doubletons=dbl,
             longer=_dedup(self.longer + other.longer),
             notes=_dedup(self.notes + other.notes),
         )
@@ -207,6 +215,8 @@ class Term:
             out["length"] = {s: r.to_json() for s, r in self.length}
         if self.shortness:
             out["shortness"] = self.shortness.to_json()
+        if self.doubletons:
+            out["doubletons"] = self.doubletons.to_json()
         if self.longer:
             out["longer"] = [
                 {"longer": lg.longer, "shorter": lg.shorter}
@@ -231,6 +241,8 @@ class Term:
             parts.append(f"{s} {r}")
         if self.shortness:
             parts.append(f"short {self.shortness}")
+        if self.doubletons:
+            parts.append(f"doubletons {self.doubletons}")
         parts += [str(lg) for lg in self.longer]
         parts += [f'"{n}"' for n in self.notes]
         return ", ".join(parts) if parts else "any"
@@ -388,6 +400,7 @@ def _buckets(metric: str, arg: str = "") -> dict[int, int]:
         "tp": HandClass.total_points,
         "r20": HandClass.rule_of_20,
         "short": lambda hc: hc.shortest,
+        "dbl": lambda hc: hc.doubletons,
         "len": lambda hc: hc.length(arg),
         "sp": lambda hc: hc.support_points(arg),
     }[metric]
@@ -431,6 +444,8 @@ def _term_mask(t: Term) -> int:
         bits &= _range_mask("len", rng, suit)
     if t.shortness:
         bits &= _range_mask("short", t.shortness)
+    if t.doubletons:
+        bits &= _range_mask("dbl", t.doubletons)
     for lg in t.longer:
         bits &= _longer_mask(lg)
     # `notes` are transparent, exactly as in `Term.holds`.

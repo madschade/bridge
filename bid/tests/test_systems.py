@@ -64,3 +64,17 @@ def test_every_condition_the_system_uses_is_recognised(system):
     assert used <= set(vocabulary()), (
         f"conditions used but not matched: {sorted(used - set(vocabulary()))}"
     )
+
+
+@pytest.mark.parametrize("system_dir", SYSTEM_DIRS, ids=lambda p: p.name)
+def test_the_system_conforms_to_its_specification(system_dir):
+    """Every case in `systems/<id>/conformance/` passes, or is marked `known`;
+    and none marked `known` has started passing without the mark being removed.
+    A system with no cases has nothing to check."""
+    from bidc.conform import run_system
+
+    outcomes = run_system(system_dir)
+    failed = [o for o in outcomes if not o.passed and not o.case.known]
+    fixed = [o for o in outcomes if o.passed and o.case.known]
+    assert not failed, "\n".join(f"{o.case.loc} {o.case.title}: {o.failures}" for o in failed)
+    assert not fixed, "now passing, remove `known`: " + ", ".join(str(o.case.loc) for o in fixed)

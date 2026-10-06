@@ -117,7 +117,7 @@
     },
 
     "decl-bare": {
-      "match": "^(open|interference|wrong|import)(?![\\w-])",
+      "match": "^(open)(?![\\w-])",
       "captures": { "1": { "name": "keyword.control.declaration.bid" } }
     },
 
@@ -206,7 +206,7 @@
           "name": "entity.name.tag.convention.bid"
         },
         {
-          "match": "(?<![\\w-])(use|then|contested)\\s+([A-Za-z][\\w-]*)(?=\\s*\\(|\\s*$)",
+          "match": "(?<![\\w-])(use)\\s+([A-Za-z][\\w-]*)(?=\\s*\\(|\\s*$)",
           "captures": {
             "1": { "name": "keyword.other.attribute.bid" },
             "2": { "name": "entity.name.function.block.bid" }
@@ -225,7 +225,7 @@
         },
         { "include": "#flag-ref" },
         {
-          "match": "(?<![\\w-])(priority|if|where|when|agree|forcing|cover|else|domain|trump|max-depth|alias|use|then|contested)(?![\\w-])",
+          "match": "(?<![\\w-])(priority|if|where|when|agree|forcing|cover|else|domain|trump|max-depth|alias|use|sets|asking|fallback)(?![\\w-])",
           "name": "keyword.other.attribute.bid"
         },
         {

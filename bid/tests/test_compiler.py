@@ -183,7 +183,7 @@ open
     why Five-card majors. With both majors five long,
         open the higher and rebid the other, which lets
         trump agreement come first, if partner has a choice.
-    then pass-out
+    priority 1
 """,
         "t.bid",
     )
@@ -193,7 +193,7 @@ open
     assert "open the higher" in why.rest
     assert "trump agreement" in why.rest
     # The keyword-led words must not have become siblings.
-    assert [c.head for c in rule.children] == ["why", "then"]
+    assert [c.head for c in rule.children] == ["why", "priority"]
 
 
 def test_prose_still_stops_at_a_real_attribute():
@@ -205,12 +205,12 @@ def test_prose_still_stops_at_a_real_attribute():
 open
   1S  hcp 13+, S 5+   shows 13+ HCP
     why Because it is.
-    then pass-out
+    priority 1
 """,
         "t.bid",
     )
     rule = nodes[0].children[0]
-    assert [c.head for c in rule.children] == ["why", "then"]
+    assert [c.head for c in rule.children] == ["why", "priority"]
 
 
 # --- the laws of bridge ---------------------------------------------------
@@ -250,7 +250,6 @@ MINIMAL = """
 open
   1NT  hcp 15-17, short 2+, H<=4, S<=4
   pass any   priority -1
-    then pass-out
 on overcaller
   pass any   priority -1
 on advancer
@@ -269,7 +268,6 @@ open
   cover
   1NT  hcp 15-17, short 2+, H<=4, S<=4
   pass hcp <=10
-    then pass-out
 on overcaller
   pass any   priority -1
 on advancer
@@ -286,7 +284,6 @@ open
   1NT  hcp 15-17, short 2+, H<=4, S<=4
   pass hcp <=10
     else
-    then pass-out
 on overcaller
   pass any   priority -1
 on advancer
@@ -301,7 +298,6 @@ open
   1NT  hcp 15-17, short 2+, H<=4, S<=4
   pass hcp <=20
     else
-    then pass-out
 on overcaller
   pass any   priority -1
 on advancer
@@ -385,7 +381,6 @@ open
   1H   hcp 13+, H 5+
   1S   hcp 13+, S 5+
   pass hcp <=12
-    then pass-out
 on overcaller
   pass any   priority -1
 on advancer
@@ -400,7 +395,6 @@ open
   1H   hcp 13+, H 5+   priority 1
   1S   hcp 13+, S 5+   priority 0
   pass hcp <=12
-    then pass-out
 on overcaller
   pass any   priority -1
 on advancer
@@ -619,28 +613,30 @@ def test_the_dag_is_smaller_than_its_path_expansion(compiled):
 
 def test_deck_size_bounds_what_a_seat_can_hold():
     """Opposite a 15+ opening a seat cannot hold more than 25, so `cover` must
-    not demand a rule for a 30-count."""
-    # TODO: `block resp` is only reachable through `then`, which the expander
-    # does not follow, so this assertion holds vacuously. Rewrite the fixture
-    # with an `on responder, partner-opened 1NT` situation.
-    g = compile_src("""
+    not demand a rule for a 30-count — but it must still demand one for 25."""
+
+    def responder(top: int):
+        return compile_src(f"""
 open
-  1NT  hcp 15-17, short 2+, H<=4, S<=4   then resp
-  pass hcp <=14
-    else
-    then pass-out
-block resp
+  1NT  hcp 15-17, short 2+, H<=4, S<=4
+  pass  priority -1   else
+on responder, partner-opened 1NT
   cover
-  3NT  hcp 10-25
+  3NT  hcp 10-{top}
   pass hcp <=9
     else
-    then pass-out
 on overcaller
   pass any   priority -1
 on advancer
   pass any   priority -1
 """)
-    assert [d for d in g.errors if "cover" in d.message] == []
+
+    covered = responder(25)
+    assert any(n.sample_path == "1N/P/3N" for n in covered.nodes.values()), "position reached"
+    assert [d for d in covered.errors if "cover" in d.message] == []
+    # The control: one HCP short of what the deck allows is a real hole.
+    short = responder(24)
+    assert any("cover" in d.message for d in short.errors)
 
 
 # --- diagnostics ----------------------------------------------------------
@@ -1129,6 +1125,37 @@ def test_a_bid_at_game_carries_no_force_or_invitation_below_it():
     assert st.after(Call.bid(4, "D"), any_, force=Force.FORCING).forces[0] is Force.FORCING
     assert st.after(Call.bid(5, "D"), any_, force=Force.FORCING).forces[0] is Force.NONE
     assert st.after(Call.bid(4, "H"), any_, force=Force.INVITATIONAL).forces[0] is Force.NONE
-    assert st.after(Call.bid(5, "H"), any_, force=Force.INVITATIONAL).forces[0] is Force.INVITATIONAL
+    assert (
+        st.after(Call.bid(5, "H"), any_, force=Force.INVITATIONAL).forces[0] is Force.INVITATIONAL
+    )
     asked = st.after(Call.bid(5, "N"), any_, force=Force.FORCING, asking="gsf")
     assert asked.forces[0] is Force.FORCING and asked.askings[0] == "gsf"
+
+
+def test_dummy_points_scale_with_trump_length():
+    """A short side suit is worth what the trumps can ruff there: 5/3/1 with four
+    trumps, 3/2/1 with three, nothing with two. The app's matcher counts the
+    same way (the soundness invariant)."""
+    # shape is (C, D, H, S)
+    four = HandClass((3, 1, 4, 5), 7)  # trump H, four of them; singleton D
+    three = HandClass((4, 1, 3, 5), 7)  # trump H, three; singleton D
+    two = HandClass((5, 1, 2, 5), 7)  # trump H, two; singleton D
+    assert four.support_points("H") == 7 + 3
+    assert three.support_points("H") == 7 + 2
+    assert two.support_points("H") == 7
+    assert HandClass((4, 0, 3, 6), 5).support_points("H") == 5 + 3  # a void, three trumps
+
+
+def test_doubletons_counts_suits_exactly_two_long():
+    """`doubletons <=1` is what separates balanced from 5-4-2-2."""
+    from bidc.hands import class_index
+
+    c = parse_constraint("short 2+, doubletons <=1, C<=5, D<=5, H<=5, S<=5", Env(defs={}))
+
+    def holds(hc):
+        return bool(c.mask() >> class_index(hc) & 1)
+
+    assert holds(HandClass((2, 3, 3, 5), 15))  # 5-3-3-2
+    assert holds(HandClass((3, 3, 4, 3), 15))  # 3-4-3-3
+    assert not holds(HandClass((2, 2, 4, 5), 15))  # 5-4-2-2
+    assert c.to_json()["doubletons"] == {"max": 1}

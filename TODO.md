@@ -9,9 +9,12 @@ including the `team-` totals the general chapters rely on.
 Checked against the ACBL Standard Yellow Card booklet (rev. April 2003 —
 read it online: https://www.bridgehands.com/Conventions/SAYC_System_Notes.pdf).
 
-**Still differs from the booklet:** nothing known (2026-10-05). Positions a
-general chapter answers where SAYC practice is more specific are listed under
-"bid — the SAYC system" below.
+**Still differs from the booklet:** the booklet's agreements are checked by
+`bidc conform` against `bid/systems/sayc/conformance/` (91 cases). Deliberate
+deviations are recorded there as `known` cases, with the reason, and the run
+fails if one starts passing; today there is one (responder's answer to a
+double of 2C, which the defenders never make). Add a case before changing an
+agreement.
 
 Not SAYC, so deliberately absent: doubles of their artificial bids, lead-directing
 or takeout (Stayman, transfers, a strong 2♣ opening, a 2♦ waiting bid). The
@@ -19,7 +22,7 @@ defender passes there, or overcalls a strong 2♣ naturally with a six-card suit
 
 Accepted simplifications, stated in the source and the README rather than
 hidden: third/fourth-seat openings use first-seat rules; a passed hand's calls
-keep their unpassed meanings; `balanced` admits 5-4-2-2.
+keep their unpassed meanings.
 
 ## How to read the gap report
 
@@ -41,46 +44,23 @@ ends, within the 40-call safety limit, with 0 errors and 0 warnings.
 
 ## bid — the language and compiler
 
-- **`then` / `contested` do nothing.** Both attributes are parsed
-  (`bid/src/bidc/decl.py`, `CallRule`) but the expander never reads them; what
-  follows a call is chosen by `on` situation dispatch alone. Either wire them
-  into `Expander` or remove them from the language, the editor grammar and the
-  built-in `pass-out` block (which is unreachable as a result).
-  `test_deck_size_bounds_what_a_seat_can_hold` depends on `then` and so passes
-  vacuously; rewrite its fixture with an `on` situation.
-- **The editor grammar highlights declarations that do not exist.**
-  `bid/editors/vscode/syntaxes/bid.tmLanguage.json` treats `interference`,
-  `wrong` and `import` as declaration keywords; the parser accepts only
-  `system`, `def`, `ladder`, `block`, `open` and `on`.
-- **`bidc build` reports a file it does not write.** It prints
-  `wrote out/<id>/conventions.json`, but nothing writes that file. Either emit
-  it (every `@convention` id the graph uses) or drop the line.
 - **The gap report ranks by position count, not by severed subtree.** A hole at
   depth 2 cuts off far more than one at depth 10 but counts the same.
 - **One gap signature can hide several situations.** `responder, contested,
   turn 2` says which `on` guard to write, but may cover genuinely different
   auctions.
-- **`doubletons` range.** Add a `when` key for it, in bidc and in the app's
-  matcher together, so `balanced` can exclude 5-4-2-2.
 
 ## bid — the SAYC system
 
-Every position has a rule. What remains is positions answered by a general
-chapter (placing the contract, the forcing chapters, competing) where SAYC
-practice has something more specific:
+Every position has a rule, and every agreement the booklet states is checked
+(`bidc conform`, 91 cases). What remains is not a known misstatement:
 
-- **Opener's third call after responder answers a reverse** (`1C P 1H P 2D P
-  2H P`): the placing and forcing chapters answer it.
-- **Opener after a negative double when LHO bids again** (`1C 1S X 2S`): the
-  competing chapters answer it; the forced case (LHO passes) has its own set.
-- **After a transfer in a 2C auction, a balanced five-card major** should offer
-  3NT as a choice of games; responder always raises today.
-- **`sp` is not SAYC's dummy count.** The compiler's support points count a
-  void as 5 and a singleton as 3 whatever the trump length; SAYC counts 3/2/1
-  with only three trumps. Changing it means changing `supportPoints` in the
-  app's matcher too (the soundness invariant).
-- **A doubled 2NT.** After a doubled 1NT the conventional responses stay on, as
-  SAYC says; the same is not yet written for 2NT.
+- **Responder's answer to a double of 2C** is written but unreachable: both
+  sides play SAYC, which gives a double of a strong 2C no meaning, so the
+  defenders never make it (a `known` conformance case).
+- **Third and fourth seat** open on first-seat rules, and **a passed hand's
+  calls** keep their unpassed meanings. The booklet leaves both to judgement
+  ("normally", "may open lighter"); stated in the source and the README.
 
 ## play — card-play strategies
 

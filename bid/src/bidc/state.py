@@ -441,12 +441,7 @@ class State:
         if len(before) < 2:
             return False
         (di, dbl), (bi, bid) = before[-1], before[-2]
-        return (
-            dbl.kind is Kind.DOUBLE
-            and di % 2 != seat % 2
-            and bid.is_bid
-            and bi % 2 == seat % 2
-        )
+        return dbl.kind is Kind.DOUBLE and di % 2 != seat % 2 and bid.is_bid and bi % 2 == seat % 2
 
     def dispatch_facts(self) -> tuple:
         """The auction facts situation guards read, relative to the seat to call.

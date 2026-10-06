@@ -171,7 +171,6 @@ def cmd_build(args) -> int:
                     f"wrote {rel}/bids.db           "
                     f"{fmt_bytes(stats.bytes_db)}  {stats.db_rows} rows"
                 )
-        print(f"wrote {rel}/conventions.json")
         if len(systems) > 1:
             print()
     return code
@@ -473,6 +472,43 @@ def cmd_editor_uninstall(args) -> int:
     return 0
 
 
+def cmd_conform(args) -> int:
+    """Run a system's conformance cases. Fails on any case that is neither
+    passing nor marked `known`, and on a `known` case that now passes."""
+    from .conform import run_system
+
+    red, yel, dim, bold, off = _colour(not args.no_colour)
+    systems = [_one_system(args)] if getattr(args, "system", None) else discover_systems(args.src)
+    bad = 0
+    for system in systems:
+        outcomes = run_system(system)
+        if not outcomes:
+            print(f"{dim}{system.name}: no conformance cases{off}")
+            continue
+        passed = [o for o in outcomes if o.passed and not o.case.known]
+        known = [o for o in outcomes if not o.passed and o.case.known]
+        fixed = [o for o in outcomes if o.passed and o.case.known]
+        failed = [o for o in outcomes if not o.passed and not o.case.known]
+        for o in failed:
+            print(f"{red}FAIL{off}  {o.case.loc}  {o.case.title}")
+            for f in o.failures:
+                print(f"        {f}")
+        for o in known:
+            print(f"{yel}KNOWN{off} {o.case.loc}  {o.case.title}  ({o.case.known})")
+        for o in fixed:
+            print(f"{yel}FIXED{off} {o.case.loc}  {o.case.title}: passes — remove its `known`")
+        if args.verbose:
+            for o in passed:
+                print(f"{dim}ok    {o.case.loc}  {o.case.title}{off}")
+        print(
+            f"{bold}{system.name}{off}: {len(passed)} passed, {len(failed)} failed, "
+            f"{len(known)} known, {len(fixed)} fixed of {len(outcomes)}"
+        )
+        # A `known` case that now passes is a stale note: fail until it goes.
+        bad += len(failed) + len(fixed)
+    return 1 if bad else 0
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="bidc", description="compile a bridge bidding system")
     ap.add_argument("--src", type=Path, default=DEFAULT_SRC, help="source directory")
@@ -507,6 +543,13 @@ def main(argv: list[str] | None = None) -> int:
     x.add_argument("-y", "--yes", action="store_true", help="overwrite existing files")
     x.add_argument("--force", action="store_true", help="export even with errors")
     x.set_defaults(fn=cmd_export)
+
+    cf = sub.add_parser(
+        "conform", help="check a system against its specification (systems/<id>/conformance)"
+    )
+    cf.add_argument("--system", help="which system, when several are present")
+    cf.add_argument("-v", "--verbose", action="store_true", help="list passing cases too")
+    cf.set_defaults(fn=cmd_conform)
 
     s = sub.add_parser("stats", help="size and shape of the compiled graph")
     s.add_argument("--system", help="which system, when several are present")

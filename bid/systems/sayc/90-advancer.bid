@@ -24,7 +24,7 @@
 # passed before partner came in (1S P 2C 3H P ?) has called once, but this is
 # still its first chance to answer the overcall.
 
-on advancer, partner-bid suit as T, their-suit as O, our-calls-since-partner-entered 0, contested
+on advancer, partner-bid suit as T, their-suit as O, our-calls-since-partner-entered 0, below-game, contested
   cover
   trump {T}
 

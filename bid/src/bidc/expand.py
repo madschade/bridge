@@ -954,9 +954,7 @@ class Expander:
             # `contested`.
             case ["no-intervening-bid"]:
                 other = 1 - st.side
-                return not any(
-                    c.is_bid for i, c in enumerate(st.auction.calls) if i % 2 == other
-                )
+                return not any(c.is_bid for i, c in enumerate(st.auction.calls) if i % 2 == other)
             case ["intervening-bid"]:
                 other = 1 - st.side
                 return any(c.is_bid for i, c in enumerate(st.auction.calls) if i % 2 == other)

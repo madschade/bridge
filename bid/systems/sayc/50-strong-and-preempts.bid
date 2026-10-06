@@ -3,8 +3,9 @@
 # ===========================================================================
 
 # --- after the strong 2C opening -------------------------------------------
-# 2C is forcing to game. Responder's first duty is to say whether the hand is
-# completely blank, because opener needs to know before choosing a strain.
+# 2C forces one round. Responder's first duty is to say whether the hand is
+# completely blank, because opener needs to know before choosing a strain: a
+# positive forces to game, the waiting 2D only to opener's rebid.
 
 on responder, partner-opened 2C, our-first-turn, uncontested
   cover
@@ -17,6 +18,7 @@ on responder, partner-opened 2C, our-first-turn, uncontested
     why   The waiting bid. It is artificial and says almost nothing, which is
           correct: opener has 22+ and will describe the hand next. Responder
           only needs to keep the auction alive.
+    forcing forcing
   2NT  hcp 8+, balanced   priority 1
     shows 8+ HCP; balanced
     denies a five-card suit
@@ -24,17 +26,22 @@ on responder, partner-opened 2C, our-first-turn, uncontested
           the shape is worth showing immediately. Ranked below the suit
           positives: with a five-card suit, name it — opener needs to know
           where the tricks are more than that the hand is flat.
+    forcing game-forcing
   2H   hcp 8+, H 5+   priority 2
     shows 8+ HCP; five+ hearts
     why   A positive with a real suit. Opener now knows both the strength and
           where the tricks are.
+    forcing game-forcing
   2S   hcp 8+, S 5+, H<=4   priority 2
     shows 8+ HCP; five+ spades
+    forcing game-forcing
   3C   hcp 8+, C 5+, H<=4, S<=4   priority 2
     shows 8+ HCP; five+ clubs
+    forcing game-forcing
   3D   hcp 8+, D 5+, H<=4, S<=4, C<=4   priority 2
     shows 8+ HCP; five+ diamonds
-  # No `pass` rule: 2C is forcing to game.
+    forcing game-forcing
+  # No `pass` rule: 2C is forcing.
 
 # --- they bid over 2C --------------------------------------------------------
 # Positives stay natural (a five-card suit and 8+); pass is now the waiting call,
@@ -96,11 +103,13 @@ ladder strong-rebid(V, two, three)
     shows five+ {V:name}, or four of them with a singleton; 22+ HCP
     why   The suit opener actually holds. Four is enough only on a 4-4-4-1, where
           there is no five-card suit to name and no balanced hand to show.
+    forcing forcing
   3{V}  {V} 5+ | {V} 4, short <=1, C<=4, D<=4, H<=4, S<=4   priority {three}
     shows five+ {V:name}, or four with a singleton; 22+ HCP
     why   The same hand one level higher, for when responder's reply has taken the
           cheap level away. Every two-level rule outranks every three-level one, so
           the cheaper call is always preferred where it is still legal.
+    forcing forcing
 
 # Opener's rebids, as a block: the same whether or not they have bid over the
 # answer. SAYC: calls keep their meaning over an intervening bid.
@@ -284,8 +293,18 @@ on responder, partner-opened preempt as T, our-first-turn, uncontested
     why   With a singleton or void in a seven-card suit there is no fit, so the
           preempt's length is useless in a suit contract. 17 opposite a long
           running suit is the one hand where notrump is still the better game.
-  pass  hcp <=16   priority -1
-    else
+  # Over a four-level preempt the cheap game calls above are gone: slam by
+  # count, or five of the minor.
+  4NT  team-sp 33+   priority 4   agree {T}   if level 4   @blackwood
+    shows slam values; asks for aces
+    why   Opener's eight trumps and this hand make slam possible unless two
+          aces are missing.
+    forcing forcing
+    asking blackwood
+  5{T}  sp 16+, {T} 2+   priority 3   agree {T}   if {T} < H, level 4
+    shows a fit and game values
+    why   Eleven tricks with opener's eight trumps and this hand's values.
+  pass  priority -1   else
     shows no reason to move
     why   The preempt has set the level. Opener has told the whole story.
 

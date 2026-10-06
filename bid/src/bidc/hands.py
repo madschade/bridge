@@ -79,6 +79,10 @@ class HandClass:
     def longest(self) -> int:
         return max(self.shape)
 
+    @property
+    def doubletons(self) -> int:
+        return sum(1 for n in self.shape if n == 2)
+
     def length_points(self) -> int:
         """+1 per card past four in any suit (long-hand valuation)."""
         return sum(n - 4 for n in self.shape if n > 4)
@@ -87,13 +91,20 @@ class HandClass:
         return self.hcp + self.length_points()
 
     def short_suit_points(self, trump: str) -> int:
-        """Dummy points: doubleton 1, singleton 3, void 5, trump excluded."""
-        pts = 0
+        """Dummy points for shortness outside the trump suit. A short suit is
+        worth what the trumps can ruff there: with four or more trumps a void 5,
+        a singleton 3, a doubleton 1; with only three, 3/2/1; with two or fewer
+        nothing, since there is no fit to ruff with."""
         ti = SUIT_INDEX[trump]
+        trumps = self.shape[ti]
+        if trumps <= 2:
+            return 0
+        scale = (5, 3, 1) if trumps >= 4 else (3, 2, 1)
+        pts = 0
         for i, n in enumerate(self.shape):
             if i == ti:
                 continue
-            pts += (5, 3, 1)[n] if n <= 2 else 0
+            pts += scale[n] if n <= 2 else 0
         return pts
 
     def support_points(self, trump: str) -> int:
