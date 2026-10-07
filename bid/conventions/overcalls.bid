@@ -235,7 +235,7 @@ ladder nt-overcall(V, one, two)
 # come in did so at its first chance; coming in later is balancing, which happens
 # in the pass-out seat (below, not yet written); and lead-directing doubles of
 # artificial bids are not part of SAYC. A defender with a fit for partner is not
-# here: "Competing for the part-score" (85-competitive.bid) answers that.
+# here: "Competing for the part-score" (competing-over-our-opening.bid) answers that.
 #
 # `fallback`: a general principle, so anything specific — the defenders' own
 # game, competing with a fit — outranks it.

@@ -178,7 +178,7 @@ on anyone, no-fit, partner-bid notrump, invitational, below-game, we-own-contrac
 # auction is still below game, with no specific agreement for the position.
 # SAYC says only that such auctions are natural; these are the natural moves.
 # Every call below game keeps the force, so neither hand can stop short; once
-# game is reached, the "at game" sets (70-responder-rebid.bid, 95-slam.bid)
+# game is reached, the "at game" sets (responder-rebid.bid, slam.bid)
 # decide whether to go on. Not when they have doubled: then the question is the
 # double.
 

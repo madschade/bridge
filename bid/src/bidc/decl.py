@@ -478,16 +478,84 @@ def parse_rule_body(
 
 
 def parse_program(forests: list[list[Node]]) -> Program:
+    """Every declaration, then every `replace`, so a replacement finds what it
+    replaces whichever file declares it."""
     program = Program()
+    replacements: list[Node] = []
     for nodes in forests:
         for node in nodes:
-            _parse_decl(node, program)
+            if node.head == "replace":
+                replacements.append(node)
+            else:
+                _parse_decl(node, program)
+    replaced: dict[tuple[str, str], Loc] = {}
+    for node in replacements:
+        _parse_replace(node, program, replaced)
     return program
+
+
+def _guard_key(guard: str) -> str:
+    return ", ".join(c.strip() for c in guard.split(","))
+
+
+def _parse_replace(node: Node, program: Program, replaced: dict[tuple[str, str], Loc]) -> None:
+    """`replace <declaration>`: swap an imported declaration for this one, in
+    its place. What it replaces must exist, so a renamed module cannot leave a
+    replacement that silently overrides nothing."""
+    inner = Node(text=node.rest, loc=node.loc, indent=node.indent, children=node.children)
+    kind, rest = inner.head, inner.rest
+    match kind:
+        case "def":
+            name = rest.partition(" ")[0]
+            exists = name in program.defs
+        case "ladder" | "block":
+            name = parse_signature(rest, node.loc)[0] if rest else ""
+            exists = name in program.blocks and program.blocks[name].kind == kind
+        case "on":
+            name = _guard_key(rest)
+            exists = any(_guard_key(s.guard) == name for s in program.situations)
+        case "open":
+            name = ""
+            exists = program.root is not None
+        case _:
+            raise node.error(
+                f"cannot replace {kind or 'nothing'!r}",
+                "replace def <name>, ladder <name>, block <name>, on <guard>, or open",
+            )
+    target = f"{kind} {name}".strip()
+    if not exists:
+        raise node.error(f"`replace {target}`: there is no {target} to replace")
+    if (kind, name) in replaced:
+        raise node.error(f"{target} is already replaced at {replaced[kind, name]}")
+    replaced[kind, name] = node.loc
+
+    match kind:
+        case "def":
+            del program.defs[name]
+            _parse_decl(inner, program)
+        case "ladder" | "block":
+            del program.blocks[name]
+            _parse_decl(inner, program)
+        case "on":
+            # Rebuilt in the same slot, so the order situations are read in
+            # does not change.
+            i = next(i for i, s in enumerate(program.situations) if _guard_key(s.guard) == name)
+            del program.situations[i]
+            _parse_decl(inner, program)
+            program.situations.insert(i, program.situations.pop())
+        case "open":
+            program.root = None
+            _parse_decl(inner, program)
 
 
 def _parse_decl(node: Node, program: Program) -> None:
     head, rest = node.head, node.rest
     match head:
+        case "import":
+            # Read by the loader (`cli.read_sources`), which adds each module's
+            # declarations to the program.
+            pass
+
         case "system":
             program.system_id = rest or program.system_id
             for c in node.children:
@@ -514,7 +582,10 @@ def _parse_decl(node: Node, program: Program) -> None:
                     "        or put the constraint on the following indented lines",
                 )
             if name in program.defs:
-                raise node.error(f"{name!r} is already defined")
+                raise node.error(
+                    f"{name!r} is already defined at {program.def_locs[name]}",
+                    f"to override an imported one, write `replace def {name} ...`",
+                )
             program.defs[name] = body
             program.def_locs[name] = node.loc
 
@@ -522,7 +593,10 @@ def _parse_decl(node: Node, program: Program) -> None:
             name, params = parse_signature(rest, node.loc)
             rules, cover, domain, trump, fallback = parse_rule_body(node.children, program)
             if name in program.blocks:
-                raise node.error(f"{head} {name!r} is already declared")
+                raise node.error(
+                    f"{head} {name!r} is already declared at {program.blocks[name].loc}",
+                    f"to override an imported one, write `replace {head} {name}(...)`",
+                )
             program.blocks[name] = RuleSet(
                 name=name,
                 params=params,
@@ -557,6 +631,12 @@ def _parse_decl(node: Node, program: Program) -> None:
                     "`on` needs a situation",
                     "e.g. on responder, partner-opened 1-major as M, uncontested",
                 )
+            for other in program.situations:
+                if _guard_key(other.guard) == _guard_key(rest):
+                    raise node.error(
+                        f"this situation is already described at {other.loc}",
+                        "to override an imported one, write `replace on ...`",
+                    )
             rules, cover, domain, trump, fallback = parse_rule_body(node.children, program)
             program.situations.append(
                 RuleSet(
@@ -576,5 +656,5 @@ def _parse_decl(node: Node, program: Program) -> None:
         case _:
             raise node.error(
                 f"unknown declaration {head!r}",
-                "declarations: system def ladder block on open",
+                "declarations: system import def ladder block on open replace",
             )

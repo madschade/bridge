@@ -62,6 +62,29 @@ Every position has a rule, and every agreement the booklet states is checked
   calls** keep their unpassed meanings. The booklet leaves both to judgement
   ("normally", "may open lighter"); stated in the source and the README.
 
+## bid — the 2/1 system
+
+`systems/two-over-one` is SAYC's chapters with a game-forcing two-over-one and a
+forcing 1NT response to a major. Where it still plays SAYC and most 2/1
+partnerships do not:
+
+- **Jump shifts are strong** (19+). Most 2/1 partnerships play them weak, or
+  fit-showing.
+- **Inside the game force, opener's rebid uses SAYC's strength bands**: the jump
+  rebid of opener's suit shows 17+, 2NT a minimum balanced hand. 2/1 usually
+  plays "fast arrival" (1S 2C 4S is the weakest hand) and 2NT as 12-14 or 18-19.
+- **The forcing 1NT is fully forcing.** Semi-forcing (a balanced minimum may
+  pass) is a common alternative; a system option, not a fix.
+- **A three-card limit raise goes straight to 3M** (SAYC: 3+). In 2/1 it is
+  often bid through the forcing 1NT, leaving 3M for four trumps.
+- **The shared chapters' prose cites SAYC** ("SAYC: three of a suit already bid
+  invites"), and 2/1 inherits it word for word. True of where the agreement
+  comes from, but it reads oddly in a 2/1 export.
+- **Conformance cases for shared chapters** live in each system, so an agreement
+  both systems play is checked only in SAYC's suite. A module could carry cases
+  every importing system runs, once there are cases written to hold for any
+  range of opening.
+
 ## play — card-play strategies
 
 - **Bidding inferences in imagined deals.** `imagining` deals the unseen cards

@@ -58,23 +58,13 @@ on responder, partner-opened 1-minor as m, other-minor as o, our-first-turn, unc
     why   Invitational, with the five clubs a 1C raise needs.
     forcing invitational
 
-  2{o}  hcp 11+, {o} 4+, {o}>{m}, H<=3, S<=3 | hcp 18+, {o} 3+, H<=3, S<=3 | hcp 18+, {o} 2, H<=2, S<=2   priority 2   if {m} == D
-    shows 11+ HCP; four+ {o:name}
-    why   A new minor at the two level: real values and real length, since it
-          commits the partnership past 1NT. Preferred to raising opener's minor
-          — it is one level cheaper and keeps 3NT in reach.
-    forcing forcing
-    sets two-over-one
+  use minor-two-over-one(m={m}, o={o})
 
   5{m}  hcp 18+, {m} 7+, {o} <=1, H<=2, S<=2   priority 1   agree {m}
     shows 18+ HCP; seven+ {m:name}; nothing else to show
     why   No side suit even three long to temporize in: bid the game in the long
           fit at once.
-  1NT  hcp 6-10   priority 1
-    shows 6-10 HCP
-    denies a four-card major
-    why   No major to show and not enough to force. 1NT keeps the auction low
-          and lets opener pass with a minimum.
+  use minor-1nt-response({m})
 
   2NT  hcp 13-15   priority 1
     shows 13-15 HCP
@@ -94,3 +84,20 @@ on responder, partner-opened 1-minor as m, other-minor as o, our-first-turn, unc
   pass  hcp <=5   priority -1
     shows fewer than six HCP
     why   Opener may be minimum. Below six there is nothing to look for.
+
+# 1D 2C, and the 1NT response: the two calls a two-over-one system changes.
+block minor-two-over-one(m, o)
+  2{o}  hcp 11+, {o} 4+, {o}>{m}, H<=3, S<=3 | hcp 18+, {o} 3+, H<=3, S<=3 | hcp 18+, {o} 2, H<=2, S<=2   priority 2   if {m} == D
+    shows 11+ HCP; four+ {o:name}
+    why   A new minor at the two level: real values and real length, since it
+          commits the partnership past 1NT. Preferred to raising opener's minor
+          — it is one level cheaper and keeps 3NT in reach.
+    forcing forcing
+    sets two-over-one
+
+block minor-1nt-response(m)
+  1NT  hcp 6-10   priority 1
+    shows 6-10 HCP
+    denies a four-card major
+    why   No major to show and not enough to force. 1NT keeps the auction low
+          and lets opener pass with a minimum.

@@ -165,7 +165,7 @@ ladder free-bid(O, T)
 # --- opener, when they overcall at the three level or higher ------------------
 # Partner responded and the opponents have come in above the two level, where
 # the rebid structure's cheapest-bid patterns no longer land on their calls
-# (60-opener-rebid.bid). SAYC: bids keep their meanings over an intervening bid,
+# (opener-rebid.bid). SAYC: bids keep their meanings over an intervening bid,
 # and a cuebid of their suit shows game values without a clear direction. The
 # overcall has released opener from bidding, so pass is the minimum.
 ladder opener-high-suit(V, O, R, p)
@@ -709,7 +709,7 @@ on opener, we-opened 1-suit as O, our-calls 2, we-doubled, partner-bid suit as R
 # wins wherever a fit is agreed.
 
 # A competitive decision is made once, and again only when partner has bid since
-# — new information (as in 87-competing-no-fit.bid). The raises
+# — new information (as in competing-no-fit.bid). The raises
 # limit themselves anyway, going only as high as the trumps allow; it is the
 # repeated doubles this stops.
 block compete-in-our-fit(F)

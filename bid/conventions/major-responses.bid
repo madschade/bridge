@@ -63,6 +63,16 @@ on responder, partner-opened 1-major as M, other-major as X, our-first-turn, unc
 
   use strong-jump-shifts({M})
 
+  use major-1nt-response({M})
+
+  pass  hcp <=5   priority -1
+    else
+    shows fewer than six HCP
+    why   Opener may have as few as eleven. With fewer than six there is no
+          game, and bidding only helps the opponents place the contract.
+
+# The 1NT response: not forcing here; a two-over-one system makes it forcing.
+block major-1nt-response(M)
   1NT  hcp 6-10, {M} <=2   priority 1
     shows 6-10 HCP
     denies three-card {M:name} support
@@ -70,12 +80,6 @@ on responder, partner-opened 1-major as M, other-major as X, our-first-turn, unc
           balanced hand — just "I have something, but not a fit, and not enough
           to introduce a suit at the two level". Any shape qualifies, which is
           what makes it the floor of the structure. Not forcing.
-
-  pass  hcp <=5   priority -1
-    else
-    shows fewer than six HCP
-    why   Opener may have as few as eleven. With fewer than six there is no
-          game, and bidding only helps the opponents place the contract.
 
 # A two-level new suit shows 11+ HCP and four+ cards in a minor; a major bid at
 # the two level (2H over 1S) promises five. `{M} <=3` rather than <=2: with four

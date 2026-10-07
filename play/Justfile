@@ -25,11 +25,11 @@ editor-uninstall editor="vscode":
 check:
     uv run playc check
 
-# Compile and write out/<strategy>/: strategy.json and conformance.json
+# Compile and write out/<strategy>/ (strategy.json, conformance.json) and out/ts/ (the TypeScript)
 build:
     uv run playc build
 
-# Check this runtime against the conformance cases in out/
+# Check the Python runtime and the compiled TypeScript against the conformance cases in out/
 conform:
     uv run playc conform
 

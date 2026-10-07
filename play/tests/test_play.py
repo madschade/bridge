@@ -9,11 +9,13 @@ from __future__ import annotations
 
 import json
 import re
+import shutil
+import subprocess
 from pathlib import Path
 
 import pytest
 
-from playc import facts
+from playc import facts, tsgen
 from playc.cards import SEATS, parse_deal, random_deal
 from playc.compile import Compiled, cells, check, compile_strategy, discover, resolve, to_json
 from playc.conformance import generate, verify
@@ -452,6 +454,96 @@ def test_conformance_round_trips(sid):
     b = shipped(sid)
     cases = json.loads(json.dumps(generate(b, deals=2, per_deal=3)))
     assert cases["cases"] and not verify(b, cases)
+
+
+# --- the compiled TypeScript ----------------------------------------------------
+
+#: Whole hands each strategy plays in both runtimes: double-dummy is slow in
+#: Python, so it plays one.
+HANDS = {"random": 3, "beginner": 3, "basic": 3, "rollout": 2, "double-dummy": 1}
+CONTRACTS = ["3N", "4S", "2H", "6D", "1C"]
+
+needs_node = pytest.mark.skipif(shutil.which("node") is None, reason="node is not on PATH")
+
+
+@pytest.fixture(scope="module")
+def compiled_ts(tmp_path_factory) -> Path:
+    out = tmp_path_factory.mktemp("out")
+    modules = {}
+    for sid in discover(STRATEGIES):
+        c = compile_strategy(STRATEGIES, sid)
+        for other, strategy in c.library.items():
+            modules.setdefault(other, Compiled(strategy, c.library))
+    tsgen.write(out, modules, fresh=True)
+    return out / "ts"
+
+
+def _python_hands(sid: str, n: int) -> list[list[str]]:
+    b = shipped(sid)
+    hands = []
+    for i in range(n):
+        rng = Rng(i)
+        table = Table(random_deal(rng), Contract.parse(CONTRACTS[i % len(CONTRACTS)], SEATS[i % 4]))
+        seats = {s: BotSeat(b, rng.fork()) for s in SEATS}
+        hands.append(play_out(table, seats).plays)
+    return hands
+
+
+@needs_node
+@pytest.mark.parametrize("sid", list(HANDS))
+def test_typescript_plays_whole_hands_card_for_card(sid, compiled_ts):
+    """Conformance checks single turns; this plays every card of whole hands,
+    look-aheads and imagined deals included, and the two runtimes must agree
+    on every one."""
+    script = compiled_ts / f"hands-{sid}.ts"
+    script.write_text(
+        f"""
+import {{ Contract, Rng, SEATS, Table, playOut, randomDeal }} from './runtime.ts'
+import {{ strategies }} from './index.ts'
+const s = strategies[{json.dumps(sid)}]
+const contracts = {json.dumps(CONTRACTS)}
+const hands = []
+for (let i = 0; i < {HANDS[sid]}; i++) {{
+  const rng = new Rng(i)
+  const c = contracts[i % contracts.length]
+  const table = new Table(randomDeal(rng), new Contract(+c[0], c[1], SEATS[i % 4]))
+  const seats = {{}}
+  for (const seat of SEATS) seats[seat] = {{ strategy: s, rng: rng.fork() }}
+  hands.push(playOut(table, seats).plays)
+}}
+console.log(JSON.stringify(hands))
+"""
+    )
+    run = subprocess.run(["node", str(script)], capture_output=True, text=True, check=False)
+    assert run.returncode == 0, run.stderr
+    assert json.loads(run.stdout) == _python_hands(sid, HANDS[sid])
+
+
+@needs_node
+def test_every_expression_form_means_the_same_in_typescript(tmp_path):
+    """A strategy using every form of expression, compiled to TypeScript and
+    held to conformance cases the Python runtime generates."""
+    src = """strategy every
+on any
+  play lowest (legal not-in trumps except (hand in suit-of (highest trick))) when not partner-winning, count (possible lho in led) >= 1, rank (highest (theirs masters)) < 14, tricks-needed - tricks-for-us != 0, no (dummy above (played below trick))
+  play 2nd highest legal in longest when opponents-winning, any (unseen honours), trick <= 8
+  play legal minimizing rank it * 2 - count (hand heading 2) + tricks-left when any (legal winning)
+  play highest legal in shortest-side when tricks-for-them > 2
+  play lowest legal else
+"""
+    s = strategy(src)
+    errs = [d for d in check(s) if d.level == "error"]
+    assert not errs, errs
+    compiled = Compiled(s, {s.id: s})
+    cases = generate(Bot(to_json(compiled)), deals=20, per_deal=6)
+    (tmp_path / "every").mkdir()
+    (tmp_path / "every" / "conformance.json").write_text(json.dumps(cases, indent=1))
+    tsgen.write(tmp_path, {s.id: compiled}, fresh=True)
+    run = subprocess.run(
+        ["node", str(tsgen.CONFORM), str(tmp_path)], capture_output=True, text=True, check=False
+    )
+    assert run.returncode == 0, run.stdout + run.stderr
+    assert "PASS  every (ts)" in run.stdout
 
 
 # --- the editor grammar ------------------------------------------------------

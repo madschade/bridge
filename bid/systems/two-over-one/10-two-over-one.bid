@@ -1,0 +1,159 @@
+# ===========================================================================
+# What 2/1 plays differently from SAYC
+# ===========================================================================
+# Two agreements, and what follows from them:
+#
+#   a two-over-one response forces to game   1H 2C, 1S 2H, 1D 2C: 12+ HCP
+#   the 1NT response to a major is forcing    6-12 HCP: every hand too weak for
+#                                             a game force and without a fit
+#
+# The game force does the rest. It binds the partnership until game is bid, so
+# opener's rebid is SAYC's rebid over a forcing response, and the later rounds
+# are the game-forcing sections of placing-the-contract.bid.
+
+# --- the two-over-one ------------------------------------------------------
+# `M` is opener's major. The suits and their lengths are SAYC's; the strength is
+# an opening hand, and the force is to game.
+replace ladder two-level-new-suit(M)
+  2C  hcp 12+, C 4+, {M} <=3, C>=D, C>=H   priority 2   if C != {M}
+    shows 12+ HCP; four+ clubs; game-forcing
+    why   The two-over-one: an opening hand opposite an opening hand is a game,
+          so the response says so at once. With game settled, neither hand
+          needs to jump to show strength, and the auction stays low enough to
+          find the right strain and look for slam.
+    forcing game-forcing
+  2D  hcp 12+, D 4+, {M} <=3, D>C, D>=H   priority 2   if D != {M}
+    shows 12+ HCP; four+ diamonds; game-forcing
+    forcing game-forcing
+  2H  hcp 12+, H 5+, {M} <=3, H>C, H>D   priority 2   if H != {M}
+    shows 12+ HCP; five+ hearts; game-forcing
+    forcing game-forcing
+
+# Over 1D, 2C is the two-over-one. The strong hands without a club suit still
+# temporize in it, as in SAYC: the bid now forces to game, which they want.
+replace block minor-two-over-one(m, o)
+  2{o}  hcp 12+, {o} 4+, {o}>{m}, H<=3, S<=3 | hcp 18+, {o} 3+, H<=3, S<=3 | hcp 18+, {o} 2, H<=2, S<=2   priority 2   if {m} == D
+    shows 12+ HCP; four+ {o:name}; game-forcing
+    why   The two-over-one over a minor: game values and real clubs. It
+          commits the partnership to game, so the auction below it is free for
+          finding the strain.
+    forcing game-forcing
+
+# --- the forcing notrump ---------------------------------------------------
+# Every hand that cannot force to game, has no fit, and has no one-level suit
+# to show. Opener may not pass it.
+replace block major-1nt-response(M)
+  1NT  hcp 6-12, {M} <=2   priority 1
+    shows 6-12 HCP; forcing
+    denies three-card {M:name} support
+    why   The forcing notrump. A two-level suit now promises game, so every
+          hand short of that without a fit starts here: a weak hand, an
+          invitation in notrump, a long suit to play or to invite in. Opener
+          must bid again, and responder's next call says which it was.
+    forcing forcing
+
+# Over 1D an 11-count with clubs has no 2C to bid: 1NT takes it. Two rules, one
+# call: the guards cannot both hold.
+replace block minor-1nt-response(m)
+  1NT  hcp 6-10   priority 1   if {m} == C
+    shows 6-10 HCP
+    denies a four-card major
+    why   No major to show and not enough to force. 1NT keeps the auction low
+          and lets opener pass with a minimum.
+  1NT  hcp 6-11   priority 1   if {m} == D
+    shows 6-11 HCP
+    denies a four-card major
+    why   No major to show and not enough for game: 2C would force to it. 1NT
+          keeps the auction low and lets opener pass with a minimum.
+
+# --- opener, over the forcing notrump --------------------------------------
+# Opener must bid. With nothing to say a three-card minor is the bid: the lower
+# one with three of each, clubs. Over a minor the 1NT response does not force,
+# and opener rebids as in SAYC.
+on opener, we-opened 1-major as O, our-calls 1, partner-bid 1NT, forcing, no-intervening-bid
+  cover
+  2NT  hcp 18-19, balanced   priority 20
+    shows 18-19 HCP; balanced
+    why   Too strong to open 1NT and too weak for 2NT. Responder bids game with
+          the top of the forcing notrump's range.
+    forcing invitational
+  4{O}  {O} 7+, hcp 17+ | {O} 6+, hcp 19+   priority 16
+    shows a long {O:name} suit; game values
+    why   Game opposite six points: a long suit and the strength to play
+          there.
+  3{O}  {O} 6+, hcp 17-18   priority 15
+    shows six+ {O:name}; 17-18 HCP
+    why   A long suit and extra values. Invitational, since responder may hold
+          as little as six.
+    forcing invitational
+  2{O}  {O} 6+, hcp <=16   priority 15
+    shows six+ {O:name}; a minimum
+    why   A sixth trump, and nothing extra.
+  use rebid-over-1nt(V=S, O={O}, low=5, rev=9, js=14)
+  use rebid-over-1nt(V=H, O={O}, low=4, rev=8, js=13)
+  # The minors are below any major, so they are never a reverse: a jump shift,
+  # or the cheapest bid, which here may be a three-card suit.
+  ^^D  hcp 19+, D 4+   priority 12
+    shows four+ diamonds; 19+ HCP
+    why   The jump shift: game is certain even opposite six.
+    forcing game-forcing
+  ^^C  hcp 19+, C 4+   priority 11
+    shows four+ clubs; 19+ HCP
+    why   The jump shift: game is certain even opposite six.
+    forcing game-forcing
+  2D  hcp <=18, D 4+ | hcp <=18, D 3, C<=2   priority 3
+    shows four+ diamonds, or three with fewer clubs
+    why   The forcing notrump has to be answered. A second suit if there is
+          one; otherwise three diamonds is the cheapest true thing to say.
+  2C  priority -1   else
+    shows nothing else to say; usually three+ clubs
+    why   The forcing notrump has to be answered. Clubs with four of them, or
+          with three of each minor, and on the rare hand with no three-card
+          minor and no second suit to show.
+
+# --- responder, after the forcing notrump and opener's minimum rebid --------
+# Opener's 2m may be three cards, and responder may hold an invitation, so this
+# is not SAYC's position after 1NT: `R` is opener's second suit, `V` a new one.
+# Opener's stronger rebids (a reverse, a jump, 2NT) say how high on their own,
+# and the general chapters answer them.
+ladder long-suit-after-1nt(V, O, R, p, jp)
+  ^^{V}  hcp 10-12, {V} 6+   priority {jp}   if {V} != {O}, {V} > {R}
+    shows six+ {V:name}; 10-12 HCP; invitational
+    why   The long suit the two-over-one could not show: invitational, and
+          opener bids game with anything to spare. Only a suit above opener's
+          second one, where the jump is to the three level: below it, the jump
+          would pass 3NT.
+    forcing invitational
+  ^{V}  hcp <=9, {V} 6+, {R} <=2   priority {p}   if {V} != {O}, {V} != {R}
+    shows six+ {V:name}; a weak hand
+    why   A long suit and nothing else: a better place to play than opener's
+          second suit. Opener should pass.
+
+on responder, our-calls 1, partner-opened 1-major as O, we-bid 1NT, partner-bid suit as R, unforced, no-intervening-bid
+  cover
+  use long-suit-after-1nt(V=H, O={O}, R={R}, p=6, jp=11)
+  use long-suit-after-1nt(V=D, O={O}, R={R}, p=5, jp=10)
+  use long-suit-after-1nt(V=C, O={O}, R={R}, p=4, jp=9)
+  ^{R}  hcp 10-12, {R} 5+   priority 8   agree {R}   if {R} < H
+    shows five+ {R:name}; 10-12 HCP; invitational
+    why   Opener's minor may be three cards, so the raise takes five. It
+          invites: 3NT or five of the minor opposite a maximum.
+    forcing invitational
+  ^{R}  sp({R}) 10-12, {R} 4+   priority 8   agree {R}   if {R} == H
+    shows four+ hearts; 10-12 support points; invitational
+    why   Opener's 2H promised four, so four make a fit, and the raise invites
+          game in it.
+    forcing invitational
+  2NT  hcp 11-12   priority 7
+    shows 11-12 HCP; invitational
+    why   The invitation the forcing notrump was hiding. Opener passes a
+          minimum and bids 3NT with more.
+    forcing invitational
+  ^{O}  {O} 2, {R} <=3   priority 3   agree {O}
+    shows a doubleton {O:name}; a weak hand
+    why   Preference. Opener's major is five long and the second suit may be
+          three: five-two is the better trump suit. Not a raise: with three
+          responder would have raised at once.
+  pass  priority -1   else
+    shows a weak hand; content with opener's second suit
+    why   Length in opener's second suit, or nothing better: stop low.

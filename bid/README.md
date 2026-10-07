@@ -2,8 +2,10 @@
 
 A bidding system is written as rules in `.bid` files under `systems/<id>/`.
 `bidc` compiles them into the bidding graph, and **proves** the system is
-complete while doing it. One directory per system, named by the system's id, so
-adding Precision or 2-over-1 means adding a directory.
+complete while doing it. One directory per system, named by the system's id.
+Systems share chapters — Stayman, the slam conventions, competitive bidding —
+by importing them from `conventions/` (see [Modules](#modules)), so a new
+system writes only what it plays differently.
 
 ## Install
 
@@ -72,7 +74,7 @@ shapes × 38 HCP values = **21,280 hand classes**, as bitsets. No solver, no
 sampling, and a failure prints witness hands:
 
 ```
-10-openings.bid:15: error: `cover` fails in root '__root__': 36 of 21280
+conventions/standard-openings.bid:15: error: `cover` fails in root '__root__': 36 of 21280
 reachable hand classes match no call here
      at: (root)
    hint: uncovered examples: 5-4-2-2 15hcp, 5-4-2-2 16hcp, 5-4-2-2 17hcp
@@ -110,6 +112,8 @@ Line-oriented, indentation-structured. Comments are `#`.
 
 ```
 system <id>              metadata: name, summary, max-depth
+import <module>, ...     read conventions/<module>.bid into this system
+replace <declaration>    override an imported def, ladder, block, `on` or `open`
 def <name> <constraint>  a named shorthand
 ladder <name>(params)    a reusable partition of hand space
 block <name>(params)     a reusable set of call rules
@@ -278,6 +282,41 @@ ladder major-raise(M, step)
 The opponents need no rules of their own: they bid the same system, so their
 calls, passes included, come from the same situations.
 
+### Modules
+
+A module is a `.bid` file in `conventions/` that declares no `system`. A system
+imports the modules it plays, and a module imports the ones it builds on:
+
+```
+system two-over-one
+import standard-openings, preempts, major-responses, notrump, slam
+```
+
+Every module is read once however many files import it, and an import cycle is
+an error. What a system and its modules declare is one program, so a module may
+use a `def` it does not declare: the importing system supplies it. That is how
+one notrump module serves any 15-17 or 12-14 system, and why the shared chapters
+are written in partnership totals rather than a fixed opening range.
+
+A name or a situation declared twice is an error. To play something differently
+from an imported module, `replace` it:
+
+```
+replace block major-1nt-response(M)
+  1NT  hcp 6-12, {M} <=2   priority 1
+    forcing forcing
+```
+
+`replace` takes `def`, `ladder`, `block`, `on <guard>` (the guard written as the
+module writes it) and `open`, and stands in for the original wherever that is
+used. What it replaces must exist, so a module that renames something cannot
+leave a replacement silently overriding nothing. Where a system adds to a
+situation rather than replacing it, a more specific `on` does that without
+`replace`: more clauses win.
+
+Conformance cases stay with the system (`systems/<id>/conformance/`): a case
+checks an agreement of that system, wherever its rule is written.
+
 ## Output
 
 `bidc build` writes to `out/<system-id>/`:
@@ -317,10 +356,15 @@ what their call showed.
 
 ### Exporting
 
-`bidc export --to <dir>` writes one system's `bids.json`, `bids.db` and
-`graph.json` into a directory a consumer owns. It refuses to write anything if
-the system does not compile, so the consumer's data is never half-updated, and
-asks before overwriting unless given `--yes`.
+`bidc export --system <id> --to <dir>` writes one system's `bids.json`,
+`bids.db` and `graph.json` into a directory a consumer owns. It refuses to write
+a system that does not compile, so the consumer's data is never half-updated,
+and asks before overwriting unless given `--yes`.
+
+`bidc export --all --to <dir>` writes every system, each into `<dir>/<id>/`,
+and beside them `systems.json`: one `{"id", "name", "summary"}` per system, so a
+consumer can list the systems without reading a graph. It is written only when
+every system exported, so it never names a system whose export failed.
 
 ## The soundness invariant
 
@@ -414,30 +458,37 @@ bid/
 │   ├── parallel.py        the compile across worker processes, split by size
 │   ├── conform.py         a system checked against its specification
 │   └── cli.py             check / build / export / explain / conform / stats / editor
-├── systems/
-│   └── sayc/              ← the bidding system, as rules
-│       ├── 00-system.bid              metadata and shorthands
-│       ├── 10-openings.bid            the openings, with `cover` and `else`
-│       ├── 15-preempts.bid            weak twos and 3-level, one ladder each
-│       ├── 20-responses-major.bid
-│       ├── 30-responses-minor.bid
-│       ├── 40-notrump.bid             Stayman, Jacoby transfers
-│       ├── 50-strong-and-preempts.bid responding to 2C and to preempts
-│       ├── 60-opener-rebid.bid
-│       ├── 65-placing-the-contract.bid  game, invite or stop, at any seat (a `fallback`)
-│       ├── 70-responder-rebid.bid
-│       ├── 80-competitive.bid         coming in over their opening
-│       ├── 85-competitive.bid         when the opponents come in over ours
-│       ├── 90-advancer.bid            partner overcalled or doubled
-│       ├── 92-doubled-contracts.bid   stand, run, or redouble (SOS, to play)
-│       ├── 95-slam.bid                Blackwood, Gerber, the Grand Slam Force (honours as `note`)
-│       └── conformance/               the booklet's agreements, as cases (see Conformance)
+├── systems/               ← the bidding systems: metadata, shorthands, imports
+│   ├── sayc/
+│   │   ├── 00-system.bid              Standard American Yellow Card: SAYC's chapters
+│   │   └── conformance/               the booklet's agreements, as cases (see Conformance)
+│   └── two-over-one/
+│       ├── 00-system.bid              2/1 Game Force: SAYC's chapters…
+│       ├── 10-two-over-one.bid        …and what it replaces in them
+│       └── conformance/
+├── conventions/           ← the chapters systems import (see Modules)
+│   ├── standard-openings.bid          the openings, with `cover` and `else`
+│   ├── preempts.bid                   weak twos and 3-level, one ladder each
+│   ├── major-responses.bid
+│   ├── minor-responses.bid
+│   ├── notrump.bid                    Stayman, Jacoby transfers
+│   ├── strong-2c-and-preempt-responses.bid  responding to 2C and to preempts
+│   ├── opener-rebid.bid
+│   ├── placing-the-contract.bid       game, invite or stop, at any seat (a `fallback`)
+│   ├── responder-rebid.bid
+│   ├── overcalls.bid                  coming in over their opening
+│   ├── competing-over-our-opening.bid when the opponents come in over ours
+│   ├── competing-no-fit.bid           competing once neither side has a fit
+│   ├── advancing.bid                  partner overcalled or doubled
+│   ├── doubled-contracts.bid          stand, run, or redouble (SOS, to play)
+│   └── slam.bid                       Blackwood, Gerber, the Grand Slam Force (honours as `note`)
 ├── editors/vscode/        syntax highlighting for .bid (symlink into ~/.vscode/extensions)
 ├── tests/
 │   ├── fixtures/mini/     a small system the unit tests compile (not SAYC)
 │   ├── test_compiler.py   the proof obligations fire when they should
 │   ├── test_emit.py       the artifacts are valid and agree with each other
 │   ├── test_conform.py    the conformance runner, on the fixture
+│   ├── test_imports.py    `import` and `replace`
 │   └── test_systems.py    integration, opt-in: the real systems as data
 └── out/<id>/              ← compiled artifacts (gitignored)
 ```

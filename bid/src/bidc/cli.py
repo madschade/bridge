@@ -3,13 +3,14 @@
 from __future__ import annotations
 
 import argparse
+import json
 import sys
 from pathlib import Path
 
 from .decl import Program, parse_program
 from .emit import OPPONENT, SYSTEM, fmt_bytes, write_all
 from .expand import Expander, Graph
-from .lines import SourceError, read_file
+from .lines import Node, SourceError, read_file
 
 ROOT = Path(__file__).resolve().parents[2]
 #: One directory per bidding system, `systems/<id>/*.bid`, each compiled to its
@@ -19,8 +20,12 @@ DEFAULT_OUT = ROOT / "out"
 
 RED, YEL, DIM, BOLD, OFF = "\033[31m", "\033[33m", "\033[2m", "\033[1m", "\033[0m"
 
+#: What `export --all` writes beside the systems' directories: their ids, names
+#: and summaries, for a consumer to list them without reading a graph.
+SYSTEMS_INDEX = "systems.json"
+
 #: What `export` writes. Used to warn before overwriting a consumer's directory.
-EXPORTED_FILES = frozenset({"bids.json", "bids.db", "graph.json"})
+EXPORTED_FILES = frozenset({"bids.json", "bids.db", "graph.json", SYSTEMS_INDEX})
 
 
 def _colour(enabled: bool):
@@ -54,7 +59,9 @@ def read_sources(src_dir: Path) -> tuple[Program, list[Path]]:
     if not files:
         raise SourceError(None, f"no .bid files under {src_dir}")
     forests = [read_file(f, src_dir) for f in files]
-    program = parse_program(forests)
+    modules = _read_imports(forests, src_dir)
+    files += [path for path, _ in modules]
+    program = parse_program(forests + [forest for _, forest in modules])
     # The directory name is the system's identity — `out/<id>/` is keyed off
     # it — so a mismatch is a mistake worth catching.
     if program.system_id != src_dir.name:
@@ -65,6 +72,55 @@ def read_sources(src_dir: Path) -> tuple[Program, list[Path]]:
             "rename the directory, or change the `system` declaration to match",
         )
     return program, files
+
+
+def _conventions_dir(src_dir: Path) -> Path | None:
+    """The nearest `conventions/` directory above a system: `bid/conventions/`
+    for `bid/systems/<id>/`."""
+    for parent in src_dir.resolve().parents:
+        if (parent / "conventions").is_dir():
+            return parent / "conventions"
+    return None
+
+
+def _read_imports(forests: list[list[Node]], src_dir: Path) -> list[tuple[Path, list[Node]]]:
+    """Every module the system imports, directly or through another module,
+    each read once. `import stayman` reads `conventions/stayman.bid`."""
+    found: dict[str, tuple[Path, list[Node]]] = {}
+    root = _conventions_dir(src_dir)
+
+    def visit(forest: list[Node], chain: tuple[str, ...]) -> None:
+        for node in forest:
+            if node.head != "import":
+                continue
+            for name in (n.strip() for n in node.rest.split(",")):
+                if not name:
+                    raise node.error("`import` needs a module name", "e.g. import stayman")
+                if name in chain:
+                    cycle = " -> ".join((*chain[chain.index(name) :], name))
+                    raise node.error(f"import cycle: {cycle}")
+                if name in found:
+                    continue
+                path = root / f"{name}.bid" if root else None
+                if path is None or not path.is_file():
+                    have = sorted(p.stem for p in root.glob("*.bid")) if root else []
+                    raise node.error(
+                        f"no module named {name!r}",
+                        f"modules are conventions/<name>.bid; have: {', '.join(have) or 'none'}",
+                    )
+                module = read_file(path, root.parent)
+                for decl in module:
+                    if decl.head == "system":
+                        raise decl.error(
+                            "a module cannot declare a system",
+                            "the importing system's own files carry `system`",
+                        )
+                found[name] = (path, module)
+                visit(module, (*chain, name))
+
+    for forest in forests:
+        visit(forest, ())
+    return list(found.values())
 
 
 #: Worker processes for a compile; None means one per CPU. Set by `--jobs`.
@@ -192,36 +248,78 @@ def _one_system(args) -> Path:
 
 
 def cmd_export(args) -> int:
-    """Write one system's artifacts into a directory a consumer owns.
+    """Write one system's artifacts into a directory a consumer owns, or with
+    `--all` every system's, each into `<dir>/<id>/`, beside a `systems.json`
+    that lists them.
 
     Separate from `build` because the destination is someone else's tree, and
     that path has nothing to do with where this compiler lives.
 
-    Refuses to write anything if the system does not compile, since a
-    half-updated data directory is worse than a stale one.
+    Refuses to write a system that does not compile, since a half-updated data
+    directory is worse than a stale one. With `--all`, `systems.json` is written
+    only when every system exported, so it never lists one that is missing.
     """
-    src = _one_system(args)
+    root = _export_root(args.to.resolve(), args.create)
+    if not args.all:
+        src = _one_system(args)
+        if not _may_overwrite(root, args):
+            return 1
+        return _export(src, root, args)[0]
+
+    if args.system:
+        raise SourceError(None, "--all and --system are exclusive", "pass one of them")
+    systems = discover_systems(args.src)
+    if not all(_may_overwrite(d, args) for d in [root, *(root / s.name for s in systems)]):
+        return 1
+    worst, index = 0, []
+    for src in systems:
+        _label(src, True, not args.no_colour)
+        code, program = _export(src, root / src.name, args)
+        worst = max(worst, code)
+        if program is not None:
+            index.append(
+                {
+                    "id": program.system_id,
+                    "name": program.system_name,
+                    "summary": program.system_summary,
+                }
+            )
+    if len(index) < len(systems):
+        print(f"\nnot writing {root / SYSTEMS_INDEX}: not every system exported")
+        return worst or 1
+    (root / SYSTEMS_INDEX).write_text(json.dumps(index, indent=2) + "\n", encoding="utf-8")
+    print(f"\nwrote {root / SYSTEMS_INDEX}  {len(index)} systems")
+    return worst
+
+
+def _export_root(dest: Path, create: bool) -> Path:
+    if not dest.exists():
+        if not create:
+            raise SourceError(None, f"{dest} does not exist", "create it, or pass --create")
+        dest.mkdir(parents=True)
+    return dest
+
+
+def _may_overwrite(dest: Path, args) -> bool:
+    """Whether `dest` holds no exported files, or the user agreed to replace them."""
+    existing = (
+        sorted(f.name for f in dest.iterdir() if f.name in EXPORTED_FILES) if dest.is_dir() else []
+    )
+    if existing and not args.force and not args.yes:
+        print(f"{dest} already holds: {', '.join(existing)}")
+        print("pass --yes to overwrite (the files are derived; keep the source in git)")
+        return False
+    return True
+
+
+def _export(src: Path, dest: Path, args) -> tuple[int, Program | None]:
+    """Compile one system and write it to `dest`: the exit code, and the program
+    when it was written."""
     program, graph = build(src)
     code = report(graph, colour=not args.no_colour)
     if code and not args.force:
-        print("\nnot exporting (compile errors). --force to export anyway.")
-        return code
-
-    dest = args.to.resolve()
-    if not dest.exists():
-        if not args.create:
-            raise SourceError(
-                None,
-                f"{dest} does not exist",
-                "create it, or pass --create",
-            )
-        dest.mkdir(parents=True)
-
-    existing = sorted(f.name for f in dest.iterdir() if f.name in EXPORTED_FILES)
-    if existing and not args.force and not args.yes:
-        print(f"\n{dest} already holds: {', '.join(existing)}")
-        print("pass --yes to overwrite (the files are derived; keep the source in git)")
-        return 1
+        print(f"\nnot exporting {src.name} (compile errors). --force to export anyway.")
+        return code, None
 
     stats = write_all(graph, program, dest, flat=True, db=not args.no_db, cap=args.cap)
     print(f"\nexported {program.system_id} to {dest}")
@@ -229,7 +327,7 @@ def cmd_export(args) -> int:
     if not args.no_db:
         print(f"  bids.db     {fmt_bytes(stats.bytes_db)}  {stats.db_rows} rows")
     print(f"  graph.json  {fmt_bytes(stats.bytes_graph)}")
-    return code
+    return code, program
 
 
 def cmd_explain(args) -> int:
@@ -537,6 +635,9 @@ def main(argv: list[str] | None = None) -> int:
     x = sub.add_parser("export", help="write a system's artifacts into a consumer's directory")
     x.add_argument("--to", type=Path, required=True, help="destination directory")
     x.add_argument("--system", help="which system, when several are present")
+    x.add_argument(
+        "--all", action="store_true", help="every system, each into <dir>/<id>/, plus systems.json"
+    )
     x.add_argument("--no-db", action="store_true", help="skip the SQLite mirror")
     x.add_argument("--cap", type=int, default=None, help="max flat rows (default: no cap)")
     x.add_argument("--create", action="store_true", help="create the directory")

@@ -410,7 +410,7 @@ on advancer, partner-bid suit as P, our-calls 0, they-own-contract, they-forcing
 # a fresh decision of its own): game when it is certain, counted from partner's
 # minimum, or pass. Partner chose the strain and the level. As with a fit (below),
 # this is the wide-range case; where partner's range is narrow, or partner
-# invited, the placing chapter (65-placing-the-contract.bid) answers instead.
+# invited, the placing chapter (placing-the-contract.bid) answers instead.
 
 on anyone, no-fit, partner-contract, partner-bid suit as P, unforced, undoubled, partner-range >=8, contested
   fallback
@@ -433,7 +433,7 @@ on anyone, no-fit, partner-contract, partner-bid suit as P, unforced, undoubled,
 # The same with a fit already agreed: partner competed in it, or chose another
 # contract over it. Game in the fit when certain, as above; partner's own choice
 # of strain is never corrected. Where partner's range is narrow (seven points or
-# less) the placing chapter (65-placing-the-contract.bid) can count better than
+# less) the placing chapter (placing-the-contract.bid) can count better than
 # "certain game or pass", and invite; this is the wide-range case.
 on anyone, fit as F, partner-contract, partner-bid suit as P, unforced, undoubled, partner-range >=8, contested
   fallback
@@ -453,7 +453,7 @@ on anyone, fit as F, partner-contract, partner-bid suit as P, unforced, undouble
 # --- a seat that has only passed ----------------------------------------------
 # Any seat — opener's partner, a defender, an advancer — that has only passed
 # while the opponents bid: it declined its chances, and stays out. More specific
-# than the defenders' own rule (80-competitive.bid), which also passes, so the
+# than the defenders' own rule (overcalls.bid), which also passes, so the
 # two never tie.
 on anyone, they-own-contract, our-calls >=1, only-passed, not-forcing, undoubled
   fallback
@@ -485,7 +485,7 @@ on anyone, they-own-contract, they-forcing, our-calls >=1, not partner-bid-since
 # --- the decision is made -------------------------------------------------------
 # The other half of "decide once": a seat that has competed, with nothing new
 # from partner since, passes. Least specific of all, so any competing rule that
-# applies wins. (85-competitive.bid has the same for an agreed fit.)
+# applies wins. (competing-over-our-opening.bid has the same for an agreed fit.)
 on anyone, they-own-contract, we-have-acted, competed >=1, our-calls >=1, not-forcing
   fallback
   cover

@@ -4,10 +4,12 @@ from __future__ import annotations
 
 import argparse
 import json
+import shutil
+import subprocess
 import sys
 from pathlib import Path
 
-from . import editor
+from . import editor, tsgen
 from .cards import SEATS, hand_pbn, partner, random_deal
 from .compile import Compiled, compile_strategy, discover, to_json
 from .conformance import generate, verify
@@ -49,6 +51,9 @@ def cmd_check(args) -> int:
 
 def cmd_build(args) -> int:
     code = 0
+    #: Every strategy built, and every one their look-aheads reach, for the
+    #: TypeScript modules: a module imports the ones it looks ahead with.
+    modules: dict[str, Compiled] = {}
     for sid in _ids(args):
         compiled = _compile(args.src, sid)
         if compiled.errors:
@@ -62,20 +67,37 @@ def cmd_build(args) -> int:
         cases = generate(Bot(data), seed=args.seed)
         (out / "conformance.json").write_text(json.dumps(cases, indent=1) + "\n")
         print(f"wrote {out}/: strategy.json, conformance.json ({len(cases['cases'])} cases)")
+        for other, strategy in compiled.library.items():
+            modules.setdefault(other, Compiled(strategy, compiled.library))
+    if modules:
+        ts = tsgen.write(args.out, modules, fresh=not args.strategy)
+        print(f"wrote {args.out / 'ts'}/: runtime.ts, index.ts, {len(ts) - 2} strategy module(s)")
     return code
 
 
 def cmd_conform(args) -> int:
     code = 0
-    for d in sorted(p for p in args.out.iterdir() if (p / "conformance.json").exists()):
-        if args.strategy and d.name != args.strategy:
-            continue
-        bot = Bot(json.loads((d / "strategy.json").read_text()))
-        problems = verify(bot, json.loads((d / "conformance.json").read_text()))
-        for p in problems:
-            print(f"  {p}")
-        print(f"{'FAIL' if problems else 'PASS'}  {d.name}: {len(problems)} mismatch(es)")
-        code |= 1 if problems else 0
+    if args.runtime in ("py", "all"):
+        for d in sorted(p for p in args.out.iterdir() if (p / "conformance.json").exists()):
+            if args.strategy and d.name != args.strategy:
+                continue
+            bot = Bot(json.loads((d / "strategy.json").read_text()))
+            problems = verify(bot, json.loads((d / "conformance.json").read_text()))
+            for p in problems:
+                print(f"  {p}")
+            print(f"{'FAIL' if problems else 'PASS'}  {d.name} (py): {len(problems)} mismatch(es)")
+            code |= 1 if problems else 0
+    if args.runtime in ("ts", "all"):
+        node = shutil.which("node")
+        if node is None:
+            print("FAIL  ts: node is not on PATH (22.18+ runs the .ts modules directly)")
+            return 1
+        if not (args.out / "ts" / "index.ts").exists():
+            print(f"FAIL  ts: no compiled modules in {args.out / 'ts'}; run `playc build`")
+            return 1
+        cmd = [node, str(tsgen.CONFORM), str(args.out), *([args.strategy] if args.strategy else [])]
+        sys.stdout.flush()
+        code |= 1 if subprocess.run(cmd, check=False).returncode else 0
     return code
 
 
@@ -158,15 +180,24 @@ def main(argv: list[str] | None = None) -> int:
     c.add_argument("--strict", action="store_true", help="treat warnings as errors")
     c.set_defaults(fn=cmd_check)
 
-    b = sub.add_parser("build", help="write out/<id>/strategy.json and conformance.json")
+    b = sub.add_parser(
+        "build",
+        help="write out/<id>/strategy.json and conformance.json, and the TypeScript in out/ts/",
+    )
     b.add_argument("strategy", nargs="?", help="one strategy; every one when omitted")
     b.add_argument("--out", type=Path, default=DEFAULT_OUT)
     b.add_argument("--seed", type=int, default=1, help="seed for the conformance cases")
     b.set_defaults(fn=cmd_build)
 
-    k = sub.add_parser("conform", help="check this runtime against the built conformance cases")
+    k = sub.add_parser("conform", help="check the runtimes against the built conformance cases")
     k.add_argument("strategy", nargs="?", help="one strategy; every one when omitted")
     k.add_argument("--out", type=Path, default=DEFAULT_OUT)
+    k.add_argument(
+        "--runtime",
+        choices=("py", "ts", "all"),
+        default="all",
+        help="the Python runtime, the compiled TypeScript, or both",
+    )
     k.set_defaults(fn=cmd_conform)
 
     p = sub.add_parser("play", help="play random deals with strategies in the four seats")

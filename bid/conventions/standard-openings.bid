@@ -71,7 +71,7 @@ block openings
   # A weak two is shape, not strength: six cards and not enough to open at the
   # one level. Its priority puts it ahead of pass without having to negate the
   # pass rule.
-  # Higher suit first, and seven cards ahead of six: see 15-preempts.bid.
+  # Higher suit first, and seven cards ahead of six: see preempts.bid.
   use four-level(S, prio=12)
   use four-level(H, prio=11)
   use four-level(D, prio=10)

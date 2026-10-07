@@ -6,9 +6,11 @@ considers, when, how it judges between them, and how far ahead it imagines the
 play. The language supplies facts about the cards, never decisions.
 
 `playc` compiles each strategy to a JSON description that any runtime can
-execute, proves the strategy can never be left without a card, and writes
-conformance cases that hold every runtime to the same behaviour. This package
-also holds the Python runtime and the table that plays the cards.
+execute and to a TypeScript module that runs it as code, proves the strategy
+can never be left without a card, and writes conformance cases that hold every
+runtime to the same behaviour. This package also holds the Python runtime, the
+TypeScript runtime the modules are written against, and the table that plays
+the cards.
 
 A bot is a strategy in a seat.
 
@@ -31,8 +33,8 @@ reinstalling.
 
 ```sh
 just check                  # compile every strategy and report
-just build                  # write out/<id>/strategy.json and conformance.json
-just conform                # check this runtime against out/
+just build                  # write out/<id>/ (JSON, conformance) and out/ts/ (TypeScript)
+just conform                # check both runtimes against out/
 just play basic random 20   # 20 random deals: basic as North-South, random as East-West
 just test
 ```
@@ -269,6 +271,34 @@ not the opening lead: 18 possible combinations. Each is checked.
 |---|---|
 | `strategy.json` | the compiled strategy, `extends` resolved and `def`s expanded |
 | `conformance.json` | fixed turns, and what the strategy must do at each |
+
+and `out/ts/`, the strategies compiled to TypeScript:
+
+| file | what it is |
+|---|---|
+| `<id>.ts` | one strategy as code: `choose(view, rng)` walks its situations and rules as `if`s, each expression written out as calls on the runtime, each look-ahead a direct call of the strategy it names |
+| `runtime.ts` | what the modules are written in: cards, SplitMix64, the table, the facts, choosing and looking ahead. Copied from `src/playc/ts/`, where it is maintained as the twin of the Python runtime |
+| `index.ts` | `strategies`, every module by id |
+
+The modules import each other and the runtime with `.ts` extensions and use
+no TypeScript-only syntax, so Node 22.18+ runs them as they are, and a bundler
+compiles them with `allowImportingTsExtensions`. They avoid BigInt literals, so
+any target from ES2017 up compiles them. A consumer copies `out/ts/` whole and
+never edits it.
+
+```ts
+import { Rng, Table, Contract, randomDeal } from './runtime.ts'
+import { strategies } from './index.ts'
+
+const basic = strategies.basic
+const table = new Table(randomDeal(new Rng(1)), new Contract(4, 'S', 'S'))
+const d = basic.choose(table.view(table.player, basic.visibility), new Rng(2))
+d.card, d.why  // the card, and the rule's reason
+```
+
+`playc conform` runs the conformance cases against both runtimes, the
+TypeScript under `node` (`--runtime py|ts|all`), and the test suite plays whole
+hands in both and requires them to agree card for card.
 
 ### `strategy.json`
 

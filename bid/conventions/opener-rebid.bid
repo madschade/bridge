@@ -5,7 +5,7 @@
 # guard rather than passed in.
 
 # Game, invite or stop opposite a limit bid — and answering an invitation — is
-# the general chapter in 65-placing-the-contract.bid, at every seat.
+# the general chapter in placing-the-contract.bid, at every seat.
 
 # `our-calls 1` on each of these: they answer responder's *first* call. Without
 # it they also fire at opener's third turn, where opener's second call has

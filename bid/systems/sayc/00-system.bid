@@ -11,6 +11,16 @@ system sayc
           weak two-bids, Stayman and Jacoby transfers.
   max-depth 40
 
+# --- the chapters ----------------------------------------------------------
+# Each chapter is a module in conventions/, shared with the systems built on
+# SAYC. The shorthands below are the judgments they rely on.
+
+import standard-openings, preempts
+import major-responses, minor-responses, notrump, strong-2c-and-preempt-responses
+import opener-rebid, responder-rebid, placing-the-contract
+import overcalls, advancing, competing-over-our-opening, competing-no-fit
+import doubled-contracts, slam
+
 # --- shorthands ------------------------------------------------------------
 # `def` names a constraint so a judgment is written once.
 

@@ -8,6 +8,8 @@
     { "include": "#promise-block" },
     { "include": "#prose-block" },
     { "include": "#decl-system" },
+    { "include": "#decl-import" },
+    { "include": "#decl-replace" },
     { "include": "#decl-def" },
     { "include": "#decl-ladder" },
     { "include": "#decl-bare" },
@@ -92,8 +94,26 @@
       }
     },
 
+    "decl-import": {
+      "comment": "`import a, b`: modules in conventions/.",
+      "begin": "^(import)(?=\\s)",
+      "beginCaptures": { "1": { "name": "keyword.control.import.bid" } },
+      "end": "$",
+      "patterns": [
+        { "include": "#comment" },
+        { "match": "[\\w-]+", "name": "entity.name.namespace.bid" },
+        { "match": ",", "name": "punctuation.separator.list.bid" }
+      ]
+    },
+
+    "decl-replace": {
+      "comment": "`replace <declaration>`: the declaration that follows is matched by its own rule.",
+      "match": "^(replace)(?=\\s)",
+      "captures": { "1": { "name": "keyword.control.declaration.bid" } }
+    },
+
     "decl-def": {
-      "match": "^(def)\\s+([\\w-]+)",
+      "match": "(?<=^|^replace\\s)(def)\\s+([\\w-]+)",
       "captures": {
         "1": { "name": "keyword.control.declaration.bid" },
         "2": { "name": "entity.name.function.def.bid" }
@@ -101,7 +121,7 @@
     },
 
     "decl-ladder": {
-      "match": "^(ladder|block)\\s+([\\w-]+)(?:\\s*(\\()([^)]*)(\\)))?",
+      "match": "(?<=^|^replace\\s)(ladder|block)\\s+([\\w-]+)(?:\\s*(\\()([^)]*)(\\)))?",
       "captures": {
         "1": { "name": "keyword.control.declaration.bid" },
         "2": { "name": "entity.name.function.block.bid" },
@@ -117,13 +137,13 @@
     },
 
     "decl-bare": {
-      "match": "^(open)(?![\\w-])",
+      "match": "(?<=^|^replace\\s)(open)(?![\\w-])",
       "captures": { "1": { "name": "keyword.control.declaration.bid" } }
     },
 
     "decl-on": {
       "comment": "A situation guard. Everything on the line is a guard clause.",
-      "begin": "^(on)(?=\\s)",
+      "begin": "(?<=^|^replace\\s)(on)(?=\\s)",
       "beginCaptures": { "1": { "name": "keyword.control.declaration.bid" } },
       "end": "$",
       "name": "meta.guard.bid",

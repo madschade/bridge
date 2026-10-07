@@ -13,7 +13,7 @@
 # `our-calls 1` scopes every one of these to responder's *second* call.
 
 # Game, invite or stop opposite a limit bid — and answering an invitation — is
-# the general chapter in 65-placing-the-contract.bid, at every seat.
+# the general chapter in placing-the-contract.bid, at every seat.
 
 # --- partner placed the contract at game -----------------------------------
 # `at-game` rather than a level, because game is 3NT in notrump, four of a major
@@ -24,7 +24,7 @@
 # nothing, it is still pass — and that covers a game they have doubled too.
 # When they bid *over* our game the contract is theirs, and this does not apply.
 
-# Without a fit (with one, 95-slam.bid answers): slam by count in notrump —
+# Without a fit (with one, slam.bid answers): slam by count in notrump —
 # 4NT over 3NT invites six on a maximum, and 33 or 37 between the hands bid it.
 
 on anyone, unforced, at-game, we-own-contract, undoubled
@@ -50,8 +50,10 @@ on anyone, unforced, at-game, we-own-contract, undoubled
 # than he knows ours.
 
 # `no-fit`: preference and belated support, before any suit is agreed. Once one
-# is (a Jacoby raise, say), what follows belongs to that structure.
-on responder, our-calls 1, partner-opened 1-suit as O, partner-bid suit as O, no-fit, undoubled, no-intervening-bid
+# is (a Jacoby raise, say), what follows belongs to that structure. In a game
+# force pass is no answer: the game-forcing chapter in placing-the-contract.bid
+# answers instead.
+on responder, our-calls 1, partner-opened 1-suit as O, partner-bid suit as O, no-fit, not game-forcing, undoubled, no-intervening-bid
   cover
   trump {O}
   4{O}  sp 13+, {O} 3+   priority 4
@@ -487,7 +489,7 @@ on responder, our-calls 2, partner-opened 2C, no-fit, forcing, no-intervening-bi
           is the strain that does not need one.
 
 # --- responder over opener's reverse ---------------------------------------------
-# Opener's reverse (60-opener-rebid.bid) shows 17+ and forces for one round.
+# Opener's reverse (opener-rebid.bid) shows 17+ and forces for one round.
 # Responder answers it naturally, with game wherever the totals reach it:
 #   a fit for the reverse suit       game with the values, else a raise
 #   game values, no fit               3NT
