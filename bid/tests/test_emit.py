@@ -27,6 +27,7 @@ NODE_ROW_KEYS = {
     "path",
     "call",
     "when",
+    "whenSource",
     "priority",
     "display",
     "promises",
@@ -464,6 +465,7 @@ def test_the_db_has_no_column_the_json_lacks(db_path):
         "instruction",
         "priority",
         "when_json",
+        "when_source",
         "promises_json",
         "denies_json",
     }

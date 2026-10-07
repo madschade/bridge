@@ -110,13 +110,16 @@ on opener, our-calls 1, fit as M, contested
 
 # Sound sharing, which needs every later dispatch to be identical. 2C 2S 3D 3NT
 # and 2C 2NT 3D 3NT differ only in responder's *first* answer, and 3NT narrows
-# both to the same hand (5-9, or 5-15 and 5-9: 5-9 either way). Both answers
-# are above every overcall and share a floor of 5, so the opponents' passes deny
-# the same hands and face the same deck too. Last bids, call counts and every seat's promise agree, so the two
-# share a subtree.
+# both to the same hand (5-9, or 5-15 and 5-9: 5-9 either way). Siblings split
+# the hands between them, so two answers can only converge where what tells
+# them apart is something the model cannot see: 2S's note means it takes none
+# of 2NT's hands for certain, and 2NT still shows 5-15. Both answers are above
+# every overcall and share a floor of 5, so the opponents' passes deny the same
+# hands and face the same deck too. Last bids, call counts and every seat's
+# promise agree, so the two share a subtree.
 on responder, partner-opened 2C, our-first-turn, uncontested
   cover
-  2S  hcp 5-9   priority 2
+  2S  hcp 5-9, note "no ace"   priority 2
     shows a weak hand
     why   Waiting.
   3H  hcp 0-4   priority 1

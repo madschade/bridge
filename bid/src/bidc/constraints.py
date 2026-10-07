@@ -343,6 +343,21 @@ class Constraint:
         object.__setattr__(self, "_mask", bits)
         return bits
 
+    def certain_mask(self) -> int:
+        """The hands this constraint certainly admits.
+
+        `mask` is exact for a term without notes. A note narrows its term in a
+        way the model cannot see — "one ace" — so such a term's mask holds hands
+        it does not really admit, and is left out here.
+        """
+        if not any(t.notes for t in self.terms):
+            return self.mask()
+        bits = 0
+        for t in self.terms:
+            if not t.notes:
+                bits |= _term_mask(t)
+        return bits
+
     def satisfiable(self) -> bool:
         return self.mask() != 0
 

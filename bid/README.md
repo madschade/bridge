@@ -60,7 +60,14 @@ that exact:
 - `cover` — every hand that can be dealt here matches **at least one** call
 - disjointness — at equal priority, **at most one** call matches any hand
 
-Together: exactly one. Both are proved by exhaustive evaluation over the 560
+Together: exactly one. So a rule may be written broadly and leave its
+carve-outs to `priority`: 1D can say `hcp 13-21` and let the higher-priority 1NT
+take the balanced 15-17s. What a call **shows** — what its seat is known to
+hold from then on, which every later position reads — is its rule less the
+hands a higher-priority sibling takes, so the rebids after 1D never have to
+cover a 15-17 balanced hand. A sibling told apart only by a `note` takes
+nothing: the model cannot see the note, so it cannot say which hands are
+gone. Both obligations are proved by exhaustive evaluation over the 560
 shapes × 38 HCP values = **21,280 hand classes**, as bitsets. No solver, no
 sampling, and a failure prints witness hands:
 
@@ -85,6 +92,9 @@ The other obligations:
   *higher-priority* sibling is allowed, because a consumer picks the
   highest-priority match (see [Output](#output)) and would never choose the
   catch-all for such a hand.
+- **chosen** — a rule every hand of which goes to a higher-priority sibling is
+  never made. It gets no node there, and a rule for which that is true
+  everywhere it applies is a warning.
 - **termination** — a leaf must be a finished auction (three passes after a
   bid). Anything else is reported as a gap: a position no situation describes.
   Gaps are a **warning, not an error**, so a green `bidc check` proves every
@@ -283,8 +293,11 @@ calls, passes included, come from the same situations.
 ### Rows
 
 A row of `bids.json` has `path`, `call`, `when`, `display` and `promises`, and
-optionally `denies`, `why`, `followUp`, `conventionId`, `instruction` and
-`priority`. `path` is the auction as `/`-joined segments — `1C`, `3N`, `P`, `X`,
+optionally `whenSource`, `denies`, `why`, `followUp`, `conventionId`,
+`instruction` and `priority`. `whenSource` is the rule's condition as written,
+with parameters filled in (`suit-strength, H<=4, S<=4, (D 4+, D>=C | D 3,
+C<=2)`): `when` is the same condition expanded for a consumer to evaluate, and
+a rule built from `def`s and `|` can expand to many alternatives. `path` is the auction as `/`-joined segments — `1C`, `3N`, `P`, `X`,
 `XX` — and a row's parent is the row at its path minus the last segment.
 
 ### `when`

@@ -89,6 +89,10 @@ class OutNode:
     call: Call
     when: Constraint
     display: str
+    #: The rule's condition as written, after parameter substitution: `when` is
+    #: that condition expanded, which for a rule built from `def`s and `|` can run
+    #: to many alternatives.
+    when_source: str = ""
     promises: list[str] = field(default_factory=list)
     denies: list[str] = field(default_factory=list)
     why: str = ""
@@ -164,6 +168,9 @@ class Expander:
         self.gap_positions: list[str] = []
         #: Each bare `else` rule seen: [rule, call, first path, ever emitted].
         self._else_used: dict = {}
+        #: Each rule that matched somewhere: [rule, call, first path, the
+        #: higher-priority siblings that took its hands, ever made].
+        self._rule_made: dict = {}
         #: Parallel compilation (see `parallel.py`). A job compiles the subtree
         #: below one position: `prefix` is the auction leading to it, followed one
         #: call at a time without compiling the alternatives or re-running the
@@ -271,6 +278,15 @@ class Expander:
             self.graph.diagnostics.append(Diagnostic(WARN, self._gap_report(), hint=""))
         if self.partial:
             self.graph.diagnostics.append(Diagnostic(WARN, self._partial_report(), hint=""))
+        for r, call, path, by, made in self._rule_made.values():
+            if not made:
+                self.warn(
+                    f"{call.segment} is never chosen anywhere it applies: a "
+                    f"higher-priority call ({', '.join(by)}) takes every hand",
+                    r.loc,
+                    path,
+                    "raise its priority, or narrow the sibling",
+                )
         for r, call, path, used in self._else_used.values():
             if not used:
                 self.warn(
@@ -662,20 +678,71 @@ class Expander:
             self._check_else(st, matched, reachable)
             self._check_disjoint(st, matched)
 
+        made = self._chosen(st, matched, holdable)
+
         if st.depth < len(self.prefix):
             # On the way to this job's position, only the prefix call is
             # followed. Filtered here, not earlier: every sibling must still
             # count towards what the catch-all leaves, or the prefix call's
             # meaning — and so its id — would differ from the full compile's.
-            matched = [m for m in matched if m[1].segment == self.prefix[st.depth]]
+            made = [m for m in made if m[1].segment == self.prefix[st.depth]]
 
         # Only the calls the system makes become nodes. A legal call with no rule
         # is not part of the system, so it does not belong in the system's graph.
         where = str(active.loc) if active.loc else ""
-        return [self._emit_system(st, r, c, p, where) for r, c, p in matched]
+        return [self._emit_system(st, r, c, p, chosen, where) for r, c, p, chosen in made]
+
+    def _chosen(
+        self, st: State, matched: list[tuple[CallRule, Call, Constraint]], holdable: int
+    ) -> list[tuple[CallRule, Call, Constraint, int]]:
+        """Each call with the hands that actually choose it.
+
+        A consumer picks the highest-priority match, so a hand a higher-priority
+        sibling claims never makes this call: a 15-17 balanced hand inside 1D's
+        rule opens 1NT. What the call shows partner — what its seat is known to
+        hold from here on — is its rule less those hands. That is what lets a
+        rule be written broadly and leave the carve-outs to `priority`, without
+        the positions after it having to cover hands that cannot reach them.
+
+        Only what a sibling certainly claims is taken. A sibling told apart by a
+        note — Blackwood's "one ace" against "two aces" — matches every hand as
+        far as the model can see, and subtracting that would leave the lower
+        answers showing nothing.
+
+        A call every hand of which a sibling takes is never made here, so like a
+        rule the seat cannot hold, it gets no node. A rule for which that is true everywhere
+        it applies is reported at the end of the run.
+        """
+        prios = [self._priority(r) for r, _, _ in matched]
+        certain = [p.certain_mask() for _, _, p in matched]
+        out = []
+        for i, (r, call, promise) in enumerate(matched):
+            taken = 0
+            for j in range(len(matched)):
+                if prios[j] > prios[i]:
+                    taken |= certain[j]
+            chosen = promise.mask() & ~taken
+            if chosen & holdable:
+                out.append((r, call, promise, chosen))
+                entry = self._rule_made.setdefault(r.loc, [r, call, st.auction.path, [], True])
+                entry[4] = True
+            elif r.loc not in self._rule_made:
+                by = [
+                    c.segment
+                    for j, (_, c, _) in enumerate(matched)
+                    if prios[j] > prios[i] and certain[j] & promise.mask() & holdable
+                ]
+                self._rule_made[r.loc] = [r, call, st.auction.path, by, False]
+        return out
 
     def _emit_system(
-        self, st: State, r: CallRule, call: Call, promise: Constraint, situation_loc: str = ""
+        self,
+        st: State,
+        r: CallRule,
+        call: Call,
+        promise: Constraint,
+        chosen: int,
+        situation_loc: str = "",
     ) -> str:
         node = OutNode(
             id=node_id(st, call),
@@ -683,6 +750,7 @@ class Expander:
             # Emitted at every seat: the constraint is what the call showed,
             # whichever side made it.
             when=promise,
+            when_source=" ".join(r.when.split()),
             display=r.alias or call.display,
             promises=list(r.shows),
             denies=list(r.denies),
@@ -699,7 +767,9 @@ class Expander:
 
         nxt = st.after(
             call,
-            promise,
+            # The rule's terms, for reading; the hands that choose it, for what
+            # the seat has shown (see `_chosen`).
+            Constraint(promise.terms, chosen),
             agreed_trump=(r.agree.upper() or None),
             shows_suit=self._shows_suit(call, promise),
             force=(r.force or Force.NONE),

@@ -38,7 +38,8 @@ def test_compiled_prose_is_never_truncated(system):
     bad = [
         (n.sample_path, n.why[-40:])
         for n in graph.nodes.values()
-        if n.why and not n.why.rstrip().endswith((".", "!", "?", ":"))
+        # A sentence may close inside parentheses: "(... regardless.)"
+        if n.why and not n.why.rstrip().rstrip(")").endswith((".", "!", "?", ":"))
     ]
     assert not bad, f"prose stops mid-sentence: {bad[:3]}"
 

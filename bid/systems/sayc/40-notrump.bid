@@ -63,32 +63,32 @@ block nt1-responses
     shows six+ spades; slam interest
     why   As 3H, in spades.
     forcing game-forcing
-  3NT  hcp 10-15, H<=4, S<=4   priority 2
+  3NT  hcp 10-15   priority 2
     shows 10-15 HCP
     denies a five-card major; a four-card major worth checking
     why   Opener has 15-17, so 10 opposite is enough for game and 15 is not
           enough for slam. With no major to find, bid the game and stop.
 
-  2NT  hcp 8-9, H<=4, S<=4   priority 2
+  2NT  hcp 8-9   priority 2
     shows 8-9 HCP
     denies a four-card major
     why   The invitation. Opener passes with 15 and bids 3NT with 17; with 16
           it is a judgement call on where the points are.
     forcing invitational
 
-  4NT  hcp 16-17, H<=4, S<=4   priority 2
+  4NT  hcp 16-17   priority 2
     shows 16-17 HCP; a quantitative slam invitation
     why   Not Blackwood — there is no agreed suit. It asks opener to bid 6NT
           with the top of the range.
     forcing invitational
 
-  4C   hcp 18+, H<=4, S<=4   priority 2   @gerber
+  4C   hcp 18+   priority 2   @gerber
     shows slam values; asks for aces
     why   Gerber: 18 opposite 15-17 is slam values, so the only question left
           is whether two aces are missing.
     asking gerber
 
-  pass hcp <=7, H<=4, S<=4   priority -1
+  pass hcp <=7   priority -1
     else
     shows fewer than eight HCP with no major to look for
     why   1NT is not forcing. With a flat weak hand there is nowhere better to
@@ -115,7 +115,7 @@ on opener, asking stayman
     shows a four-card spade suit
     denies four hearts
     why   Four spades and not four hearts.
-  ^D   H<=3, S<=3
+  ^D
     else
     shows no four-card major
     why   The negative answer. Artificial — it says nothing about diamonds.
@@ -163,17 +163,17 @@ on responder, partner-opened 2NT, our-first-turn, no-intervening-bid
     why   Stayman at the three level. Opener has 20-21, so four points opposite
           is already game values; the only question is which game.
     asking stayman
-  3NT  hcp 4-10, H<=3, S<=3   priority 2
+  3NT  hcp 4-10   priority 2
     shows 4-10 HCP; no four-card major
     why   20 plus 5 is enough for game and there is no major fit to find.
 
-  4NT  hcp 11-12, H<=3, S<=3   priority 2
+  4NT  hcp 11-12   priority 2
     shows 11-12 HCP; a quantitative slam invitation
     why   Not Blackwood — no suit is agreed. 31-33 combined is the borderline,
           so opener decides on the strength of the 20 or the 21.
     forcing invitational
 
-  4C   hcp 13+, H<=3, S<=3   priority 2   @gerber
+  4C   hcp 13+   priority 2   @gerber
     shows slam values; asks for aces
     why   Gerber: 13 opposite 20-21 is slam values; check the aces.
     asking gerber
@@ -204,13 +204,13 @@ on responder, partner-opened 3NT, our-first-turn, at-game, undoubled, unconteste
     why   Stayman at the four level: a major fit plays a trick better, and with
           five points slam is near.
     asking stayman
-  7NT  hcp 12+, H<=4, S<=4   priority 2
+  7NT  hcp 12+   priority 2
     shows 12+ HCP
     why   Thirty-seven between the hands.
-  6NT  hcp 8-11, H<=4, S<=4   priority 2
+  6NT  hcp 8-11   priority 2
     shows 8-11 HCP
     why   Thirty-three or more: the small slam.
-  4NT  hcp 6-7, H<=4, S<=4   priority 2
+  4NT  hcp 6-7   priority 2
     shows 6-7 HCP; a quantitative slam invitation
     why   Not an ace ask: slam if opener is at the top of 25-27.
     forcing invitational

@@ -67,6 +67,7 @@ def _compile_job(args: tuple[Path, tuple[str, ...], int | None, int]) -> dict:
         "gap_positions": ex.gap_positions,
         "partial": ex.partial,
         "else_used": ex._else_used,
+        "rule_made": ex._rule_made,
         "depth_capped": ex.depth_capped,
         "delegated": ex.delegated,
     }
@@ -155,6 +156,9 @@ def compile_parallel(
         for loc, (rs, n, path, gap) in part["partial"].items():
             entry = merged.partial.setdefault(loc, [rs, 0, path, gap])
             entry[1] += n
+        for loc, (r, call, path, by, made) in part["rule_made"].items():
+            entry = merged._rule_made.setdefault(loc, [r, call, path, by, False])
+            entry[4] = entry[4] or made
         for loc, (r, call, path, used) in part["else_used"].items():
             entry = merged._else_used.setdefault(loc, [r, call, path, False])
             entry[3] = entry[3] or used

@@ -277,7 +277,12 @@ class State:
         seat = self.seat
         side = seat % 2
         shown = list(self.shown)
-        shown[seat] = shown[seat].conjoin(promise)
+        # The mask is taken from both sides rather than rebuilt from the joined
+        # terms: a promise can be narrower than its terms spell — the hands a
+        # higher-priority call takes are not shown by this one — and so can what
+        # the seat has already shown.
+        joined = shown[seat].conjoin(promise)
+        shown[seat] = Constraint(joined.terms, shown[seat].mask() & promise.mask())
 
         sides = [list(self.suits[0]), list(self.suits[1])]
         if shows_suit:

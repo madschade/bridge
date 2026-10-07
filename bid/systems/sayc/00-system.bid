@@ -17,28 +17,17 @@ system sayc
 # 4-3-3-3, 4-4-3-2 and 5-3-3-2: no singleton or void, no six-card suit, at most
 # one doubleton (so 5-4-2-2 is not balanced).
 def balanced     short 2+, doubletons <=1, C<=5, D<=5, H<=5, S<=5
-def long-suit    C 6+ | D 6+ | H 6+ | S 6+
-def five-major   H 5+ | S 5+
-# The exact complement of `balanced`: a singleton or void, a six-card suit, or
-# two doubletons.
-def unbalanced   short <=1 | long-suit | doubletons 2+
 
 # Opening strength. 11-12 opens only when the Rule of 20 succeeds (HCP plus the
 # two longest suits reaches 20), which is what lets a shapely 11-count in.
 def can-open     hcp 13+ | hcp 11-12, r20 20+
 
-# The notrump ladder claims the balanced hands in its ranges, so suit openings
-# take the rest of the strength range. Expressed as HCP bands rather than as a
-# negation: 15-17 and 20-21 are available to a suit opening only when the hand
-# is too shapely for notrump.
-def suit-strength
-      hcp 13-14
-    # A five-card major opens the major even when the hand is balanced, so
-    # 15-17 reaches a suit opening either by shape or by holding one.
-    | hcp 15-17, (unbalanced | five-major)
-    | hcp 18-19
-    | hcp 20-21, unbalanced
-    | hcp 11-12, r20 20+
+# The strength range of a one-level suit opening. The notrump ladder outranks
+# it (priority 9), so the balanced hands in 1NT's and 2NT's ranges open
+# notrump without being carved out here, and a suit opening shows partner only
+# the hands notrump leaves: 15-17 with shape or a five-card major, 20-21 with
+# shape.
+def suit-strength  hcp 13-21 | hcp 11-12, r20 20+
 
 def opening-1nt  hcp 15-17, balanced
 def opening-2nt  hcp 20-21, balanced

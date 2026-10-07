@@ -35,7 +35,7 @@ on anyone, unforced, at-game, we-own-contract, undoubled
   6NT  team-hcp 33-36   priority 3
     shows slam values
     why   Thirty-three between the hands: twelve tricks in notrump.
-  4NT  team-hcp-max 33+, team-hcp <=32   priority 2   if level 3
+  4NT  team-hcp-max 33+   priority 2   if level 3
     shows a quantitative slam invitation
     why   Not Blackwood — no suit is agreed. Six is there if partner is at the
           top of what they have shown.
@@ -237,7 +237,7 @@ on responder, our-calls 1, partner-opened 2C, partner-bid 2NT, no-intervening-bi
     shows slam values; asks for aces
     why   SAYC: Gerber over opener's 2NT rebid, as over a 2NT opening.
     asking gerber
-  4NT  team-hcp-max 33+, team-hcp <=32   priority 1   if level <=3
+  4NT  team-hcp-max 33+   priority 1   if level <=3
     shows a slam invitation
     why   SAYC: 4NT invites six, as over a 2NT opening.
     forcing invitational
@@ -314,7 +314,7 @@ on opener, we-opened 1-suit as O, our-calls 1, partner-bid 1NT, no-intervening-b
 # a control there (an ace or king — a `note`, since a hand class carries no
 # honours) and slam values that depend on opener's.
 ladder jacoby-cuebid(V, M, p)
-  ^{V}  team-sp-max 33+, team-sp <=32, note "a control in {V:name}"   priority {p}   if {V} != {M}, {V} < {M}
+  ^{V}  team-sp-max 33+, note "a control in {V:name}"   priority {p}   if {V} != {M}, {V} < {M}
     shows a slam try; a control in {V:name}
     why   Slam is there opposite the better of opener's hands, not the worse;
           the cuebid shows where this hand's control is and asks opener to

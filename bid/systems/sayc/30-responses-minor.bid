@@ -38,22 +38,22 @@ on responder, partner-opened 1-minor as m, other-minor as o, our-first-turn, unc
 
   # Opener's 1D promises four (except 4-4-3-2), 1C may be three: so four
   # diamonds raise 1D, and it takes five clubs to raise 1C. One rule per minor.
-  2{m}  hcp 6-9, {m} 4+, {m}>={o}, H<=3, S<=3   priority 2   agree {m}   if {m} == D
+  2{m}  hcp 6-9, {m} 4+, {m}>={o}   priority 2   agree {m}   if {m} == D
     shows 6-9 HCP; four+ diamonds
     denies a four-card major
     why   1D suggests four, so four of them make a fit — but only when there is
           no major to show first.
-  2{m}  hcp 6-9, {m} 5+, {m}>={o}, H<=3, S<=3   priority 2   agree {m}   if {m} == C
+  2{m}  hcp 6-9, {m} 5+, {m}>={o}   priority 2   agree {m}   if {m} == C
     shows 6-9 HCP; five+ clubs
     denies a four-card major
     why   1C may be a three-card suit, so raising it takes five.
 
-  3{m}  hcp 10-12, {m} 4+, {m}>={o}, H<=3, S<=3   priority 2   agree {m}   if {m} == D
+  3{m}  hcp 10-12, {m} 4+, {m}>={o}   priority 2   agree {m}   if {m} == D
     shows 10-12 HCP; four+ diamonds
     why   Invitational. Eleven tricks is a long way off, so this mostly shows a
           hand that may prefer notrump.
     forcing invitational
-  3{m}  hcp 10-12, {m} 5+, {m}>={o}, H<=3, S<=3   priority 2   agree {m}   if {m} == C
+  3{m}  hcp 10-12, {m} 5+, {m}>={o}   priority 2   agree {m}   if {m} == C
     shows 10-12 HCP; five+ clubs
     why   Invitational, with the five clubs a 1C raise needs.
     forcing invitational
@@ -70,13 +70,13 @@ on responder, partner-opened 1-minor as m, other-minor as o, our-first-turn, unc
     shows 18+ HCP; seven+ {m:name}; nothing else to show
     why   No side suit even three long to temporize in: bid the game in the long
           fit at once.
-  1NT  hcp 6-10, H<=3, S<=3   priority 1
+  1NT  hcp 6-10   priority 1
     shows 6-10 HCP
     denies a four-card major
     why   No major to show and not enough to force. 1NT keeps the auction low
           and lets opener pass with a minimum.
 
-  2NT  hcp 13-15, H<=3, S<=3   priority 1
+  2NT  hcp 13-15   priority 1
     shows 13-15 HCP
     denies a four-card major
     why   Game values and no major to look for. Forcing to game, and a level
@@ -85,7 +85,7 @@ on responder, partner-opened 1-minor as m, other-minor as o, our-first-turn, unc
 
   use strong-jump-shifts({m})
 
-  3NT  hcp 16-17, H<=3, S<=3   priority 1
+  3NT  hcp 16-17   priority 1
     shows 16-17 HCP
     denies a four-card major
     why   Game, with slam possible opposite a strong opening: opener moves on

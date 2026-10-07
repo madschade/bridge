@@ -639,6 +639,60 @@ on advancer
     assert any("cover" in d.message for d in short.errors)
 
 
+def test_a_call_shows_only_the_hands_a_higher_priority_sibling_leaves():
+    """1C is written as 12+, but 15-17 opens 1NT, so a 1C opener never holds
+    15-17 and its rebids need not cover it. A rule can be written broadly and
+    leave the carve-out to `priority`."""
+    g = compile_src("""
+open
+  1NT  hcp 15-17   priority 1
+  1C   hcp 12+
+  pass  priority -1   else
+on responder, partner-opened 1-minor
+  1H  any
+on overcaller
+  pass any   priority -1
+on advancer
+  pass any   priority -1
+on opener, we-opened 1-minor, our-calls 1
+  cover
+  1NT  hcp 12-14
+  2NT  hcp 18+
+""")
+    assert any(n.sample_path == "1C/P/1H/P/2N" for n in g.nodes.values()), "position reached"
+    assert [d for d in g.errors if "cover" in d.message] == []
+    # The rule itself is exported as written.
+    one_club = next(n for n in g.nodes.values() if n.sample_path == "1C")
+    assert one_club.when_source == "hcp 12+"
+
+
+def test_a_call_a_higher_priority_sibling_always_takes_is_reported():
+    """A rule whose every hand goes to a higher-priority call is never made:
+    no node, and a warning naming what takes it."""
+    g = compile_src("""
+open
+  1NT  hcp 15+   priority 1
+  1C   hcp 15-17
+  pass  priority -1   else
+""")
+    assert not any(n.sample_path == "1C" for n in g.nodes.values())
+    assert any("1C is never chosen" in d.message and "1N" in d.message for d in g.warnings)
+
+
+def test_a_note_does_not_take_a_lower_siblings_hands():
+    """A note narrows a rule in a way the model cannot see. Blackwood's "one
+    ace" does not take every hand from "two aces" just because its mask is
+    every hand."""
+    g = compile_src("""
+open
+  1C  hcp 12+, note "one ace"   priority 1
+  1D  hcp 12+, note "two aces"
+  pass  priority -1   else
+""")
+    assert any(n.sample_path == "1D" for n in g.nodes.values())
+    assert not any("never chosen" in d.message for d in g.warnings)
+
+
 # --- diagnostics ----------------------------------------------------------
 
 
