@@ -28,7 +28,7 @@ from enum import StrEnum
 
 from .calls import Auction, Call, Kind
 from .constraints import Constraint
-from .hands import SUITS, hcp_ceiling_mask, min_hcp
+from .hands import SUITS, hcp_ceiling_mask, honour_ceiling_mask, min_hcp, min_honours
 
 
 class Role(StrEnum):
@@ -250,15 +250,25 @@ class State:
     def dealable(self) -> int:
         """Hands this seat can actually hold, as a bitset.
 
-        Its own accumulated promise, capped by the 40 HCP in the deck minus the
-        floors the other three seats have shown. A coverage obligation is only
-        meaningful over hands that can be dealt, so this — not the whole
-        21,280-class universe — is what `cover` and `else` are measured against.
+        Its own accumulated promise, capped by what the deck leaves it: 40 HCP,
+        four aces and four kings, less the floors the other three seats have
+        shown. A coverage obligation is only meaningful over hands that can be
+        dealt, so this — not the whole universe — is what `cover` and `else` are
+        measured against. Opposite a Blackwood answer of one ace, no hand holds
+        four.
         """
         # Each other seat's exact floor, read off its hands rather than its stated
         # range: what a seat has shown can imply more than any one call said.
-        others = sum(min_hcp(self.shown[s].mask()) for s in range(4) if s != self.seat)
-        return self.mine.mask() & hcp_ceiling_mask(max(0, 40 - others))
+        others = [self.shown[s].mask() for s in range(4) if s != self.seat]
+        hcp = sum(min_hcp(m) for m in others)
+        floors = [min_honours(m) for m in others]
+        aces = sum(a for a, _ in floors)
+        kings = sum(k for _, k in floors)
+        return (
+            self.mine.mask()
+            & hcp_ceiling_mask(max(0, 40 - hcp))
+            & honour_ceiling_mask(max(0, 4 - aces), max(0, 4 - kings))
+        )
 
     # -- advancing ---------------------------------------------------------
 

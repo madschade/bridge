@@ -584,3 +584,33 @@ def test_editor_install_links_and_only_removes_its_own(tmp_path):
     dest.mkdir()
     with pytest.raises(SourceError, match="not this extension"):
         editor.uninstall("vscode", tmp_path)
+
+
+# --- rebuilding only when something changed ------------------------------------
+
+
+def test_build_skips_when_nothing_changed(tmp_path, capsys):
+    import shutil
+
+    from playc.cli import main
+
+    src, out = tmp_path / "strategies", tmp_path / "out"
+    for sid in ("random", "basic"):
+        shutil.copytree(STRATEGIES / sid, src / sid)
+
+    def build(*extra: str) -> str:
+        assert main(["--src", str(src), "build", "--out", str(out), *extra]) == 0
+        return capsys.readouterr().out
+
+    assert "up to date" not in build()
+    assert "up to date" in build()
+    # A changed strategy, a missing output, or --rebuild: built again.
+    play = src / "basic" / "00-strategy.play"
+    play.write_text(play.read_text() + "\n# a comment\n")
+    assert "up to date" not in build()
+    (out / "ts" / "basic.ts").unlink()
+    assert "up to date" not in build()
+    assert "up to date" not in build("--rebuild")
+    # One strategy always builds, and a full build afterwards is not fooled.
+    assert "up to date" not in build("basic")
+    assert "up to date" not in build()

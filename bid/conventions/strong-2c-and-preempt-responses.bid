@@ -181,9 +181,11 @@ on responder, partner-opened weak-two as T, our-first-turn, uncontested
   use weak-two-new-suit(V=H, T={T}, prio=7)
   use weak-two-new-suit(V=D, T={T}, prio=6)
   use weak-two-new-suit(V=C, T={T}, prio=5)
-  3NT  hcp 16+, {T} <=2, balanced   priority 1
+  3NT  hcp 16+, {T} <=2, balanced   priority 9
     shows 16+ HCP; balanced; no fit
-    why   Opener's six-card suit will supply tricks even opposite a doubleton.
+    why   To play. Opener's six-card suit will supply tricks even opposite a
+          doubleton, and a balanced hand has nothing to learn from the feature
+          ask: 3NT is the contract whatever opener shows.
   pass  hcp <=15   priority -1
     else
     shows no reason to move
@@ -213,12 +215,9 @@ on opener, we-opened weak-two as T, partner-bid suit as R, forcing, no-interveni
 
 # Opener's answer to the feature ask (SAYC: minimum 5-8, so maximum 9-11). A
 # minimum rebids the suit; a maximum names a side suit holding an ace or king, or
-# bids 3NT without one. Honour placement is not in the hand model,
-# so the feature is a `note`: it documents the meaning and contributes nothing to
-# the proofs, and the matcher tells the feature suits apart only by priority (see
-# README, "Modelling limits").
+# bids 3NT without one. With features in more than one suit, the higher is named.
 ladder feature(V, T, prio)
-  3{V}  hcp 9+, note "an ace or king in {V:name}"   priority {prio}   if {V} != {T}
+  3{V}  hcp 9+, ak {V} 1+   priority {prio}   if {V} != {T}
     shows a maximum weak two (9-11); an ace or king in {V:name}
     why   The feature is what responder asked for: an outside honour is a trick
           or a stopper, and it decides whether the long suit can be reached.
@@ -228,7 +227,8 @@ ladder feature(V, T, prio)
 # 2NT enquiry stays on over interference).
 on opener, we-opened weak-two as T, asking feature
   cover
-  3NT  hcp 9+, note "no outside ace or king"   priority 0
+  trump {T}
+  3NT  hcp 9+, side-ak 0   priority 0
     shows a maximum weak two with no feature
     why   A maximum with nothing outside to show bids 3NT, and responder chooses
           the contract from there.
@@ -249,7 +249,7 @@ on responder, partner-opened weak-two as T, our-first-turn, they-overcalled as O
   trump {T}
   2NT  hcp 15+, {T} <=2   priority 4   if level <=2   @feature-ask
     shows 15+ HCP; an enquiry
-    why   SAYC keeps the feature ask on over interference: game interest, and
+    why   The feature ask stays on over interference: game interest, and
           a question about opener's outside strength.
     asking feature
   4{T}  sp 14+, {T} 3+ | {T} 4+, hcp <=13   priority 3   agree {T}

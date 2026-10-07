@@ -179,7 +179,7 @@ on opener, our-calls 1, we-opened 1-suit as O, partner-bid suit as R, their-suit
   trump {R}
   ^{T}  hcp 19+   priority 10   if {T} != {R}, {T} != {O}
     shows a cuebid: game values, no clear direction
-    why   SAYC: cuebidding their suit shows game values without a clear
+    why   Cuebidding their suit shows game values without a clear
           direction for the moment.
     forcing game-forcing
   X  {T} 4+, hcp 15+   priority 9
@@ -421,11 +421,17 @@ on responder, partner-opened 1-suit as O, they-doubled, our-first-turn, conteste
     shows a limit raise or better; four+ {O:name}
     forcing invitational
 
-  # The jump raise is preemptive: good trumps, under 10.
-  3{O}  sp <=9, {O} 4+   priority 11   agree {O}
+  # The jump raise is preemptive: good trumps, under 10. Over 1C, which may be
+  # three cards, it takes five, so that four make the single raise. Two rules,
+  # one call: the guards cannot both hold.
+  3{O}  sp <=9, {O} 4+   priority 11   agree {O}   if {O} != C
     shows four+ {O:name}; fewer than 10 support points; preemptive
     why   The opponents have shown values; taking away a level with a known fit
           is the point. The strong hands bid 2NT.
+  3{O}  sp <=9, {O} 5+   priority 11   agree {O}   if {O} == C
+    shows five+ clubs; fewer than 10 support points; preemptive
+    why   1C may be three cards, so the preemptive raise takes five. The strong
+          hands bid 2NT.
 
   # The single raise. In competition one trump fewer will do: three for 1D,
   # four for 1C.
@@ -646,7 +652,7 @@ on responder, partner-opened 1-suit as O, partner-doubled, they-overcalled-notru
 
 # They ran, or redoubled. The first double said "we can beat this"; whether the new
 # contract is beatable depends on the new suit, which our double said nothing about.
-on opener, we-opened 1-suit as O, our-calls 2, we-doubled, their-suit as T, contested
+on opener, we-opened 1-suit as O, our-calls 2, we-doubled, their-suit as T, not game-forcing, contested
   cover
 
   X  {T} 4+   priority 6   if {T} != {O}
@@ -673,7 +679,7 @@ on opener, we-opened 1-suit as O, our-calls 2, we-doubled, their-suit as T, cont
 #
 # `contested` here only to make this the more specific situation: it is otherwise
 # the same shape as the one above, and wins wherever the contract is ours.
-on opener, we-opened 1-suit as O, our-calls 2, we-doubled, partner-bid suit as R, we-own-contract, contested
+on opener, we-opened 1-suit as O, our-calls 2, we-doubled, partner-bid suit as R, we-own-contract, not game-forcing, contested
   cover
   trump {R}
 

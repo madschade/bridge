@@ -1,14 +1,13 @@
 # ===========================================================================
 # Slam bidding
 # ===========================================================================
-# Whether to look for slam is a question of strength, and that is checkable:
-# about 33 between the hands for six, 37 for seven — support points with a trump
-# suit, HCP in notrump. Which slam, and whether two aces are missing, is a
-# question of aces and kings, and a hand class carries no honours. So the asks
-# and their answers (Blackwood, the 5NT king ask, Gerber) are written with
-# `note`: documentation of what the call shows, contributing nothing to the
-# proofs, with the matcher telling the answers apart only by priority (README,
-# "Modelling limits"). The strength around them is exact.
+# Whether to look for slam is a question of strength: about 33 between the hands
+# for six, 37 for seven — support points with a trump suit, HCP in notrump. Which
+# slam, and whether two aces are missing, is a question of aces and kings, which
+# a hand class counts: the answers to Blackwood, the 5NT king ask and Gerber are
+# `aces` and `kings`, and the asker places the contract by `team-aces` and
+# `team-kings`, read off partner's answer. The Grand Slam Force asks where the
+# top trump honours are: `top`, proved over the refined universe.
 
 # --- at game, with a fit ----------------------------------------------------
 # Partner placed us in game and asked nothing. With a fit the question is only
@@ -21,10 +20,10 @@ on anyone, fit as F, unforced, at-game, we-own-contract, undoubled
   cover
   trump {F}
 
-  5NT  team-sp 37+, note "the grand depends on the trump honours"   priority 5   if level 4   @grand-slam-force
+  5NT  team-sp 37+   priority 5   if level 4   @grand-slam-force
     alias 5NT (Grand Slam Force)
     shows grand-slam values; asks about the top trump honours
-    why   SAYC's Grand Slam Force: the values for thirteen tricks are there, and
+    why   The Grand Slam Force: the values for thirteen tricks are there, and
           the question is whether the trumps are solid enough. Jumping to 5NT
           asks it directly.
     forcing forcing
@@ -69,16 +68,16 @@ on anyone, fit as F, invitational, at-game, we-own-contract, undoubled
 
 on anyone, asking blackwood
   cover
-  5C  note "no aces, or all four"   priority 4
+  5C  aces 0 | aces 4
     shows no aces or four
     asking blackwood-answered
-  5D  note "one ace"   priority 3
+  5D  aces 1
     shows one ace
     asking blackwood-answered
-  5H  note "two aces"   priority 2
+  5H  aces 2
     shows two aces
     asking blackwood-answered
-  5S  note "three aces"   priority 1
+  5S  aces 3
     shows three aces
     asking blackwood-answered
 
@@ -87,48 +86,48 @@ on anyone, asking blackwood
 on anyone, fit as F, asking blackwood-answered, partner-bid suit as A
   cover
   trump {F}
-  7{F}  team-sp 37+, note "no ace missing"   priority 4
+  7{F}  team-sp 37+, team-aces 4   priority 4
     shows a grand slam
     why   Every ace present and the values for thirteen tricks.
     asking slam-placed
-  5NT  team-sp 35-36, note "all four aces held"   priority 3
+  5NT  team-sp 35-36, team-aces 4   priority 3
     shows all four aces; asks for kings
     why   Grand-slam interest: the kings decide it.
     forcing forcing
     asking kings
-  6{F}  team-sp 33+, note "at most one ace missing"   priority 2
+  6{F}  team-sp 33+, team-aces 3+   priority 2
     shows a small slam
     why   At most one ace missing and the values for twelve tricks.
     asking slam-placed
-  ^{F}  note "two aces missing"   priority 1   if {A} < {F}
+  ^{F}  team-aces <=2   priority 1   if {A} < {F}
     shows a sign-off at the five level
     why   Two aces missing: stop below slam. (Over an answer above our suit
           there is no five-level stop left, and the slam is bid regardless.)
     asking slam-placed
   pass  priority -1   else
     shows a sign-off
-    why   Partner's answer is already five of our suit, and two aces are
-          missing: play there.
+    why   Short of a slam: two aces missing with partner's answer already five
+          of our suit, or the values not there.
 
 on anyone, asking kings
   cover
-  6C  note "no kings, or all four"   priority 4
+  6C  kings 0 | kings 4
     shows no kings or four
     asking kings-answered
-  6D  note "one king"   priority 3
+  6D  kings 1
     shows one king
     asking kings-answered
-  6H  note "two kings"   priority 2
+  6H  kings 2
     shows two kings
     asking kings-answered
-  6S  note "three kings"   priority 1
+  6S  kings 3
     shows three kings
     asking kings-answered
 
 on anyone, fit as F, asking kings-answered, partner-bid suit as A
   cover
   trump {F}
-  7{F}  team-sp 37+, note "no king missing"   priority 2
+  7{F}  team-sp 37+, team-kings 4   priority 2
     shows a grand slam
     why   All the aces and kings, and the values for thirteen tricks.
     asking slam-placed
@@ -159,30 +158,30 @@ on anyone, no-fit, partner-bid 4NT, invitational, we-own-contract
 
 on anyone, asking gerber
   cover
-  4D  note "no aces, or all four"   priority 4
+  4D  aces 0 | aces 4
     shows no aces or four
     asking gerber-answered
-  4H  note "one ace"   priority 3
+  4H  aces 1
     shows one ace
     asking gerber-answered
-  4S  note "two aces"   priority 2
+  4S  aces 2
     shows two aces
     asking gerber-answered
-  4NT  note "three aces"   priority 1
+  4NT  aces 3
     shows three aces
     asking gerber-answered
 
 on anyone, asking gerber-answered
   cover
-  7NT  team-hcp 37+, note "no ace missing"   priority 4
+  7NT  team-hcp 37+, team-aces 4   priority 4
     shows a grand slam
     why   Every ace present and the values for thirteen tricks.
     asking slam-placed
-  6NT  team-hcp 33+, note "at most one ace missing"   priority 3
+  6NT  team-hcp 33+, team-aces 3+   priority 3
     shows a small slam
     why   At most one ace missing and the values for twelve tricks.
     asking slam-placed
-  4NT  note "two aces missing"   priority 2   if level 4
+  4NT  team-aces <=2   priority 2   if level 4
     shows a sign-off in 4NT
     why   Two aces missing: 4NT is to play.
     asking slam-placed
@@ -192,11 +191,11 @@ on anyone, asking gerber-answered
 # queen), six with fewer. Either answer is the contract.
 on anyone, asking gsf, fit as F
   cover
-  7{F}  note "two of the three top trump honours"   priority 2
+  7{F}  top {F} 2+   priority 2
     shows two of the ace, king and queen of trumps
     why   Partner has the rest of the grand; the trumps are solid enough.
     asking slam-placed
-  6{F}  note "fewer than two of the three top trump honours"   priority 1
+  6{F}  top {F} <=1   priority 1
     shows fewer than two top trump honours
     why   A trump loser is possible: stop in six.
     asking slam-placed

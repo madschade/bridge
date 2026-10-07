@@ -50,10 +50,11 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from . import honours
 from .calls import parse_path
 from .expand import Expander, Graph
 from .expr import Env, parse_constraint
-from .hands import HandClass, class_index, witnesses
+from .hands import shape_hcp_mask, witnesses
 from .lines import Loc, SourceError
 from .state import Force, State
 
@@ -243,9 +244,8 @@ class Runner:
         call = _segments(words[0])[0]
         what = words[1] if len(words) > 1 else ""
         node = next((n for n in pos.children if n.call.segment == call), None)
-        # Whether the system makes a call is a question about the graph. Answers
-        # told apart only by a `note` (Blackwood's steps) all exist though no
-        # hand class can separate them, so this does not resolve priorities.
+        # Whether the system makes a call is a question about the graph, not
+        # about which hands choose it.
         if what == "absent":
             return "" if node is None else "the system makes it"
         if node is None:
@@ -275,11 +275,13 @@ class Runner:
             want = _segments(words[arrow + 1])[0]
         except (ValueError, IndexError):
             raise SourceError(None, "expected `hand S-H-D-C <hcp> -> <call>`") from None
-        bit = 1 << class_index(HandClass((c, d, h, s), hcp))
-        chosen = [seg for seg, m in effective.items() if m & bit]
+        # Every class of that shape and HCP, whichever aces and kings make it up:
+        # the case names no honours, so each of them must bid the call.
+        bits = shape_hcp_mask((c, d, h, s), hcp)
+        chosen = [seg for seg, m in effective.items() if m & bits]
         if not chosen:
             return "this hand cannot reach the position"
-        return "" if chosen == [want] else f"the system bids {chosen[0]}"
+        return "" if chosen == [want] else f"the system bids {', '.join(chosen)}"
 
     def _check_force(self, auction: tuple[str, ...], call: str, what: str) -> str:
         after = self.position((*auction, call))
@@ -292,8 +294,15 @@ class Runner:
 
 def _effective(pos: Position) -> dict[str, int]:
     """For each call, the hands that choose it: holdable here, inside its rule,
-    and claimed by no higher-priority sibling."""
+    and claimed by no higher-priority sibling.
+
+    Worked out over the universe the compiler proved the position over — the
+    refined one where a rule says which suit an honour is in — and returned over
+    the coarse one, which is what the expectations are written against."""
     holdable = pos.state.mine.mask() & pos.state.dealable()
+    local = honours.Local(holdable) if any(n.when.has_honours() for n in pos.children) else None
+    if local:
+        holdable = local.lift(holdable)
     ranked = sorted(pos.children, key=lambda n: -(n.priority or 0))
     out: dict[str, int] = {}
     claimed = 0
@@ -301,10 +310,15 @@ def _effective(pos: Position) -> dict[str, int]:
     while i < len(ranked):
         p = ranked[i].priority or 0
         tier = [n for n in ranked[i:] if (n.priority or 0) == p]
-        masks = {n.call.segment: n.when.mask() & holdable & ~claimed for n in tier}
-        out.update(masks)
+        masks = {
+            n.call.segment: (n.when.local_mask(local) if local else n.when.mask())
+            & holdable
+            & ~claimed
+            for n in tier
+        }
         for m in masks.values():
             claimed |= m
+        out.update({seg: local.project(m) if local else m for seg, m in masks.items()})
         i += len(tier)
     return out
 

@@ -58,8 +58,6 @@ def node_payload(n: OutNode, *, include_path: bool = False) -> dict:
         "display": n.display,
         "promises": n.promises,
     }
-    if n.when_source:
-        row["whenSource"] = n.when_source
     if n.denies:
         row["denies"] = n.denies
     if n.why:
@@ -88,8 +86,6 @@ def graph_row(n: OutNode) -> dict:
     when = n.when.to_json()
     if when:
         row["when"] = when
-    if n.when_source:
-        row["whenSource"] = n.when_source
     if n.display != n.call.display:
         row["display"] = n.display
     if n.promises:
@@ -218,7 +214,6 @@ CREATE TABLE bids (
   instruction   TEXT,
   priority      INTEGER,
   when_json     TEXT NOT NULL,
-  when_source   TEXT,
   promises_json TEXT NOT NULL,
   denies_json   TEXT
 );
@@ -277,7 +272,6 @@ def write_db(path: Path, rows: Iterable[dict]) -> tuple[int, int]:
                     row.get("instruction"),
                     row.get("priority"),
                     json.dumps(row["when"], ensure_ascii=False),
-                    row.get("whenSource"),
                     json.dumps(row["promises"], ensure_ascii=False),
                     json.dumps(row["denies"], ensure_ascii=False) if row.get("denies") else None,
                 )
@@ -285,8 +279,8 @@ def write_db(path: Path, rows: Iterable[dict]) -> tuple[int, int]:
         db.executemany(
             "INSERT INTO bids (path, parent_path, ordinal, call_kind, call_level,"
             " call_strain, display, why, followup, convention_id, instruction,"
-            " priority, when_json, when_source, promises_json, denies_json)"
-            " VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            " priority, when_json, promises_json, denies_json)"
+            " VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
             payload(),
         )
         db.commit()

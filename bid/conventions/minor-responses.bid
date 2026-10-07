@@ -73,7 +73,7 @@ on responder, partner-opened 1-minor as m, other-minor as o, our-first-turn, unc
           below 3NT, so opener can still show extra shape on the way.
     forcing game-forcing
 
-  use strong-jump-shifts({m})
+  use jump-shifts({m})
 
   3NT  hcp 16-17   priority 1
     shows 16-17 HCP

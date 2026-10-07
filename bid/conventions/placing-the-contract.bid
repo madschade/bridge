@@ -49,10 +49,17 @@ on anyone, fit as F, unforced, below-game, we-own-contract, undoubled
   5{F}  team-sp 29+   priority 5   if {F} < H
     shows the values for five of the minor
     why   Eleven tricks need about twenty-nine between the hands.
-  3NT  team-hcp 25-28   priority 6   if {F} < H
+  3NT  team-hcp 25-28   priority 6   if {F} < H, level <=2
     shows game values; a minor fit
     why   With a minor fit and game values, nine tricks in notrump are easier
           than eleven in the minor.
+  # At the three level raising the minor would pass 3NT, so there is no
+  # invitation left: game is bid when it is likely, not only when it is sure.
+  # Two rules, one call: the guards cannot both hold.
+  3NT  team-hcp-mid 25+, team-hcp <=28   priority 6   if {F} < H, level >=3
+    shows game values, likely rather than certain; a minor fit
+    why   No room to invite below 3NT: with game more likely than not, bid it.
+          Nine tricks in notrump are easier than eleven in the minor.
   ^{F}  team-hcp-max 25+   priority 4   if {F} < H, level <=2
     shows an invitation to game
     why   Game is possible, not certain. Raising the minor invites, and leaves

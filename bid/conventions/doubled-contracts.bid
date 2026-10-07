@@ -28,7 +28,7 @@ on anyone, partner-contract, partner-bid suit as P, they-doubled, not partner-ra
   XX  {P} <=1, C<=4, D<=4, H<=4, S<=4   priority 1
     alias XX (SOS)
     shows shortness in partner's suit; support for the other suits
-    why   SAYC's SOS redouble: no fit and no suit to run to, so ask partner to
+    why   The SOS redouble: no fit and no suit to run to, so ask partner to
           pick another suit — we can support at least two of them.
     asking sos
   pass  priority -1   else
@@ -54,7 +54,7 @@ on anyone, partner-contract, partner-bid suit as P, they-doubled, level >=4, con
   XX  team-sp 29+   priority 1
     alias XX (to play)
     shows the values to make it
-    why   SAYC: a redouble at the four level or higher is to play. With clearly
+    why   A redouble at the four level or higher is to play. With clearly
           more than the contract needs, double the stakes.
   pass  priority -1   else
     shows nothing to add

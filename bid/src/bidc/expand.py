@@ -43,6 +43,7 @@ from __future__ import annotations
 import hashlib
 from dataclasses import dataclass, field, replace
 
+from . import honours
 from .calls import PASS, STRAIN_RANK, STRAINS, Call, parse_call
 from .constraints import Constraint
 from .decl import CallRule, Invocation, Program, RuleSet
@@ -50,7 +51,7 @@ from .expr import Env, parse_constraint
 from .hands import Bounds, bounds, hcp_ceiling_mask, min_hcp, popcount, witnesses
 from .introspect import match_keywords
 from .lines import Loc, SourceError
-from .situation import Guard, Matcher, parse_guard
+from .situation import _ROLES, Guard, Matcher, parse_guard
 from .state import Force, State, initial
 
 
@@ -81,6 +82,41 @@ class Diagnostic:
         return out
 
 
+class _Universe:
+    """Which universe a position is proved over (see `honours.py`).
+
+    The coarse one, unless a rule there says which suit an honour is in: then
+    the hands that can reach the position, refined by where their top honours
+    are (`honours.Local`), with the position's coarse masks lifted into it and
+    what a call shows projected back out for the state.
+    """
+
+    def __init__(self, local: honours.Local | None = None) -> None:
+        self.local = local
+
+    def mask(self, c: Constraint) -> int:
+        return c.local_mask(self.local) if self.local else c.mask()
+
+    def lift(self, coarse: int) -> int:
+        return self.local.lift(coarse) if self.local else coarse
+
+    def project(self, m: int) -> int:
+        return self.local.project(m) if self.local else m
+
+    def catchall(self, gap: int) -> Constraint:
+        if self.local:
+            return Constraint.catchall(self.local.project(gap), gap)
+        return Constraint.catchall(gap)
+
+    def witnesses(self, m: int, limit: int = 3) -> list[str]:
+        if self.local:
+            return self.local.witnesses(m, limit)
+        return [str(w) for w in witnesses(m, limit)]
+
+
+_COARSE = _Universe()
+
+
 @dataclass(slots=True)
 class OutNode:
     """One node in the compiled graph. `children` are node ids (a DAG)."""
@@ -89,10 +125,6 @@ class OutNode:
     call: Call
     when: Constraint
     display: str
-    #: The rule's condition as written, after parameter substitution: `when` is
-    #: that condition expanded, which for a rule built from `def`s and `|` can run
-    #: to many alternatives.
-    when_source: str = ""
     promises: list[str] = field(default_factory=list)
     denies: list[str] = field(default_factory=list)
     why: str = ""
@@ -158,6 +190,8 @@ class Expander:
         self.graph = Graph()
         self._memo: dict[tuple, list[int]] = {}
         self._guard_cache: list[tuple[Guard, RuleSet]] | None = None
+        #: Guards that can match, by (role, answer awaited): see `_candidates`.
+        self._candidate_cache: dict[tuple[object, str | None], list[tuple[Guard, RuleSet]]] = {}
         self._cache: dict[tuple[str, str | None], Constraint] = {}
         self._defs = self._resolve_defs()
         #: Positions no situation describes: (signature, sample path). The
@@ -360,6 +394,32 @@ class Expander:
             self._guard_cache = pairs
         return self._guard_cache
 
+    def _candidates(self, role: object, asking: str | None) -> list[tuple[Guard, RuleSet]]:
+        """The guards that can match a position with this role and this answer
+        awaited, most specific first.
+
+        A guard is a conjunction, so one naming a role (`responder`) holds only
+        when the seat to call has that role, and one naming `asking <name>` only
+        while that answer is awaited. Every other guard is still tested in full;
+        this only skips the ones whose own clauses rule them out, so the match,
+        and the order guards are tried in, are what a full scan gives."""
+        key = (role, asking)
+        hit = self._candidate_cache.get(key)
+        if hit is None:
+            hit = []
+            for guard, rs in self._guards():
+                needs_role = {_ROLES[c] for c in guard.clauses if c in _ROLES}
+                if needs_role and needs_role != {role}:
+                    continue
+                needs = [c.split()[1] for c in guard.clauses if c.startswith("asking ")]
+                if any(n != asking for n in needs):
+                    continue
+                if "asking" in guard.clauses and asking is None:
+                    continue
+                hit.append((guard, rs))
+            self._candidate_cache[key] = hit
+        return hit
+
     def _dispatch(self, st: State) -> RuleSet | None:
         """The rule set describing this position, or None if none does.
 
@@ -390,13 +450,14 @@ class Expander:
         """The most specific matching situations of one kind (all of them, if tied)."""
         best: list[tuple[Guard, RuleSet, dict[str, str]]] = []
         best_spec = -1
-        for guard, rs in self._guards():
+        matcher = Matcher(st)
+        for guard, rs in self._candidates(st.role, st.asking):
             if rs.fallback is not fallback:
                 continue
             if guard.specificity < best_spec:
                 break  # sorted: nothing further can tie the best
             try:
-                bindings = Matcher(st).match(guard)
+                bindings = matcher.match(guard)
             except SourceError as e:
                 self.error(e.message, e.loc or rs.loc, st.auction.path, e.hint)
                 continue
@@ -654,13 +715,18 @@ class Expander:
 
             matched.append((r, call, promise))
 
-        reachable = st.dealable() & self._domain_mask(active)
+        # Proved over the refined universe where a rule says which suit an
+        # honour is in, over the coarse one everywhere else.
+        refined = any(p.has_honours() for _, _, p in matched)
+        u = _Universe(honours.Local(holdable)) if refined else _COARSE
+        holdable = u.lift(holdable)
+        reachable = u.lift(st.dealable() & self._domain_mask(active))
 
         if catchall is not None:
             r, call = catchall
             claimed = 0
             for _, _, p in matched:
-                claimed |= p.mask()
+                claimed |= u.mask(p)
             gap = reachable & ~claimed
             # At a position where every hand is already claimed the catch-all is
             # not emitted: it would be an empty rule the matcher never chooses.
@@ -671,14 +737,14 @@ class Expander:
             self._else_used.setdefault(r.loc, [r, call, st.auction.path, False])
             if gap != 0:
                 self._else_used[r.loc][3] = True
-                matched.append((r, call, Constraint.catchall(gap)))
+                matched.append((r, call, u.catchall(gap)))
 
         if st.depth >= len(self.prefix):
-            self._check_coverage(st, active, matched)
-            self._check_else(st, matched, reachable)
-            self._check_disjoint(st, matched)
+            self._check_coverage(st, active, matched, reachable, u)
+            self._check_else(st, matched, reachable, u)
+            self._check_disjoint(st, matched, u)
 
-        made = self._chosen(st, matched, holdable)
+        made = self._chosen(st, matched, holdable, u)
 
         if st.depth < len(self.prefix):
             # On the way to this job's position, only the prefix call is
@@ -693,7 +759,11 @@ class Expander:
         return [self._emit_system(st, r, c, p, chosen, where) for r, c, p, chosen in made]
 
     def _chosen(
-        self, st: State, matched: list[tuple[CallRule, Call, Constraint]], holdable: int
+        self,
+        st: State,
+        matched: list[tuple[CallRule, Call, Constraint]],
+        holdable: int,
+        u: _Universe,
     ) -> list[tuple[CallRule, Call, Constraint, int]]:
         """Each call with the hands that actually choose it.
 
@@ -704,33 +774,31 @@ class Expander:
         rule be written broadly and leave the carve-outs to `priority`, without
         the positions after it having to cover hands that cannot reach them.
 
-        Only what a sibling certainly claims is taken. A sibling told apart by a
-        note — Blackwood's "one ace" against "two aces" — matches every hand as
-        far as the model can see, and subtracting that would leave the lower
-        answers showing nothing.
+        The hands chosen are returned over the coarse universe, whichever one the
+        position was proved over: they become the seat's state.
 
         A call every hand of which a sibling takes is never made here, so like a
         rule the seat cannot hold, it gets no node. A rule for which that is true everywhere
         it applies is reported at the end of the run.
         """
         prios = [self._priority(r) for r, _, _ in matched]
-        certain = [p.certain_mask() for _, _, p in matched]
+        masks = [u.mask(p) for _, _, p in matched]
         out = []
         for i, (r, call, promise) in enumerate(matched):
             taken = 0
             for j in range(len(matched)):
                 if prios[j] > prios[i]:
-                    taken |= certain[j]
-            chosen = promise.mask() & ~taken
+                    taken |= masks[j]
+            chosen = masks[i] & ~taken
             if chosen & holdable:
-                out.append((r, call, promise, chosen))
+                out.append((r, call, promise, u.project(chosen)))
                 entry = self._rule_made.setdefault(r.loc, [r, call, st.auction.path, [], True])
                 entry[4] = True
             elif r.loc not in self._rule_made:
                 by = [
                     c.segment
                     for j, (_, c, _) in enumerate(matched)
-                    if prios[j] > prios[i] and certain[j] & promise.mask() & holdable
+                    if prios[j] > prios[i] and masks[j] & masks[i] & holdable
                 ]
                 self._rule_made[r.loc] = [r, call, st.auction.path, by, False]
         return out
@@ -750,7 +818,6 @@ class Expander:
             # Emitted at every seat: the constraint is what the call showed,
             # whichever side made it.
             when=promise,
-            when_source=" ".join(r.when.split()),
             display=r.alias or call.display,
             promises=list(r.shows),
             denies=list(r.denies),
@@ -783,6 +850,7 @@ class Expander:
         # covers — its terms say "any".
         if not node.when.is_any():
             object.__setattr__(node.when, "_mask", None)
+        object.__setattr__(node.when, "_fine", None)
 
         # The other side speaks next, under the same system.
         if nxt.auction.finished or self.no_recurse:
@@ -823,6 +891,8 @@ class Expander:
         st: State,
         active: RuleSet,
         matched: list[tuple[CallRule, Call, Constraint]],
+        reachable: int,
+        u: _Universe,
     ) -> None:
         """`cover` means: no hand that can reach here is left without a call.
 
@@ -830,12 +900,11 @@ class Expander:
         positions where it does are tallied per set and reported beside the gap
         report, so an incomplete rule set is as visible as a missing one.
         """
-        reachable = st.dealable() & self._domain_mask(active)
         if reachable == 0:
             return
         union = 0
         for _, _, promise in matched:
-            union |= promise.mask()
+            union |= u.mask(promise)
         gap = reachable & ~union
         if gap and not active.cover:
             entry = self.partial.setdefault(active.loc, [active, 0, st.auction.path, gap])
@@ -848,7 +917,7 @@ class Expander:
                 active.loc,
                 st.auction.path,
                 "uncovered examples: "
-                + ", ".join(str(w) for w in witnesses(gap, 3))
+                + ", ".join(u.witnesses(gap))
                 + "\n         add a branch for them, or widen a range",
             )
 
@@ -857,6 +926,7 @@ class Expander:
         st: State,
         matched: list[tuple[CallRule, Call, Constraint]],
         reachable_all: int,
+        u: _Universe,
     ) -> None:
         """A rule marked `else` must be exactly its siblings' complement.
 
@@ -877,10 +947,10 @@ class Expander:
                 if r2 is r:
                     continue
                 if self._priority(r2) > mine_prio:
-                    betters |= p2.mask()
+                    betters |= u.mask(p2)
                 else:
-                    peers |= p2.mask()
-            mine = promise.mask() & reachable_all
+                    peers |= u.mask(p2)
+            mine = u.mask(promise) & reachable_all
 
             # Nothing may be left unclaimed. Overlap with a *higher*-priority
             # sibling is fine — the higher priority wins, so this rule is never
@@ -894,7 +964,7 @@ class Expander:
                     r.loc,
                     st.auction.path,
                     "unclaimed examples: "
-                    + ", ".join(str(w) for w in witnesses(unclaimed, 3))
+                    + ", ".join(u.witnesses(unclaimed))
                     + "\n         widen this rule, or add a sibling that claims them",
                 )
 
@@ -908,17 +978,19 @@ class Expander:
                     r.loc,
                     st.auction.path,
                     "overlapping examples: "
-                    + ", ".join(str(w) for w in witnesses(ambiguous, 3))
+                    + ", ".join(u.witnesses(ambiguous))
                     + "\n         narrow this rule, or give the sibling a higher "
                     "`priority` so the matcher has a reason to prefer it",
                 )
 
-    def _check_disjoint(self, st: State, matched: list[tuple[CallRule, Call, Constraint]]) -> None:
+    def _check_disjoint(
+        self, st: State, matched: list[tuple[CallRule, Call, Constraint]], u: _Universe
+    ) -> None:
         for i, (ri, ci, pi) in enumerate(matched):
             for rj, cj, pj in matched[i + 1 :]:
                 if self._priority(ri) != self._priority(rj):
                     continue  # priority settles it
-                overlap = pi.mask() & pj.mask()
+                overlap = u.mask(pi) & u.mask(pj)
                 if overlap == 0:
                     continue
                 self.warn(
@@ -926,7 +998,7 @@ class Expander:
                     f"{popcount(overlap)} hand class(es) at equal priority",
                     rj.loc,
                     st.auction.path,
-                    f"example: {witnesses(overlap, 1)[0]}\n"
+                    f"example: {u.witnesses(overlap, 1)[0]}\n"
                     "         the matcher would break the tie by file order; "
                     "set `priority`, or narrow a range",
                 )

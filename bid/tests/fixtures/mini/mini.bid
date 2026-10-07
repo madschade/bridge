@@ -109,17 +109,18 @@ on opener, our-calls 1, fit as M, contested
     why   The fit is found and partner's raise was limited.
 
 # Sound sharing, which needs every later dispatch to be identical. 2C 2S 3D 3NT
-# and 2C 2NT 3D 3NT differ only in responder's *first* answer, and 3NT narrows
-# both to the same hand (5-9, or 5-15 and 5-9: 5-9 either way). Siblings split
-# the hands between them, so two answers can only converge where what tells
-# them apart is something the model cannot see: 2S's note means it takes none
-# of 2NT's hands for certain, and 2NT still shows 5-15. Both answers are above
-# every overcall and share a floor of 5, so the opponents' passes deny the same
-# hands and face the same deck too. Last bids, call counts and every seat's
-# promise agree, so the two share a subtree.
+# and 2C 2NT 3D 3NT differ only in responder's *first* answer. 2S needs the
+# spade ace or king, so this position is proved over the refined universe;
+# what each answer shows is then projected back to the coarse one, which counts
+# aces and kings but does not know their suits. 3NT shows exactly one ace, no
+# king, a queen or jack besides, and two or more spades and hearts: every such
+# hand could hold that ace in spades (2S) or in hearts (2NT), so after 3NT the
+# two answers show the same coarse hands. Both are above every overcall and share a floor of 5, so the
+# opponents' passes deny the same hands and face the same deck too. Last bids,
+# call counts and every seat's promise agree, so the two share a subtree.
 on responder, partner-opened 2C, our-first-turn, uncontested
   cover
-  2S  hcp 5-9, note "no ace"   priority 2
+  2S  hcp 5-9, ak S 1+   priority 2
     shows a weak hand
     why   Waiting.
   3H  hcp 0-4   priority 1
@@ -140,8 +141,8 @@ on opener, we-opened 2C, our-calls 1, uncontested
 
 on responder, partner-opened 2C, our-calls 1, uncontested
   cover
-  3NT  hcp 5-9   priority 1
-    shows 5-9 HCP
+  3NT  hcp 5-6, aces 1, kings 0, S 2+, H 2+   priority 1
+    shows 5-6 HCP; one ace
     why   Enough for game.
   pass  priority -1   else
     shows nothing more

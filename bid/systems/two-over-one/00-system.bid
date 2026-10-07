@@ -2,15 +2,17 @@
 # 2/1 Game Force
 # ===========================================================================
 # Standard American with a game-forcing two-over-one: a new suit at the two
-# level over a one-level opening (1D 2C, 1H 2C, 1S 2H) forces to game, and the
-# 1NT response to a major forces opener to bid again. Everything else is SAYC,
-# imported chapter by chapter; 10-two-over-one.bid replaces what differs.
+# level over a one-level opening (1D 2C, 1H 2C, 1S 2H) forces to game, the 1NT
+# response to a major is semi-forcing, and jump shifts are weak. Everything else
+# is SAYC, imported chapter by chapter; 10-two-over-one.bid replaces what
+# differs.
 
 system two-over-one
   name 2/1 Game Force
-  summary Standard American with a game-forcing two-over-one response and a
-          forcing 1NT response to a major: five-card majors, strong 1NT (15-17),
-          strong artificial 2C, weak two-bids, Stayman and Jacoby transfers.
+  summary Standard American with a game-forcing two-over-one response, a
+          semi-forcing 1NT response to a major and weak jump shifts: five-card
+          majors, strong 1NT (15-17), strong artificial 2C, weak two-bids,
+          Stayman and Jacoby transfers.
   max-depth 40
 
 # --- the chapters ----------------------------------------------------------

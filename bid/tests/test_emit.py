@@ -27,7 +27,6 @@ NODE_ROW_KEYS = {
     "path",
     "call",
     "when",
-    "whenSource",
     "priority",
     "display",
     "promises",
@@ -49,8 +48,14 @@ WHEN_KEYS = {
     "length",
     "shortness",
     "doubletons",
+    "aces",
+    "kings",
+    "top",
+    "ak",
+    "sideAk",
     "longer",
     "anyOf",
+    "allOf",
     "notes",
 }
 
@@ -125,6 +130,8 @@ def test_when_uses_only_keys_the_matcher_evaluates(app_rows):
         assert not extra, f"{path} has un-evaluatable `when` key(s) {extra}"
         for sub in when.get("anyOf", []):
             check(sub, path)
+        for group in when.get("allOf", []):
+            check(group, path)
 
     for r in app_rows:
         check(r["when"], r["path"])
@@ -278,16 +285,18 @@ def test_no_row_promises_something_unsatisfiable(rows):
     from bidc.constraints import Constraint, Range, Term
 
     def rebuild(when: dict) -> Constraint:
-        if "anyOf" in when:
-            base = {k: v for k, v in when.items() if k != "anyOf"}
-            out = Constraint.never()
-            for sub in when["anyOf"]:
-                out = out.disjoin(rebuild({**base, **sub}))
-            return out
         term = Term()
         if "hcp" in when:
             term = Term(hcp=Range(when["hcp"].get("min"), when["hcp"].get("max")))
-        return Constraint.of(term)
+        out = Constraint.of(term)
+        if "anyOf" in when:
+            choice = Constraint.never()
+            for sub in when["anyOf"]:
+                choice = choice.disjoin(rebuild(sub))
+            out = out.conjoin(choice)
+        for group in when.get("allOf", []):
+            out = out.conjoin(rebuild(group))
+        return out
 
     for r in rows:
         if r["when"]:
@@ -465,7 +474,6 @@ def test_the_db_has_no_column_the_json_lacks(db_path):
         "instruction",
         "priority",
         "when_json",
-        "when_source",
         "promises_json",
         "denies_json",
     }

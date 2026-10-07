@@ -64,3 +64,42 @@ def test_one_system_writes_into_the_directory_itself(tmp_path):
     assert export(systems(tmp_path, "mini"), "--to", str(out), "--create") == 0
     assert (out / "bids.json").is_file()
     assert not (out / "systems.json").exists()
+
+
+def test_an_unchanged_system_is_not_exported_again(tmp_path, capsys):
+    src, out = systems(tmp_path, "mini"), tmp_path / "out"
+    assert export(src, "--to", str(out), "--create") == 0
+    first = (out / "bids.json").stat().st_mtime_ns
+    capsys.readouterr()
+    assert export(src, "--to", str(out), "--yes") == 0
+    assert "up to date" in capsys.readouterr().out
+    assert (out / "bids.json").stat().st_mtime_ns == first
+
+
+def test_a_changed_source_or_rebuild_exports_again(tmp_path, capsys):
+    src, out = systems(tmp_path, "mini"), tmp_path / "out"
+    assert export(src, "--to", str(out), "--create") == 0
+    (src / "mini" / "tiny.bid").write_text(TINY.format(id="mini").replace("12+", "13+"))
+    capsys.readouterr()
+    assert export(src, "--to", str(out), "--yes") == 0
+    assert "up to date" not in capsys.readouterr().out
+    assert export(src, "--to", str(out), "--yes", "--rebuild") == 0
+    assert "up to date" not in capsys.readouterr().out
+
+
+def test_a_missing_file_is_not_up_to_date(tmp_path, capsys):
+    src, out = systems(tmp_path, "mini"), tmp_path / "out"
+    assert export(src, "--to", str(out), "--create") == 0
+    (out / "bids.json").unlink()
+    capsys.readouterr()
+    assert export(src, "--to", str(out), "--yes") == 0
+    assert "up to date" not in capsys.readouterr().out
+    assert (out / "bids.json").is_file()
+
+
+def test_an_export_forced_through_errors_is_never_current(tmp_path):
+    src, out = systems(tmp_path, "mini"), tmp_path / "out"
+    (src / "mini" / "tiny.bid").write_text("system mini\nopen\n  cover\n  1S  hcp 12+\n")
+    assert export(src, "--to", str(out), "--create", "--force") != 0
+    assert (out / "bids.json").is_file()
+    assert not (out / ".bidc-fingerprint").exists()

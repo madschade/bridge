@@ -53,8 +53,9 @@ on advancer, partner-bid suit as T, their-suit as O, our-calls-since-partner-ent
           and the raise is worth making on shape alone — it buys the contract or
           pushes them a level higher.
 
-  # Notrump needs their suit held, because the opening side will lead it.
-  ^^N  hcp 12-14, {O} 2+, {T} <=2   priority 9   if {O} != {T}, level <=1
+  # Notrump needs their suit held, because the opening side will lead it. It
+  # outranks the cuebid: with their suit held and no fit, it says it exactly.
+  ^^N  hcp 12-14, {O} 2+, {T} <=2   priority 19   if {O} != {T}, level <=1
     shows 12-14 HCP; a stopper in {O:name}
     denies three-card {T:name} support
     why   No fit and too much for the cheap notrump. Invitational.
@@ -206,7 +207,7 @@ block takeout-advances(O, lo)
   use takeout-advance(V=H, A=S, B=D, X=C, O={O}, lo={lo}, p=15, jp=25)
   use takeout-advance(V=D, A=S, B=H, X=C, O={O}, lo={lo}, p=13, jp=24)
 
-on advancer, partner-doubled, they-opened suit, their-suit as O, our-calls-since-partner-entered 0, trailing-passes 1, level <=2, contract-suit, contested
+on advancer, partner-doubled, they-opened suit, not they-opened 2C, their-suit as O, our-calls-since-partner-entered 0, trailing-passes 1, level <=2, contract-suit, contested
   cover
   ^{O}  hcp 12+   priority 30   if level <=2
     shows a cuebid: 12+ HCP
@@ -234,7 +235,7 @@ on advancer, partner-doubled, they-opened suit, their-suit as O, our-calls-since
 
 # RHO bid over the double: no longer forced, so a call is a free bid and a weak
 # hand passes.
-on advancer, partner-doubled, they-opened suit, their-suit as O, our-calls-since-partner-entered 0, trailing-passes 0, level <=2, contract-suit, contested
+on advancer, partner-doubled, they-opened suit, not they-opened 2C, their-suit as O, our-calls-since-partner-entered 0, trailing-passes 0, level <=2, contract-suit, contested
   cover
   ^{O}  hcp 12+   priority 30   if level <=3
     shows a cuebid: 12+ HCP
@@ -271,8 +272,8 @@ on advancer, partner-bid 1NT, their-suit as O, our-calls-since-partner-entered 0
   cover
   2C   hcp 8+, (H 4+ | S 4+)   priority 6   @stayman
     shows 8+ HCP; a four-card major
-    why   Stayman over the overcall, as over an opening: the one convention SAYC
-          keeps here.
+    why   Stayman over the overcall, as over an opening: the one convention kept
+          here.
     asking stayman
   use nt-advance-suit(V=S, O={O}, prio=5)
   use nt-advance-suit(V=H, O={O}, prio=4)
@@ -306,7 +307,7 @@ ladder three-level-advance(V, O, p)
     shows five+ {V:name}
     why   A long suit to play in, at the level partner's double forced us to.
 
-on advancer, partner-doubled, they-opened suit, their-suit as O, our-calls-since-partner-entered 0, level >=3, below-game, contract-suit, contested
+on advancer, partner-doubled, they-opened suit, not they-opened 2C, their-suit as O, our-calls-since-partner-entered 0, level >=3, below-game, contract-suit, contested
   cover
   3NT  hcp 9+, {O} 3+   priority 10   if level 3
     shows game values; their suit held
@@ -321,8 +322,17 @@ on advancer, partner-doubled, they-opened suit, their-suit as O, our-calls-since
     why   At the three level a double is cooperative: without a suit to bid we
           defend, and partner's values and ours should beat it.
 
+# Partner doubled their strong 2C: lead-directing (overcalls.bid), not takeout.
+# There is nothing to answer, and the strength is theirs.
+on advancer, partner-doubled, they-opened 2C, our-calls-since-partner-entered 0, below-game, contested
+  cover
+  pass   priority -1   else
+    shows nothing to add
+    why   Partner's double of a strong 2C asked for a club lead, not for a bid:
+          the strength is theirs, so we pass and lead a club.
+
 # Partner doubled their notrump: a penalty double, not takeout.
-on advancer, partner-doubled, they-opened suit, our-calls-since-partner-entered 0, contract-notrump, below-game, contested
+on advancer, partner-doubled, they-opened suit, not they-opened 2C, our-calls-since-partner-entered 0, contract-notrump, below-game, contested
   cover
   pass   priority -1   else
     alias Pass (penalty)

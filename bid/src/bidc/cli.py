@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import sys
 from pathlib import Path
@@ -26,6 +27,10 @@ SYSTEMS_INDEX = "systems.json"
 
 #: What `export` writes. Used to warn before overwriting a consumer's directory.
 EXPORTED_FILES = frozenset({"bids.json", "bids.db", "graph.json", SYSTEMS_INDEX})
+
+#: Beside an export: the fingerprint of everything it was built from. An export
+#: whose fingerprint matches, with its files in place, is up to date.
+FINGERPRINT = ".bidc-fingerprint"
 
 
 def _colour(enabled: bool):
@@ -312,16 +317,55 @@ def _may_overwrite(dest: Path, args) -> bool:
     return True
 
 
+def _fingerprint(src: Path, files: list[Path], args) -> str:
+    """A hash of everything an export is made from: every source file the
+    system reads (its own and each convention it imports), the compiler's own
+    code, and the options that shape the output. The compiler is included so a
+    change to it is never mistaken for an export that is still current."""
+    h = hashlib.sha256()
+    for f in sorted(Path(__file__).parent.glob("*.py")):
+        h.update(f"compiler {f.name}\n".encode() + f.read_bytes())
+    root = src.resolve().parents[1]
+    for f in sorted({f.resolve() for f in files}):
+        name = f.relative_to(root) if f.is_relative_to(root) else f
+        h.update(f"source {name}\n".encode() + f.read_bytes())
+    h.update(json.dumps({"db": not args.no_db, "cap": args.cap}, sort_keys=True).encode())
+    return h.hexdigest()
+
+
 def _export(src: Path, dest: Path, args) -> tuple[int, Program | None]:
     """Compile one system and write it to `dest`: the exit code, and the program
-    when it was written."""
+    when it was written — or when what is there is already current.
+
+    The fingerprint (`FINGERPRINT`) is written only after a clean export, and
+    removed before a new one is written, so an interrupted or forced export is
+    never taken for a current one."""
+    program, files = read_sources(src)
+    fingerprint = _fingerprint(src, files, args)
+    marker = dest / FINGERPRINT
+    wanted = ["bids.json", "graph.json", *([] if args.no_db else ["bids.db"])]
+    if (
+        not args.rebuild
+        and marker.is_file()
+        and marker.read_text().strip() == fingerprint
+        and all((dest / name).is_file() for name in wanted)
+    ):
+        print(
+            f"{program.system_id}: up to date in {dest} (sources and compiler unchanged); "
+            "--rebuild to export anyway"
+        )
+        return 0, program
+
     program, graph = build(src)
     code = report(graph, colour=not args.no_colour)
     if code and not args.force:
         print(f"\nnot exporting {src.name} (compile errors). --force to export anyway.")
         return code, None
 
+    marker.unlink(missing_ok=True)
     stats = write_all(graph, program, dest, flat=True, db=not args.no_db, cap=args.cap)
+    if code == 0:
+        marker.write_text(fingerprint + "\n")
     print(f"\nexported {program.system_id} to {dest}")
     print(f"  bids.json   {fmt_bytes(stats.bytes_flat)}  {stats.flat_rows} rows")
     if not args.no_db:
@@ -643,6 +687,11 @@ def main(argv: list[str] | None = None) -> int:
     x.add_argument("--create", action="store_true", help="create the directory")
     x.add_argument("-y", "--yes", action="store_true", help="overwrite existing files")
     x.add_argument("--force", action="store_true", help="export even with errors")
+    x.add_argument(
+        "--rebuild",
+        action="store_true",
+        help="export even when the destination is up to date (sources and compiler unchanged)",
+    )
     x.set_defaults(fn=cmd_export)
 
     cf = sub.add_parser(

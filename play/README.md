@@ -33,7 +33,8 @@ reinstalling.
 
 ```sh
 just check                  # compile every strategy and report
-just build                  # write out/<id>/ (JSON, conformance) and out/ts/ (TypeScript)
+just build                  # write out/<id>/ (JSON, conformance) and out/ts/ (TypeScript);
+                            #   skipped when the strategies and compiler are unchanged (--rebuild)
 just conform                # check both runtimes against out/
 just play basic random 20   # 20 random deals: basic as North-South, random as East-West
 just test

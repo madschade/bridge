@@ -21,6 +21,8 @@ RANGE_METRICS = {
     "short": "shortness",
     "shortness": "shortness",
     "doubletons": "doubletons",
+    "aces": "aces",
+    "kings": "kings",
 }
 
 TOKEN = re.compile(
@@ -162,7 +164,48 @@ class _Parser:
         if low in RANGE_METRICS:
             return Constraint.of(Term(**{RANGE_METRICS[low]: self.range()}))
 
-        # Partnership totals. Resolved here, against what partner has shown at
+        # Where the honours are. `top S 2+`: two or more of the spade ace, king
+        # and queen. `ak H 1+`: the heart ace or king (a control, a feature).
+        # `side-ak 0`: no ace or king outside the trump suit.
+        if low in ("top", "ak"):
+            t = self.take()
+            suit = t[1].upper()
+            if suit not in SUITS:
+                raise SourceError(self.loc, f"{t[1]!r} is not a suit", f"write {low} S 2+")
+            return Constraint.of(Term(**{low: ((suit, self.range()),)}))
+        if low == "side-ak":
+            trump = self.env.trump
+            if trump is None:
+                raise SourceError(
+                    self.loc,
+                    "side-ak needs a trump suit",
+                    "use it in a rule set that declares `trump`",
+                )
+            return Constraint.of(Term(side_ak=((trump, self.range()),)))
+
+        # Aces or kings between the two hands: `team-aces 4` is "no ace missing".
+        # Resolved, like the totals below, into a bound on this hand.
+        #
+        # Partner's count is a set, not a range — after "none or all four" it is
+        # 0 or 4 — so this hand qualifies only if the total is in range whichever
+        # count partner can hold opposite it. What partner can hold is limited by
+        # the deck: four aces and four kings in all, and 12 HCP of queens and
+        # jacks between the two hands. That is what tells an 18-count with no
+        # ace, facing 15-17 that answered "none or all four", that partner has
+        # all four. Treating a count as possible when it is not only makes the
+        # rule stricter, never wrongly looser.
+        #
+        # A hand opposite which partner can hold nothing — the two together are
+        # more than the deck — never occurs, so whether it qualifies does not
+        # matter: it is grouped either way, whichever gives the simplest bound.
+        # Almost always that is a count alone (`aces 4`, `aces 2+`); an HCP range
+        # appears only where the deck decides it, as for the asker with no ace.
+        if low in ("team-aces", "team-kings"):
+            partner = self._partner(value)
+            which = "aces" if low == "team-aces" else "kings"
+            return _team_count(partner, which, self.range())
+
+        # Partnership totals. Resolved here,        # Partnership totals. Resolved here, against what partner has shown at
         # this position, into a plain bound on this hand — so nothing new reaches
         # the export or the matcher, and the rule proved is the rule shipped.
         #   team-hcp 25+      our HCP plus partner's minimum HCP
@@ -246,7 +289,8 @@ class _Parser:
         raise SourceError(
             self.loc,
             f"unknown metric or shorthand {value!r}",
-            "metrics: hcp tp sp r20 short, suit letters C D H S; declare shorthands with `def`",
+            "metrics: hcp tp sp r20 short aces kings top ak side-ak, suit letters C D H S; "
+            "declare shorthands with `def`",
         )
 
     def _partner(self, metric: str) -> Bounds:
@@ -289,6 +333,112 @@ class _Parser:
         if t[0] != "num":
             raise SourceError(self.loc, f"expected a number, got {t[1]!r}")
         return int(t[1])
+
+
+def _verdict(
+    aces: int, kings: int, qj: int, partner: Bounds, which: str, want: Range
+) -> bool | None:
+    """Does the partnership's count of `which` land in `want`, whichever holding
+    partner can have opposite this hand — `aces`, `kings`, and `qj` HCP of
+    queens and jacks? None when partner can hold nothing opposite it: the deck
+    has four aces, four kings, and 12 HCP of queens and jacks."""
+    totals = {
+        (aces + pa) if which == "aces" else (kings + pk)
+        for (pa, pk), floor in partner.qj_floors
+        if aces + pa <= 4 and kings + pk <= 4 and qj + floor <= 12
+    }
+    if not totals:
+        return None
+    return all(want.contains(t) for t in totals)
+
+
+def _team_count(partner: Bounds, which: str, want: Range) -> Constraint:
+    """`team-aces` / `team-kings` as a bound on this hand: per count of its own,
+    the count alone where that decides it, else the HCP range that does."""
+    other = "kings" if which == "aces" else "aces"
+
+    def hcp(own: int, oth: int, qj: int) -> int:
+        aces, kings = (own, oth) if which == "aces" else (oth, own)
+        return 4 * aces + 3 * kings + qj
+
+    pure: list[int] = []  # own counts that qualify whatever the rest of the hand
+    never: list[int] = []  # own counts no deal has opposite partner here
+    split: list[Term] = []
+    for own in range(5):
+        cells: dict[tuple[int, int], bool | None] = {}
+        for oth in range(5):
+            aces, kings = (own, oth) if which == "aces" else (oth, own)
+            for qj in range(13):
+                cells[(oth, qj)] = _verdict(aces, kings, qj, partner, which, want)
+        yes = [c for c, v in cells.items() if v]
+        no = [c for c, v in cells.items() if v is False]
+        if not yes and not no:
+            never.append(own)
+            continue
+        if not no:
+            pure.append(own)
+            continue
+        if not yes:
+            continue
+        # One HCP range for every holding of the other honour, if one separates.
+        lo = min(hcp(own, *c) for c in yes)
+        hi = max(hcp(own, *c) for c in yes)
+        if not any(lo <= hcp(own, *c) <= hi for c in no):
+            split.append(Term(hcp=_open(lo, hi), **{which: Range(own, own)}))
+            continue
+        # Else one HCP bound per count of the other honour, consecutive counts
+        # with the same bound merged: `aces 1+, kings 0`, not four terms.
+        by_hcp: dict[Range | None, list[int]] = {}
+        for oth in range(5):
+            y = [hcp(own, oth, qj) for qj in range(13) if cells[(oth, qj)]]
+            n = [hcp(own, oth, qj) for qj in range(13) if cells[(oth, qj)] is False]
+            if not y:
+                continue
+            if not n:
+                by_hcp.setdefault(None, []).append(oth)
+            elif not any(min(y) <= h <= max(y) for h in n):
+                by_hcp.setdefault(_open(min(y), max(y)), []).append(oth)
+            else:
+                split += [
+                    Term(hcp=Range(h, h), **{which: Range(own, own), other: Range(oth, oth)})
+                    for h in y
+                ]
+        for rng, others in by_hcp.items():
+            for run in _runs(others):
+                split.append(Term(hcp=rng, **{which: Range(own, own), other: run}))
+    # A count no deal has here is only joined to a neighbouring run, where it
+    # shortens the bound ("3+" rather than "3"); on its own it is left out.
+    joined = set(pure)
+    for n in sorted(never):
+        if n - 1 in joined:
+            joined.add(n)
+    for n in sorted(never, reverse=True):
+        if n + 1 in joined:
+            joined.add(n)
+    terms = [Term(**{which: r}) for r in _runs(sorted(joined))] + split
+    if not terms:
+        return Constraint.never()
+    if terms == [Term(**{which: Range(0, 4)})]:
+        return Constraint.any()
+    return Constraint(tuple(terms))
+
+
+def _open(lo: int, hi: int) -> Range:
+    """An HCP range, its floor dropped at zero."""
+    return Range(lo or None, hi)
+
+
+def _runs(counts: list[int]) -> list[Range]:
+    """Consecutive counts as ranges, open at 0 and 4: [2, 3, 4] is 2+, [4] is 4."""
+    out: list[Range] = []
+    for n in counts:
+        if out and out[-1].max == n - 1:
+            out[-1] = Range(out[-1].min, n)
+        else:
+            out.append(Range(n, n))
+    return [
+        r if r.min == r.max else Range(r.min or None, None if r.max == 4 else r.max) for r in out
+    ]
 
 
 def parse_constraint(text: str, env: Env, loc: Loc | None = None) -> Constraint:

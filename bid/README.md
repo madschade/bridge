@@ -67,17 +67,21 @@ carve-outs to `priority`: 1D can say `hcp 13-21` and let the higher-priority 1NT
 take the balanced 15-17s. What a call **shows** — what its seat is known to
 hold from then on, which every later position reads — is its rule less the
 hands a higher-priority sibling takes, so the rebids after 1D never have to
-cover a 15-17 balanced hand. A sibling told apart only by a `note` takes
-nothing: the model cannot see the note, so it cannot say which hands are
-gone. Both obligations are proved by exhaustive evaluation over the 560
-shapes × 38 HCP values = **21,280 hand classes**, as bitsets. No solver, no
-sampling, and a failure prints witness hands:
+cover a 15-17 balanced hand. Both obligations are proved by exhaustive
+evaluation over **94,236 hand classes** — every (shape, HCP, aces, kings) some
+real hand has, across the 560 shapes — as bitsets. A position whose rules say
+which suit an honour is in (`top`, `ak`, `side-ak`) is proved over a refined
+universe instead, where each class is split by which of the ace, king and queen
+each suit holds: 2,119,680 classes, built only when such a position is reached.
+What a call there shows is projected back onto the coarse classes for the
+positions after it, which can only make them consider more hands, never fewer. No solver, no sampling, and a failure prints witness
+hands:
 
 ```
-conventions/standard-openings.bid:15: error: `cover` fails in root '__root__': 36 of 21280
+conventions/standard-openings.bid:15: error: `cover` fails in root '__root__': 112 of 94236
 reachable hand classes match no call here
      at: (root)
-   hint: uncovered examples: 5-4-2-2 15hcp, 5-4-2-2 16hcp, 5-4-2-2 17hcp
+   hint: uncovered examples: 5-4-2-2 15hcp 1A 1K, 5-4-2-2 15hcp 1A 2K, 5-4-2-2 16hcp 2A 0K
          add a branch for them, or widen a range
 ```
 
@@ -201,8 +205,14 @@ hcp 13+              hcp 15-17            hcp <=10          hcp 15
 H 5+                 S 4-5                short 2+          short <=1
 sp 6-9               sp(H) 6-9            tp 13+            r20 20+
 H>S                  H>=S                 balanced          any
-doubletons <=1       note "two keycards"
+doubletons <=1       aces 1               kings 0 | kings 4
+top S 2+             ak H 1+              side-ak 0         note "text for people"
 ```
+
+`top` counts the ace, king and queen of a suit, `ak` its ace and king (a
+control, a feature), and `side-ak` the aces and kings outside the `trump` suit.
+A `note` is text for people: it matches every hand and nothing evaluates it,
+so a rule never rests on one.
 
 Each metric maps to one `when` key (see [Output](#output)), so a parsed
 constraint exports verbatim. Factors shared by every branch of a disjunction
@@ -222,6 +232,8 @@ team-sp 25+          our support points plus partner's, in the `trump` suit
 team-hcp-max 25+     …plus partner's maximum instead: could we have it?
 team-sp-mid 25+      …plus the median of partner's range: would we, usually?
 team S 9+            our spades plus partner's shown minimum spades
+team-aces 4          our aces plus partner's: none missing
+team-kings 3+        our kings plus partner's
 ```
 
 Most bidding decisions are about the partnership, not one hand: is there a game,
@@ -244,6 +256,20 @@ not apply, or no bound, at that position; neither is an error.
 
 They need a position to read partner from, so they are not allowed in a `def`
 or a set's `domain`.
+
+`team-aces` and `team-kings` are counts, so partner's side is a set, not a range:
+after "none or all four" partner holds 0 or 4, never 2. This hand qualifies only
+if the total is in range whichever count partner can hold opposite it, and what
+partner can hold is limited by the deck — four aces, four kings, and 12 HCP of
+queens and jacks between the two hands. That is how an 18-count with no ace,
+facing a 15-17 notrump that answered "none or all four", knows partner has all
+four. A hand the deck cannot deal opposite partner's answer never occurs, so
+it goes whichever way keeps the bound simplest: opposite "none or all four",
+`team-aces 4` is just `aces 4`, and an HCP range appears only where the deck
+decides it. The deck also limits what a seat can hold at all — 40 HCP, four
+aces and four kings, less what the other seats have shown — so opposite a
+Blackwood answer of one ace no hand holds four, and `cover` never asks about
+one.
 
 ### Guards
 
@@ -332,22 +358,37 @@ checks an agreement of that system, wherever its rule is written.
 ### Rows
 
 A row of `bids.json` has `path`, `call`, `when`, `display` and `promises`, and
-optionally `whenSource`, `denies`, `why`, `followUp`, `conventionId`,
-`instruction` and `priority`. `whenSource` is the rule's condition as written,
-with parameters filled in (`suit-strength, H<=4, S<=4, (D 4+, D>=C | D 3,
-C<=2)`): `when` is the same condition expanded for a consumer to evaluate, and
-a rule built from `def`s and `|` can expand to many alternatives. `path` is the auction as `/`-joined segments — `1C`, `3N`, `P`, `X`,
+optionally `denies`, `why`, `followUp`, `conventionId`, `instruction` and
+`priority`. `path` is the auction as `/`-joined segments — `1C`, `3N`, `P`, `X`,
 `XX` — and a row's parent is the row at its path minus the last segment.
 
 ### `when`
 
 `when` is the hand a call promises, using exactly these keys: `hcp`,
 `totalPoints`, `supportPoints`, `ruleOf20`, `length`, `shortness`, `doubletons`,
-`longer`, `anyOf`, `notes`. A consumer evaluates it as follows:
+`aces`, `kings`, `top`, `ak`, `sideAk`, `longer`, `anyOf`, `allOf`, `notes`. A
+consumer evaluates it as follows:
 
-- top-level keys are ANDed with each other and with the `anyOf`
+- top-level keys are ANDed with each other, with the `anyOf`, and with every
+  group in `allOf` (each itself a `when`, usually one `anyOf`)
 - `notes` are documentation and never evaluated
 - `{}` matches every hand
+
+`when` is the rule fully expanded — `def`s replaced by what they mean, partnership
+totals resolved for the position, overlapping bounds merged — and factored: the
+bounds every case shares sit at the top level, and each independent choice is one
+`anyOf`. 1D's two choices, strength and diamond length, export as
+
+```
+{"length": {"H": {"max": 4}, "S": {"max": 4}},
+ "allOf": [{"anyOf": [{"hcp": {"min": 13, "max": 21}},
+                      {"hcp": {"min": 11, "max": 12}, "ruleOf20": {"min": 20}}]},
+           {"anyOf": [{"length": {"D": {"min": 4}}, "longer": [...]},
+                      {"length": {"C": {"max": 2}, "D": {"min": 3, "max": 3}}}]}]}
+```
+
+rather than the four cases they multiply out to. A consumer can render it as text
+as it stands; there is no second, display-only copy of the rule.
 - among the calls at a position, the highest-priority match is chosen, at the
   user's own seat only
 
@@ -360,6 +401,15 @@ what their call showed.
 `bids.db` and `graph.json` into a directory a consumer owns. It refuses to write
 a system that does not compile, so the consumer's data is never half-updated,
 and asks before overwriting unless given `--yes`.
+
+An export is skipped when it is already current. Beside the files it writes
+`.bidc-fingerprint`, a hash of everything they were made from: every source
+file the system reads (its own and each convention it imports), the compiler's
+own code, and the options that shape the output. When the destination holds
+the files and a matching fingerprint, `export` says so and compiles nothing;
+`--rebuild` exports anyway. The fingerprint is removed before a new export is
+written and written only after a clean one, so an interrupted export, or one
+forced through errors with `--force`, is never taken for current.
 
 `bidc export --all --to <dir>` writes every system, each into `<dir>/<id>/`,
 and beside them `systems.json`: one `{"id", "name", "summary"}` per system, so a
@@ -382,13 +432,11 @@ tests assert that no emitted `when` carries any other key.
 
 ### Modelling limits
 
-A hand is HCP plus four suit lengths. It carries no honour placement, so some
-real rules cannot be *checked* by either side:
+A hand is HCP, four suit lengths, how many aces and kings it holds, and — where
+a rule asks — which suits hold the ace, king and queen. It does not know the
+jack's suit or the spot cards, so quick tricks and stoppers below the queen are
+not checkable.
 
-- **"two of the top three honours", "an outside ace", "three kings".** These go
-  in `note "..."`, which contributes nothing to the mask *and* which a consumer
-  never evaluates. Transparent on both sides, so the invariant holds: it is
-  documentation, and it is honest about being documentation.
 - **The tree starts at the opening.** Opening does not depend on how many
   players passed first, so a pass at the root is a leaf: the next seat is at
   the root again. The cost is that a passed hand's later calls do not change
@@ -444,7 +492,7 @@ bid/
 ├── Justfile               install / check / build / test (`just bid <recipe>` from the repo root)
 ├── pyproject.toml         the `bidc` package (a member of the repo-root uv workspace)
 ├── src/bidc/
-│   ├── hands.py           the 21,280-class universe; bitsets
+│   ├── hands.py           the 94,236-class universe; bitsets
 │   ├── constraints.py     symbolic for export, bitsets for proof
 │   ├── calls.py           calls, auctions, the laws of bridge
 │   ├── state.py           abstract auction state; the sharing key
@@ -481,7 +529,7 @@ bid/
 │   ├── competing-no-fit.bid           competing once neither side has a fit
 │   ├── advancing.bid                  partner overcalled or doubled
 │   ├── doubled-contracts.bid          stand, run, or redouble (SOS, to play)
-│   └── slam.bid                       Blackwood, Gerber, the Grand Slam Force (honours as `note`)
+│   └── slam.bid                       Blackwood, Gerber, the Grand Slam Force (by `aces` / `kings`)
 ├── editors/vscode/        syntax highlighting for .bid (symlink into ~/.vscode/extensions)
 ├── tests/
 │   ├── fixtures/mini/     a small system the unit tests compile (not SAYC)

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import shutil
 import subprocess
@@ -49,7 +50,52 @@ def cmd_check(args) -> int:
     return code
 
 
+#: In the output directory: the fingerprint of everything a full build was made
+#: from. A build whose fingerprint matches, with its outputs in place, is current.
+FINGERPRINT = ".playc-fingerprint"
+
+
+def _fingerprint(args) -> str:
+    """A hash of everything a full build is made from: every `.play` file, the
+    compiler and both runtimes (the TypeScript is generated from and shipped with
+    them), and the conformance seed."""
+    h = hashlib.sha256()
+    package = Path(__file__).parent
+    for f in sorted([*package.glob("*.py"), *package.glob("ts/*.ts")]):
+        h.update(f"compiler {f.relative_to(package)}\n".encode() + f.read_bytes())
+    src = args.src.resolve()
+    for f in sorted(src.rglob("*.play")):
+        h.update(f"source {f.relative_to(src)}\n".encode() + f.read_bytes())
+    h.update(f"seed {args.seed}".encode())
+    return h.hexdigest()
+
+
+def _outputs(args) -> list[Path]:
+    """What a full build writes, to tell a current build from a partial one."""
+    ids = discover(args.src)
+    return [
+        *(args.out / sid / name for sid in ids for name in ("strategy.json", "conformance.json")),
+        *(args.out / "ts" / f"{name}.ts" for name in (*ids, "runtime", "index")),
+    ]
+
+
 def cmd_build(args) -> int:
+    # A full build skips when nothing it is made from has changed. A build of
+    # one strategy always runs, and leaves no fingerprint.
+    marker = args.out / FINGERPRINT
+    fingerprint = None if args.strategy else _fingerprint(args)
+    if (
+        fingerprint
+        and not args.rebuild
+        and marker.is_file()
+        and marker.read_text().strip() == fingerprint
+        and all(p.is_file() for p in _outputs(args))
+    ):
+        print(
+            f"up to date in {args.out} (strategies and compiler unchanged); --rebuild to build anyway"
+        )
+        return 0
+    marker.unlink(missing_ok=True)
     code = 0
     #: Every strategy built, and every one their look-aheads reach, for the
     #: TypeScript modules: a module imports the ones it looks ahead with.
@@ -72,6 +118,8 @@ def cmd_build(args) -> int:
     if modules:
         ts = tsgen.write(args.out, modules, fresh=not args.strategy)
         print(f"wrote {args.out / 'ts'}/: runtime.ts, index.ts, {len(ts) - 2} strategy module(s)")
+    if fingerprint and code == 0:
+        marker.write_text(fingerprint + "\n")
     return code
 
 
@@ -187,6 +235,11 @@ def main(argv: list[str] | None = None) -> int:
     b.add_argument("strategy", nargs="?", help="one strategy; every one when omitted")
     b.add_argument("--out", type=Path, default=DEFAULT_OUT)
     b.add_argument("--seed", type=int, default=1, help="seed for the conformance cases")
+    b.add_argument(
+        "--rebuild",
+        action="store_true",
+        help="build even when the output is up to date (strategies and compiler unchanged)",
+    )
     b.set_defaults(fn=cmd_build)
 
     k = sub.add_parser("conform", help="check the runtimes against the built conformance cases")

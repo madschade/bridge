@@ -12,13 +12,14 @@ read it online: https://www.bridgehands.com/Conventions/SAYC_System_Notes.pdf).
 **Still differs from the booklet:** the booklet's agreements are checked by
 `bidc conform` against `bid/systems/sayc/conformance/` (91 cases). Deliberate
 deviations are recorded there as `known` cases, with the reason, and the run
-fails if one starts passing; today there is one (responder's answer to a
-double of 2C, which the defenders never make). Add a case before changing an
-agreement.
+fails if one starts passing; today there are none. Add a case before changing
+an agreement.
 
 Not SAYC, so deliberately absent: doubles of their artificial bids, lead-directing
-or takeout (Stayman, transfers, a strong 2♣ opening, a 2♦ waiting bid). The
-defender passes there, or overcalls a strong 2♣ naturally with a six-card suit.
+or takeout (Stayman, transfers, a 2♦ waiting bid). The defender passes there. The
+one exception is a strong 2♣: a double of it is lead-directing (five+ clubs,
+8+ HCP), because the booklet says how the 2♣ side answers a double, and a
+conformance case holds it to that.
 
 Accepted simplifications, stated in the source and the README rather than
 hidden: third/fourth-seat openings use first-seat rules; a passed hand's calls
@@ -32,15 +33,8 @@ keep their unpassed meanings.
 - **"position(s) leave some hands without a call"** — a rule set without
   `cover` applies but does not answer every hand.
 
-Both are at zero for SAYC (2026-10-05): every auction the system generates
-ends, within the 40-call safety limit, with 0 errors and 0 warnings.
-
-## Consumers
-
-- **The website must strip leading passes before looking up a path.** The
-  graph starts at the opening: `P/1S/...` is not in `bids.json`, because it is
-  the same as `1S/...` from the next seat. The site's lookup (separate repo)
-  needs to drop leading `P` segments first.
+Both are at zero for SAYC and 2/1 (2026-10-07): every auction either system
+generates ends, within the 40-call safety limit, with 0 errors and 0 warnings.
 
 ## bid — the language and compiler
 
@@ -55,35 +49,20 @@ ends, within the 40-call safety limit, with 0 errors and 0 warnings.
 Every position has a rule, and every agreement the booklet states is checked
 (`bidc conform`, 91 cases). What remains is not a known misstatement:
 
-- **Responder's answer to a double of 2C** is written but unreachable: both
-  sides play SAYC, which gives a double of a strong 2C no meaning, so the
-  defenders never make it (a `known` conformance case).
 - **Third and fourth seat** open on first-seat rules, and **a passed hand's
   calls** keep their unpassed meanings. The booklet leaves both to judgement
   ("normally", "may open lighter"); stated in the source and the README.
 
 ## bid — the 2/1 system
 
-`systems/two-over-one` is SAYC's chapters with a game-forcing two-over-one and a
-forcing 1NT response to a major. Where it still plays SAYC and most 2/1
-partnerships do not:
+`systems/two-over-one` is SAYC's chapters with a game-forcing two-over-one, a
+semi-forcing 1NT response to a major, weak jump shifts, fast arrival in the
+game force, and three-card limit raises through 1NT.
 
-- **Jump shifts are strong** (19+). Most 2/1 partnerships play them weak, or
-  fit-showing.
-- **Inside the game force, opener's rebid uses SAYC's strength bands**: the jump
-  rebid of opener's suit shows 17+, 2NT a minimum balanced hand. 2/1 usually
-  plays "fast arrival" (1S 2C 4S is the weakest hand) and 2NT as 12-14 or 18-19.
-- **The forcing 1NT is fully forcing.** Semi-forcing (a balanced minimum may
-  pass) is a common alternative; a system option, not a fix.
-- **A three-card limit raise goes straight to 3M** (SAYC: 3+). In 2/1 it is
-  often bid through the forcing 1NT, leaving 3M for four trumps.
-- **The shared chapters' prose cites SAYC** ("SAYC: three of a suit already bid
-  invites"), and 2/1 inherits it word for word. True of where the agreement
-  comes from, but it reads oddly in a 2/1 export.
-- **Conformance cases for shared chapters** live in each system, so an agreement
-  both systems play is checked only in SAYC's suite. A module could carry cases
-  every importing system runs, once there are cases written to hold for any
-  range of opening.
+- **2/1's suite copies SAYC's** (`systems/two-over-one/conformance/sayc-*.conf`,
+  less the cases 2/1 plays differently), so a case changed in one suite has to
+  be changed in the other. A system could include another's cases and drop the
+  ones it overrides, once a third system makes the copying worth replacing.
 
 ## play — card-play strategies
 

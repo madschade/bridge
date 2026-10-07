@@ -35,9 +35,95 @@ def compile_with_expander(src: str):
 
 
 def test_universe_size():
-    """560 shapes x 38 HCP values = 21,280 hand classes."""
+    """560 shapes, and 94,236 (shape, hcp, aces, kings) classes a real hand has."""
     assert n_shapes() == 560
-    assert n_classes() == 21_280
+    assert n_classes() == 94_236
+
+
+def test_universe_holds_only_real_hands():
+    """Every class has some deal behind it, and nothing a deal can be is missing."""
+    from bidc.hands import universe
+
+    seen = set(universe())
+    # 13 clubs hold at most the four top honours.
+    assert all(hc.hcp <= 10 for hc in seen if hc.shape == (13, 0, 0, 0))
+    # Four aces need four suits.
+    assert not any(hc.aces == 4 and 0 in hc.shape for hc in seen)
+    # Aces and kings are part of the HCP, not extra.
+    assert all(4 * hc.aces + 3 * hc.kings <= hc.hcp for hc in seen)
+    # A 4-3-3-3 with all the aces and kings and nothing else.
+    assert HandClass((3, 3, 3, 4), 28, 4, 4) in seen
+    assert HandClass((3, 3, 3, 4), 29, 4, 4) in seen  # and a jack
+
+
+def test_aces_and_kings_are_conditions():
+    c = parse_constraint("aces 0 | aces 4", Env(defs={}))
+    assert c.to_json() == {
+        "anyOf": [{"aces": {"min": 0, "max": 0}}, {"aces": {"min": 4, "max": 4}}]
+    }
+    assert c.satisfiable()
+    k = parse_constraint("kings 2, hcp <=6", Env(defs={}))
+    assert k.satisfiable()
+    assert not parse_constraint("aces 3, hcp <=11", Env(defs={})).satisfiable()
+
+
+def test_team_aces_reads_partners_answer():
+    """Opposite "none or all four", holding an ace means partner has none."""
+    from bidc.hands import bounds
+
+    answer = bounds(parse_constraint("aces 0 | aces 4", Env(defs={})).mask())
+    assert answer.aces == (0, 4)
+    env = Env(defs={}, partner=answer)
+    assert str(parse_constraint("team-aces 4", env)) == "aces 4"
+    assert str(parse_constraint("team-aces 3+", env)) == "aces 3+"
+    # With no ace of our own, partner's answer is ambiguous: neither 2- nor 4-only.
+    assert str(parse_constraint("team-aces <=2", env)) == "aces 1-2"
+
+
+def test_team_aces_knows_what_the_deck_leaves():
+    """Facing 15-17 that answered "none or all four", an asker whose queens and
+    jacks leave partner too little for 15 without aces knows partner has all
+    four. A hand the deck cannot deal opposite the answer goes whichever way
+    keeps the bound simplest."""
+    from bidc.hands import bounds
+
+    nt = bounds(parse_constraint("hcp 15-17, aces 0 | hcp 15-17, aces 4", Env(defs={})).mask())
+    env = Env(defs={}, partner=nt)
+    four = parse_constraint("team-aces 4", env)
+    some = parse_constraint("team-aces <=2", env)
+
+    def fits(c, hc):
+        return any(t.holds(hc) for t in c.terms)
+
+    # No ace and 12 HCP of queens and jacks: partner's 15 needs an ace, so has four.
+    assert fits(four, HandClass((3, 3, 3, 4), 12, 0, 0))
+    assert not fits(some, HandClass((3, 3, 3, 4), 12, 0, 0))
+    # No ace, two kings and a jack: partner may have none — neither rule is sure.
+    assert not fits(four, HandClass((3, 3, 3, 4), 7, 0, 2))
+    # One ace and no king: partner has none, so one in all.
+    assert fits(some, HandClass((3, 3, 3, 4), 10, 1, 0))
+    assert not fits(four, HandClass((3, 3, 3, 4), 10, 1, 0))
+
+
+def test_blackwood_answers_cover_by_ace_count():
+    """Four answers split by aces are total and disjoint, which notes could not prove."""
+    g = compile_src("""
+open
+  4NT  hcp 20+   priority 1
+  pass  priority -1   else
+on responder, partner-opened 4NT
+  cover
+  5C  aces 0 | aces 4
+  5D  aces 1
+  5H  aces 2
+  5S  aces 3
+on overcaller
+  pass any   priority -1
+on advancer
+  pass any   priority -1
+""")
+    assert [d for d in g.errors] == []
+    assert not [d for d in g.warnings if "both match" in d.message]
 
 
 def test_support_points_exclude_the_trump_suit():
@@ -661,9 +747,6 @@ on opener, we-opened 1-minor, our-calls 1
 """)
     assert any(n.sample_path == "1C/P/1H/P/2N" for n in g.nodes.values()), "position reached"
     assert [d for d in g.errors if "cover" in d.message] == []
-    # The rule itself is exported as written.
-    one_club = next(n for n in g.nodes.values() if n.sample_path == "1C")
-    assert one_club.when_source == "hcp 12+"
 
 
 def test_a_call_a_higher_priority_sibling_always_takes_is_reported():
@@ -679,18 +762,54 @@ open
     assert any("1C is never chosen" in d.message and "1N" in d.message for d in g.warnings)
 
 
-def test_a_note_does_not_take_a_lower_siblings_hands():
-    """A note narrows a rule in a way the model cannot see. Blackwood's "one
-    ace" does not take every hand from "two aces" just because its mask is
-    every hand."""
+def test_a_note_is_only_text():
+    """A note is for people and matches every hand, like any other text. A
+    higher-priority call told apart from a lower one only by a note takes all
+    its hands, and the compiler says so."""
     g = compile_src("""
 open
   1C  hcp 12+, note "one ace"   priority 1
   1D  hcp 12+, note "two aces"
   pass  priority -1   else
 """)
-    assert any(n.sample_path == "1D" for n in g.nodes.values())
-    assert not any("never chosen" in d.message for d in g.warnings)
+    assert not any(n.sample_path == "1D" for n in g.nodes.values())
+    assert any("1D is never chosen" in d.message for d in g.warnings)
+
+
+def test_where_honours_are_is_proved_exactly():
+    """The Grand Slam Force's answers split by how many of the top trump honours
+    the hand holds: proved over the refined universe, total and disjoint."""
+    g = compile_src("""
+open
+  2C  hcp 22+   priority 1
+  pass  priority -1   else
+on responder, partner-opened 2C
+  cover
+  7S  top S 2+   priority 2
+  6S  top S <=1   priority 1
+on overcaller
+  pass any   priority -1
+on advancer
+  pass any   priority -1
+""")
+    assert [d for d in g.errors] == []
+    assert not [d for d in g.warnings if "never chosen" in d.message]
+    assert {n.sample_path for n in g.nodes.values()} >= {"2C/P/7S", "2C/P/6S"}
+    # A cover that misses a holding names it, honours and all.
+    bad = compile_src("""
+open
+  2C  hcp 22+   priority 1
+  pass  priority -1   else
+on responder, partner-opened 2C
+  cover
+  7S  top S 2+
+on overcaller
+  pass any   priority -1
+on advancer
+  pass any   priority -1
+""")
+    gap = next(d for d in bad.errors if "cover" in d.message)
+    assert "S:" in gap.hint or "no A/K/Q" in gap.hint
 
 
 # --- diagnostics ----------------------------------------------------------
@@ -1200,6 +1319,83 @@ def test_dummy_points_scale_with_trump_length():
     assert HandClass((4, 0, 3, 6), 5).support_points("H") == 5 + 3  # a void, three trumps
 
 
+def _when_holds(when: dict, hc: HandClass) -> bool:
+    """Evaluate an exported `when` the way a consumer does: top-level keys ANDed
+    with each other, with the `anyOf` and with every `allOf` group."""
+
+    def within(r: dict, v: int) -> bool:
+        return ("min" not in r or v >= r["min"]) and ("max" not in r or v <= r["max"])
+
+    metrics = {
+        "hcp": hc.hcp,
+        "totalPoints": hc.total_points(),
+        "ruleOf20": hc.rule_of_20(),
+        "shortness": hc.shortest,
+        "doubletons": hc.doubletons,
+        "aces": hc.aces,
+        "kings": hc.kings,
+    }
+    for key, v in metrics.items():
+        if key in when and not within(when[key], v):
+            return False
+    if "supportPoints" in when and not within(
+        when["supportPoints"], hc.support_points(when["supportPoints"]["trump"])
+    ):
+        return False
+    for suit, r in when.get("length", {}).items():
+        if not within(r, hc.length(suit)):
+            return False
+    for lg in when.get("longer", []):
+        a, b = hc.length(lg["longer"]), hc.length(lg["shorter"])
+        if not (a >= b if lg.get("orEqual") else a > b):
+            return False
+    if "anyOf" in when and not any(_when_holds(sub, hc) for sub in when["anyOf"]):
+        return False
+    return all(_when_holds(group, hc) for group in when.get("allOf", []))
+
+
+@pytest.mark.parametrize(
+    "src",
+    [
+        "(hcp 13-21 | hcp 11-12, r20 20+), H<=4, S<=4, (D 4+, D>=C | D 3, C<=2)",
+        "hcp 15-17, short 2+, doubletons <=1, C<=5, D<=5, H<=5, S<=5, H<=4, S<=4",
+        "(H 5+ | S 5+), (hcp 6-9 | hcp 13+, tp 15+), (aces 0 | aces 4)",
+        "hcp 8+, (C 6+ | D 6+), H<=4, S<=4 | hcp 15+, sp 13+",
+        "aces 1 | aces 2, kings 1 | kings 3",
+        "hcp 8+, H 4, S<=4 | hcp 8-10, H 4 | hcp 8-10, H 4+, S<=4 | hcp 8-10, H 4+",
+        "any",
+    ],
+)
+def test_factored_when_matches_exactly_the_same_hands(src):
+    """The exported `when` is factored, not multiplied out; a consumer evaluating
+    it must still admit exactly the hands the compiler proved things about."""
+    from bidc.hands import universe
+
+    c = parse_constraint(src, Env(defs={}, trump="H"))
+    when = c.to_json()
+    mask = c.mask()
+    for i, hc in enumerate(universe()):
+        assert _when_holds(when, hc) == bool(mask >> i & 1), (src, str(hc), when)
+
+
+def test_a_case_a_broader_one_covers_is_not_exported():
+    c = parse_constraint("hcp 8-10, H 4 | hcp 8-10, H 4+ | hcp 8+, H 4, S<=4", Env(defs={}))
+    when = c.to_json()
+    assert len(when["anyOf"]) == 2
+
+
+def test_independent_choices_export_separately():
+    """1D's two choices are two `anyOf`s beside what both share, not four cases."""
+    c = parse_constraint(
+        "(hcp 13-21 | hcp 11-12, r20 20+), H<=4, S<=4, (D 4+, D>=C | D 3, C<=2)", Env(defs={})
+    )
+    assert len(c.terms) == 4
+    when = c.to_json()
+    assert when["length"] == {"H": {"max": 4}, "S": {"max": 4}}
+    assert [len(g["anyOf"]) for g in when["allOf"]] == [2, 2]
+    assert when["allOf"][0]["anyOf"][0] == {"hcp": {"min": 13, "max": 21}}
+
+
 def test_doubletons_counts_suits_exactly_two_long():
     """`doubletons <=1` is what separates balanced from 5-4-2-2."""
     from bidc.hands import class_index
@@ -1209,7 +1405,7 @@ def test_doubletons_counts_suits_exactly_two_long():
     def holds(hc):
         return bool(c.mask() >> class_index(hc) & 1)
 
-    assert holds(HandClass((2, 3, 3, 5), 15))  # 5-3-3-2
-    assert holds(HandClass((3, 3, 4, 3), 15))  # 3-4-3-3
-    assert not holds(HandClass((2, 2, 4, 5), 15))  # 5-4-2-2
+    assert holds(HandClass((2, 3, 3, 5), 15, 1, 1))  # 5-3-3-2
+    assert holds(HandClass((3, 3, 4, 3), 15, 1, 1))  # 3-4-3-3
+    assert not holds(HandClass((2, 2, 4, 5), 15, 1, 1))  # 5-4-2-2
     assert c.to_json()["doubletons"] == {"max": 1}

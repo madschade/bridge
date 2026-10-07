@@ -86,12 +86,12 @@ block come-in-over(T, ntlo, nthi)
   X   hcp 12+, {T} <=2   priority 20   if level 4, {T} < H
     alias X (takeout double)
     shows 12+ HCP; shortness in {T:name}
-    why   SAYC: over an opening below game the double is still for takeout.
+    why   Over an opening below game the double is still for takeout.
     forcing forcing
   X   hcp 15+, {T} 2+   priority 20   if level >=4, {T} > D
     alias X (penalty)
     shows defensive values against their game
-    why   SAYC: over an opening game bid the double is for penalties.
+    why   Over an opening game bid the double is for penalties.
 
   1NT  hcp {ntlo}-{nthi}, balanced, {T} 2+   priority 40
     shows {ntlo}-{nthi} HCP; balanced; {T:name} held
@@ -173,8 +173,10 @@ on overcaller, they-opened suit as T, not they-opened 2C, our-calls-since-openin
 # the one double in the system that means "I think they are going down".
 
 # Over a strong, artificial 2C. The opening says nothing about clubs, so there
-# is no suit to double for takeout — SAYC defines no conventional defence here.
-# A natural overcall needs a six-card suit, the room being the opponents'.
+# is no suit to double for takeout. A natural overcall needs a six-card suit, the
+# room being the opponents'. A double is lead-directing: good clubs, and a club
+# lead wanted. The booklet defines no defence here, but it does say how the 2C
+# side answers a double, and this is the common meaning that answer expects.
 ladder over-strong-2c(V, p)
   ^{V}  hcp 8+, {V} 6+   priority {p}
     shows six+ {V:name}; 8+ HCP
@@ -187,6 +189,11 @@ on overcaller, they-opened 2C, our-calls-since-opening 0, contested
   use over-strong-2c(V=H, p=3)
   use over-strong-2c(V=D, p=2)
   use over-strong-2c(V=C, p=1)
+  X  C 5+, hcp 8+
+    alias X (lead-directing)
+    shows five+ clubs; 8+ HCP; a club lead wanted
+    why   Their 2C says nothing about clubs, so the double is free to: it asks
+          partner to lead one. With six, the natural 3C says the same and more.
   pass  priority -1   else
     shows no long suit to name
     why   They have the strength; without a long suit there is nothing to say.
@@ -246,7 +253,7 @@ on overcaller, our-calls-since-opening >=1, not-forcing, undoubled
     shows nothing further to say
     why   The first chance to come in has passed, and this hand either took it or
           had nothing to come in with. The opening side is still describing its
-          hands; there is no SAYC call here for a hand that stayed out.
+          hands; there is no call here for a hand that stayed out.
 
 # --- balancing on a later round -----------------------------------------------
 # The pass-out seat once their auction has stopped low (1H P 2H P P ?): passing ends

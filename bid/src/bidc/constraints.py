@@ -5,14 +5,20 @@ A constraint has two faces and the compiler relies on both agreeing:
   * **Symbolic** — a disjunctive normal form (a list of `Term`s, each a
     conjunction of atoms), written out by `to_json` as a row's `when`.
 
-  * **Bitset** — an exact mask over the 21,280 hand classes: the union of the
+  * **Bitset** — an exact mask over the hand classes: the union of the
     term masks, each the intersection of cached per-atom masks. All proof
     obligations are bitwise ops on these.
 
 The two faces are derived from one source, so a rule cannot say one thing to
-the author and another to a consumer. `notes` record what the model cannot
-check (honour placement): they contribute nothing to the mask and are carried
-through to `when` as text.
+the author and another to a consumer. `notes` are text for people: they
+contribute nothing to the mask and are carried through to `when` as text.
+
+Most atoms are facts of a coarse hand class (`hands.py`). Three are not —
+`top`, `ak` and `side-ak` say which suit an honour is in. A constraint holding
+one is exact only over a position's refined universe (`honours.Local`, via
+`local_mask`); its coarse `mask` ignores those atoms, which makes it a superset
+of the hands it admits — fine for a quick "can this seat hold it at all", never
+used for a proof.
 """
 
 from __future__ import annotations
@@ -20,7 +26,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field, replace
 from functools import cache
 
-from .hands import SUITS, HandClass, full_mask, universe
+from .hands import SUITS, HandClass, full_mask, mask_where, metric_bytes, metric_mask
+from .honours import Local
 
 # --- Atoms ----------------------------------------------------------------
 
@@ -111,8 +118,25 @@ class Term:
     shortness: Range | None = None
     #: How many suits are exactly two long — `balanced` allows at most one.
     doubletons: Range | None = None
+    #: How many aces, and kings, the hand holds: Blackwood and its kin.
+    aces: Range | None = None
+    kings: Range | None = None
+    #: Where the top honours are, per suit: how many of its ace, king and queen
+    #: (`top`), and of its ace and king (`ak`); and aces and kings outside a
+    #: trump suit (`side_ak`, keyed by that suit). Refined-universe atoms.
+    top: tuple[tuple[str, Range], ...] = ()
+    ak: tuple[tuple[str, Range], ...] = ()
+    side_ak: tuple[tuple[str, Range], ...] = ()
     longer: tuple[Longer, ...] = ()
     notes: tuple[str, ...] = ()
+
+    def has_honours(self) -> bool:
+        """Does this term say which suit an honour is in?"""
+        return bool(self.top or self.ak or self.side_ak)
+
+    def coarse(self) -> Term:
+        """This term without its refined-universe atoms."""
+        return replace(self, top=(), ak=(), side_ak=()) if self.has_honours() else self
 
     # -- evaluation --
 
@@ -133,7 +157,13 @@ class Term:
             return False
         if self.doubletons and not self.doubletons.contains(hc.doubletons):
             return False
-        # `notes` contribute nothing: they describe what this model cannot check.
+        if self.aces and not self.aces.contains(hc.aces):
+            return False
+        if self.kings and not self.kings.contains(hc.kings):
+            return False
+        # `top`, `ak` and `side_ak` are not facts of a coarse class: they are
+        # evaluated over a position's refined universe (`local_mask`), not here.
+        # `notes` contribute nothing: they are text for people.
         return all(lg.holds(hc) for lg in self.longer)
 
     # -- algebra --
@@ -157,6 +187,12 @@ class Term:
             return None
         dbl = _isect(self.doubletons, other.doubletons)
         if dbl is _EMPTY:
+            return None
+        aces = _isect(self.aces, other.aces)
+        if aces is _EMPTY:
+            return None
+        kings = _isect(self.kings, other.kings)
+        if kings is _EMPTY:
             return None
 
         # Per trump suit, like lengths: the same suit intersects, different
@@ -182,6 +218,13 @@ class Term:
             else:
                 lens[suit] = rng
 
+        honours = {}
+        for name in ("top", "ak", "side_ak"):
+            merged_suits = _merge_by_suit(getattr(self, name), getattr(other, name))
+            if merged_suits is None:
+                return None
+            honours[name] = merged_suits
+
         return Term(
             hcp=hcp,
             total_points=tp,
@@ -190,6 +233,9 @@ class Term:
             length=tuple((s, lens[s]) for s in SUITS if s in lens),
             shortness=short,
             doubletons=dbl,
+            aces=aces,
+            kings=kings,
+            **honours,
             longer=_dedup(self.longer + other.longer),
             notes=_dedup(self.notes + other.notes),
         )
@@ -217,6 +263,18 @@ class Term:
             out["shortness"] = self.shortness.to_json()
         if self.doubletons:
             out["doubletons"] = self.doubletons.to_json()
+        if self.aces:
+            out["aces"] = self.aces.to_json()
+        if self.kings:
+            out["kings"] = self.kings.to_json()
+        if self.top:
+            out["top"] = {s: r.to_json() for s, r in self.top}
+        if self.ak:
+            out["ak"] = {s: r.to_json() for s, r in self.ak}
+        if len(self.side_ak) > 1:
+            raise ValueError(f"a term with side honours for two trump suits: {self}")
+        for trump, rng in self.side_ak:
+            out["sideAk"] = {"trump": trump, **rng.to_json()}
         if self.longer:
             out["longer"] = [
                 {"longer": lg.longer, "shorter": lg.shorter}
@@ -243,6 +301,13 @@ class Term:
             parts.append(f"short {self.shortness}")
         if self.doubletons:
             parts.append(f"doubletons {self.doubletons}")
+        if self.aces:
+            parts.append(f"aces {self.aces}")
+        if self.kings:
+            parts.append(f"kings {self.kings}")
+        parts += [f"top {s} {r}" for s, r in self.top]
+        parts += [f"ak {s} {r}" for s, r in self.ak]
+        parts += [f"side-ak({t}) {r}" for t, r in self.side_ak]
         parts += [str(lg) for lg in self.longer]
         parts += [f'"{n}"' for n in self.notes]
         return ", ".join(parts) if parts else "any"
@@ -258,6 +323,23 @@ def _isect(a: Range | None, b: Range | None):
         return a
     r = a.intersect(b)
     return _EMPTY if r is None else r
+
+
+def _merge_by_suit(
+    a: tuple[tuple[str, Range], ...], b: tuple[tuple[str, Range], ...]
+) -> tuple[tuple[str, Range], ...] | None:
+    """Per-suit ranges ANDed: the same suit intersects, different suits sit side
+    by side. None if a suit's ranges do not meet."""
+    out = dict(a)
+    for suit, rng in b:
+        if suit in out:
+            merged = out[suit].intersect(rng)
+            if merged is None:
+                return None
+            out[suit] = merged
+        else:
+            out[suit] = rng
+    return tuple((s, out[s]) for s in SUITS if s in out)
 
 
 def _dedup(items: tuple) -> tuple:
@@ -279,6 +361,9 @@ class Constraint:
 
     terms: tuple[Term, ...] = (ANY_TERM,)
     _mask: int | None = field(default=None, compare=False, repr=False)
+    #: A catch-all made at a refined position: its hands over that position's
+    #: `Local` universe, which its terms ("any") cannot say. Valid only there.
+    _fine: int | None = field(default=None, compare=False, repr=False)
 
     # -- construction --
 
@@ -295,15 +380,17 @@ class Constraint:
         return Constraint((term,))
 
     @staticmethod
-    def catchall(mask: int) -> Constraint:
+    def catchall(mask: int, fine: int | None = None) -> Constraint:
         """The hands no sibling claims.
 
         Carries the computed mask so proofs are exact, but exports as `{}`. A
         consumer picks the highest-priority match, so an empty rule at the
         lowest priority is reached only when nothing else matched. Writing out
         the symbolic complement instead would produce an unreadable `when`.
+        `fine` is the same hands over the position's refined universe, at a
+        position proved there; `mask` is then their projection.
         """
-        return Constraint((ANY_TERM,), mask)
+        return Constraint((ANY_TERM,), mask, fine)
 
     def is_any(self) -> bool:
         return self.terms == (ANY_TERM,)
@@ -333,29 +420,41 @@ class Constraint:
 
     # -- proof face --
 
+    def has_honours(self) -> bool:
+        """Does any term say which suit an honour is in?"""
+        return any(t.has_honours() for t in self.terms)
+
     def mask(self) -> int:
-        """Exact bitset over the hand universe: the union of the term masks."""
+        """Bitset over the hand universe: the union of the term masks. Exact,
+        except that where an honour is (`top`, `ak`, `side-ak`) is ignored: such
+        a term holds every class some hand of which could satisfy it, and more.
+        Exact masks for those are over a position's `Local` (`local_mask`)."""
         if self._mask is not None:
             return self._mask
         bits = 0
         for t in self.terms:
-            bits |= _term_mask(t)
+            bits |= _term_mask(t.coarse())
         object.__setattr__(self, "_mask", bits)
         return bits
 
-    def certain_mask(self) -> int:
-        """The hands this constraint certainly admits.
-
-        `mask` is exact for a term without notes. A note narrows its term in a
-        way the model cannot see — "one ace" — so such a term's mask holds hands
-        it does not really admit, and is left out here.
-        """
-        if not any(t.notes for t in self.terms):
-            return self.mask()
+    def local_mask(self, local: Local) -> int:
+        """Exact bitset over a position's refined universe."""
+        if self._fine is not None:
+            return self._fine
         bits = 0
         for t in self.terms:
-            if not t.notes:
-                bits |= _term_mask(t)
+            key = ("term", t)
+            m = local._cache.get(key)
+            if m is None:
+                m = local.lift(_term_mask(t.coarse()))
+                for suit, rng in t.top:
+                    m &= local.top(suit, rng.min, rng.max)
+                for suit, rng in t.ak:
+                    m &= local.ak(suit, rng.min, rng.max)
+                for trump, rng in t.side_ak:
+                    m &= local.side_ak(trump, rng.min, rng.max)
+                local._cache[key] = m
+            bits |= m
         return bits
 
     def satisfiable(self) -> bool:
@@ -376,24 +475,18 @@ class Constraint:
     # -- export --
 
     def to_json(self) -> dict:
-        """Emit as `when`.
-
-        One term exports flat. Several export as `anyOf`, with atoms common to
-        every term hoisted to the top level — top-level keys are ANDed with the
-        `anyOf`, so hoisting is sound and keeps the emitted rule readable.
-        """
+        """Emit as `when`, factored: what every case shares at the top level,
+        then one `anyOf` per independent choice. 1D's "13-21, or 11-12 with the
+        Rule of 20" and its "four diamonds, or three with short clubs" are two
+        choices, so they export as two `anyOf`s under `allOf` beside the major
+        limits both share — not as the four cases they multiply out to. See
+        `_factored`."""
         if not self.terms:
             # Unsatisfiable. Should never reach emission; the compiler errors
             # first. Encoded as an impossible range rather than silently `{}`,
             # which would match every hand.
             return {"hcp": {"min": 99}, "notes": ["unsatisfiable"]}
-        if len(self.terms) == 1:
-            return self.terms[0].to_json()
-
-        common, rest = _factor(self.terms)
-        out = common.to_json() if common != ANY_TERM else {}
-        out["anyOf"] = [t.to_json() for t in rest]
-        return out
+        return _factored([_atoms(t) for t in self.terms])
 
     def __str__(self) -> str:
         if not self.terms:
@@ -407,41 +500,17 @@ class Constraint:
 # definition and these the fast path: same set, no per-hand loop per constraint.
 
 
-@cache
-def _buckets(metric: str, arg: str = "") -> dict[int, int]:
-    """Classes grouped by one metric's value: value -> bitset."""
-    get = {
-        "hcp": lambda hc: hc.hcp,
-        "tp": HandClass.total_points,
-        "r20": HandClass.rule_of_20,
-        "short": lambda hc: hc.shortest,
-        "dbl": lambda hc: hc.doubletons,
-        "len": lambda hc: hc.length(arg),
-        "sp": lambda hc: hc.support_points(arg),
-    }[metric]
-    out: dict[int, int] = {}
-    for i, hc in enumerate(universe()):
-        v = get(hc)
-        out[v] = out.get(v, 0) | (1 << i)
-    return out
-
-
-@cache
 def _range_mask(metric: str, rng: Range, arg: str = "") -> int:
-    bits = 0
-    for v, m in _buckets(metric, arg).items():
-        if rng.contains(v):
-            bits |= m
-    return bits
+    return metric_mask(metric, rng.min, rng.max, arg)
 
 
 @cache
 def _longer_mask(lg: Longer) -> int:
-    bits = 0
-    for i, hc in enumerate(universe()):
-        if lg.holds(hc):
-            bits |= 1 << i
-    return bits
+    a, b = metric_bytes("len", lg.longer), metric_bytes("len", lg.shorter)
+    flags = bytes(
+        49 if (x >= y if lg.or_equal else x > y) else 48 for x, y in zip(a, b, strict=True)
+    )
+    return mask_where(flags)
 
 
 @cache
@@ -461,43 +530,185 @@ def _term_mask(t: Term) -> int:
         bits &= _range_mask("short", t.shortness)
     if t.doubletons:
         bits &= _range_mask("dbl", t.doubletons)
+    if t.aces:
+        bits &= _range_mask("aces", t.aces)
+    if t.kings:
+        bits &= _range_mask("kings", t.kings)
     for lg in t.longer:
         bits &= _longer_mask(lg)
     # `notes` are transparent, exactly as in `Term.holds`.
     return bits
 
 
-def _factor(terms: tuple[Term, ...]) -> tuple[Term, list[Term]]:
-    """Hoist atoms shared by every term into a common prefix term."""
-    first = terms[0]
-    common = Term()
-    strip: dict[str, object] = {}
+# --- Factoring for export ---------------------------------------------------
+# A constraint is kept as a disjunction of terms, which multiplies independent
+# choices out: two two-way choices are four terms. For export it is factored
+# back. Each term becomes a set of atoms — one bound on one quantity — and the
+# atoms every term shares are hoisted; then the quantities left are split into
+# groups that vary independently, so the terms are exactly every combination of
+# one case from each group. Each group with more than one case is an `anyOf`.
 
-    def shared(get) -> bool:
-        v = get(first)
-        return v not in (
-            None,
-            (),
-        ) and all(get(t) == v for t in terms)
+#: An atom: (quantity, bound). A quantity is a metric, with its suit if it has
+#: one: ("hcp",), ("len", "D"), ("sp", "H"), ("longer", Longer(...)), ...
+Atom = tuple[tuple, object]
 
-    if shared(lambda t: t.hcp):
-        common = replace(common, hcp=first.hcp)
-        strip["hcp"] = None
-    if shared(lambda t: t.shortness):
-        common = replace(common, shortness=first.shortness)
-        strip["shortness"] = None
-    if shared(lambda t: t.rule_of_20):
-        common = replace(common, rule_of_20=first.rule_of_20)
-        strip["rule_of_20"] = None
-    if shared(lambda t: t.length):
-        common = replace(common, length=first.length)
-        strip["length"] = ()
-    if shared(lambda t: t.longer):
-        common = replace(common, longer=first.longer)
-        strip["longer"] = ()
 
-    rest = [replace(t, **strip) for t in terms] if strip else list(terms)
-    return common, rest
+def _atoms(t: Term) -> frozenset[Atom]:
+    out: list[Atom] = []
+    for name, key in (
+        ("hcp", "hcp"),
+        ("total_points", "tp"),
+        ("rule_of_20", "r20"),
+        ("shortness", "short"),
+        ("doubletons", "dbl"),
+        ("aces", "aces"),
+        ("kings", "kings"),
+    ):
+        v = getattr(t, name)
+        if v is not None:
+            out.append(((key,), v))
+    for key, pairs in (
+        ("len", t.length),
+        ("sp", t.support_points),
+        ("top", t.top),
+        ("ak", t.ak),
+        ("sideak", t.side_ak),
+    ):
+        out += [((key, suit), rng) for suit, rng in pairs]
+    out += [(("longer", lg), True) for lg in t.longer]
+    out += [(("note", n), True) for n in t.notes]
+    return frozenset(out)
+
+
+def _term(atoms: frozenset[Atom] | set[Atom]) -> Term:
+    """The term holding exactly these atoms."""
+    fields: dict[str, object] = {}
+    per_suit: dict[str, dict[str, Range]] = {}
+    longer: list[Longer] = []
+    notes: list[str] = []
+    names = {
+        "hcp": "hcp",
+        "tp": "total_points",
+        "r20": "rule_of_20",
+        "short": "shortness",
+        "dbl": "doubletons",
+        "aces": "aces",
+        "kings": "kings",
+    }
+    for quantity, bound in atoms:
+        kind = quantity[0]
+        if kind in names:
+            fields[names[kind]] = bound
+        elif kind == "longer":
+            longer.append(quantity[1])
+        elif kind == "note":
+            notes.append(quantity[1])
+        else:
+            per_suit.setdefault(kind, {})[quantity[1]] = bound
+    for kind, name in (
+        ("len", "length"),
+        ("sp", "support_points"),
+        ("top", "top"),
+        ("ak", "ak"),
+        ("sideak", "side_ak"),
+    ):
+        if kind in per_suit:
+            fields[name] = tuple((s, per_suit[kind][s]) for s in SUITS if s in per_suit[kind])
+    longer.sort(key=str)
+    return Term(**fields, longer=tuple(longer), notes=tuple(sorted(notes)))
+
+
+def _project(term: frozenset[Atom], keys: frozenset[tuple]) -> frozenset[Atom]:
+    return frozenset(a for a in term if a[0] in keys)
+
+
+def _is_product(terms: set[frozenset[Atom]], groups: list[frozenset[tuple]]) -> bool:
+    """Are the terms exactly every combination of their projections on the groups?"""
+    count = 1
+    for g in groups:
+        count *= len({_project(t, g) for t in terms})
+    return count == len(terms)
+
+
+def _groups(terms: set[frozenset[Atom]]) -> list[frozenset[tuple]]:
+    """The quantities split into groups that vary independently, finest first.
+
+    Two quantities are put together when the terms tie them — when their pairs
+    of bounds are not every combination of each one's bounds. The result is
+    then checked as a whole; if the pairwise view was too fine, everything is
+    one group, which is always correct."""
+    keys = sorted({a[0] for t in terms for a in t}, key=repr)
+    parent = {k: k for k in keys}
+
+    def find(k: tuple) -> tuple:
+        while parent[k] != k:
+            k = parent[k]
+        return k
+
+    for i, a in enumerate(keys):
+        for b in keys[i + 1 :]:
+            if find(a) == find(b):
+                continue
+            pa, pb, pab = frozenset([a]), frozenset([b]), frozenset([a, b])
+            if not _is_product({_project(t, pab) for t in terms}, [pa, pb]):
+                parent[find(b)] = find(a)
+    by_root: dict[tuple, set[tuple]] = {}
+    for k in keys:
+        by_root.setdefault(find(k), set()).add(k)
+    groups = [frozenset(g) for g in by_root.values()]
+    return groups if _is_product(terms, groups) else [frozenset(keys)]
+
+
+def _within(narrow: frozenset[Atom], broad: frozenset[Atom]) -> bool:
+    """Is every hand `narrow` admits also admitted by `broad`? True when each of
+    `broad`'s bounds is one `narrow` meets at least as tightly."""
+    mine = dict(narrow)
+    for quantity, bound in broad:
+        held = mine.get(quantity)
+        if held is None:
+            return False
+        if isinstance(bound, Range):
+            if not isinstance(held, Range):
+                return False
+            lo_ok = bound.min is None or (held.min is not None and held.min >= bound.min)
+            hi_ok = bound.max is None or (held.max is not None and held.max <= bound.max)
+            if not (lo_ok and hi_ok):
+                return False
+        elif held != bound:
+            return False
+    return True
+
+
+def _drop_covered(terms: list[frozenset[Atom]]) -> list[frozenset[Atom]]:
+    """The terms less any a broader one already admits: `hcp 8-10, H 4` beside
+    `hcp 8-10, H 4+` says nothing. The hands admitted are unchanged."""
+    kept: list[frozenset[Atom]] = []
+    for i, t in enumerate(terms):
+        covered = any(
+            j != i and _within(t, u) and (not _within(u, t) or j < i) for j, u in enumerate(terms)
+        )
+        if not covered:
+            kept.append(t)
+    return kept
+
+
+def _factored(terms: list[frozenset[Atom]]) -> dict:
+    """`when` for a disjunction of terms, each a set of atoms."""
+    terms = _drop_covered(list(dict.fromkeys(terms)))
+    distinct = set(terms)
+    shared = frozenset.intersection(*distinct)
+    # In the order the rule states its cases, for reading.
+    rest = list(dict.fromkeys(t - shared for t in terms))
+    out = _term(shared).to_json()
+    choices = []
+    for g in _groups(set(rest)) if len(rest) > 1 else []:
+        cases = list(dict.fromkeys(_project(t, g) for t in rest))
+        choices.append({"anyOf": [_term(c).to_json() for c in cases]})
+    if len(choices) == 1:
+        out["anyOf"] = choices[0]["anyOf"]
+    elif choices:
+        out["allOf"] = choices
+    return out
 
 
 # --- Convenience builders used by the parser ------------------------------

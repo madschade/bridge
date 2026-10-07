@@ -118,6 +118,22 @@ class Matcher:
     def __init__(self, st: State) -> None:
         self.st = st
         self.bindings: dict[str, str] = {}
+        # Facts of the state that many clauses read, worked out once per state
+        # rather than once per clause: one matcher tests every guard at a position.
+        self._role: Role | None = None
+        self._contested: bool | None = None
+
+    @property
+    def role(self) -> Role:
+        if self._role is None:
+            self._role = self.st.role
+        return self._role
+
+    @property
+    def contested(self) -> bool:
+        if self._contested is None:
+            self._contested = self.st.contested
+        return self._contested
 
     # -- entry --
 
@@ -136,7 +152,7 @@ class Matcher:
         match words:
             # roles
             case [role] if role in _ROLES:
-                return self.st.role is _ROLES[role]
+                return self.role is _ROLES[role]
             case ["anyone"]:
                 return True
 
@@ -154,7 +170,7 @@ class Matcher:
 
             # contest
             case ["uncontested"]:
-                return not self.st.contested
+                return not self.contested
             # The other side has made no *bid* — a double or redouble is
             # allowed. SAYC: bids keep their meaning over a double, so a
             # constructive structure written for an uncontested auction still
@@ -165,7 +181,7 @@ class Matcher:
                     c.is_bid for i, c in enumerate(self.st.auction.calls) if i % 2 == other
                 )
             case ["contested"]:
-                return self.st.contested
+                return self.contested
 
             # what partner's opening was, binding its suit
             case ["partner-opened", cls, "as", var]:
