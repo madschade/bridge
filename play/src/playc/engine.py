@@ -220,6 +220,10 @@ class Table:
     contract: Contract
     remaining: dict[str, set[str]] = field(init=False)
     tricks: list[Trick] = field(init=False)
+    #: The seat that won each trick in `tricks`.
+    winners: list[str] = field(init=False)
+    #: How many of `tricks` declarer's side won.
+    declarer_won: int = field(init=False)
     current: Trick = field(init=False)
     plays: list[str] = field(init=False)
 
@@ -230,6 +234,8 @@ class Table:
             raise ValueError("a deal holds each of the 52 cards once")
         self.remaining = {s: set(h) for s, h in self.deal.items()}
         self.tricks = []
+        self.winners = []
+        self.declarer_won = 0
         self.current = Trick(self.contract.leader)
         self.plays = []
 
@@ -258,12 +264,7 @@ class Table:
 
     def won_by(self, which: str) -> int:
         """Tricks won so far by `declarer`'s side or the `defenders`."""
-        ours = side(self.contract.declarer)
-        return sum(
-            1
-            for t in self.tricks
-            if (side(t.winner(self.contract.trump)[0]) == ours) == (which == "declarer")
-        )
+        return self.declarer_won if which == "declarer" else len(self.tricks) - self.declarer_won
 
     # --- actions -----------------------------------------------------------
 
@@ -273,6 +274,7 @@ class Table:
             raise PlayError("no card has been played")
         if not self.current.cards:
             self.current = self.tricks.pop()
+            self.declarer_won -= side(self.winners.pop()) == side(self.contract.declarer)
         card = self.plays.pop()
         self.remaining[self.current.seat_of(len(self.current.cards) - 1)].add(card)
         self.current = Trick(self.current.leader, self.current.cards[:-1])
@@ -288,8 +290,11 @@ class Table:
         self.plays.append(card)
         self.current = Trick(self.current.leader, (*self.current.cards, card))
         if self.current.complete:
+            winner = self.current.winner(self.contract.trump)[0]
             self.tricks.append(self.current)
-            self.current = Trick(self.current.winner(self.contract.trump)[0])
+            self.winners.append(winner)
+            self.declarer_won += side(winner) == side(self.contract.declarer)
+            self.current = Trick(winner)
 
     # --- views -------------------------------------------------------------
 

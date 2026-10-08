@@ -1,7 +1,7 @@
 """Parsing `.play` source into a `Strategy`.
 
-A strategy is a header, named expressions (`def`), and situations (`on`), each
-holding rules in priority order. A rule names the cards it would play, and
+A strategy is a header, the agreements it plays (`plays`), named expressions
+(`def`), and situations (`on`), each holding rules in priority order. A rule names the cards it would play, and
 optionally how to choose among them and when it applies:
 
     strategy basic
@@ -18,7 +18,8 @@ optionally how to choose among them and when it applies:
 
 Expressions are built from the facts in `facts.py`, and come in four kinds:
 
-- cards    `legal`, `hand in led`, `lowest legal winning`, `4th highest hand in longest`
+- cards    `legal`, `hand in led`, `lowest legal winning`, `4th highest hand in longest`,
+           `earliest led-by partner`
 - suits    `led`, `trumps`, `longest-side`, `suit-of it`
 - numbers  `count hand in led`, `tricks-for-us + 1`, `rank highest trick`
 - tests    `partner-winning`, `any legal winning`, `count hand in trumps >= 2`, `not x`
@@ -91,7 +92,7 @@ def total(cards: Expr) -> bool:
     holds every legal card), and the highest or lowest of either."""
     if cards.get("set") in ("legal", "hand"):
         return True
-    return "pick" in cards and cards["n"] == 1 and total(cards["of"])
+    return cards.get("pick") in facts.RANKED_PICKS and cards["n"] == 1 and total(cards["of"])
 
 
 @dataclass(slots=True)
@@ -99,6 +100,9 @@ class Situation:
     on: dict[str, object]
     text: str
     loc: Loc
+    #: The `on` as written, for a strategy that inherits it to read again with
+    #: its own `def`s.
+    node: Node
     rules: list[Rule] = field(default_factory=list)
 
     @property
@@ -121,16 +125,45 @@ class Strategy:
     visibility: Visibility | None = None
     #: Every `def` this strategy can use, its parent's included, unparsed.
     defs: dict[str, Node] = field(default_factory=dict)
+    #: The agreements it plays, its parent's included, each with the
+    #: convention chosen for it.
+    plays: dict[str, str] = field(default_factory=dict)
+    #: The terms of those conventions, as they define them: (kind, expression).
+    terms: dict[str, tuple[str, Expr]] = field(default_factory=dict)
     situations: list[Situation] = field(default_factory=list)
 
 
 # --- strategies --------------------------------------------------------------
 
 
-def parse_strategy(forests: list[list[Node]], inherited: dict[str, Node] | None = None) -> Strategy:
+def def_parts(n: Node) -> tuple[str, str]:
+    """The name and body of a `def <name> <body>`."""
+    parts = n.rest.split(maxsplit=1)
+    if len(parts) < 2:
+        raise n.error("expected `def <name> <expression>`")
+    return parts[0], parts[1]
+
+
+def plays(n: Node) -> list[str]:
+    """The agreements a `plays <agreement>, ...` names."""
+    if n.children:
+        raise n.children[0].error("`plays` takes no indented lines")
+    names = [part.strip() for part in n.rest.split(",")]
+    if not all(names):
+        raise n.error("expected `plays <agreement>, ...`")
+    return names
+
+
+def parse_strategy(
+    forests: list[list[Node]],
+    inherited: dict[str, Node] | None = None,
+    terms: dict[str, tuple[str, Expr]] | None = None,
+) -> Strategy:
     """One strategy from the node forests of all of its files.
 
-    `inherited` holds the parent's `def`s; this strategy's own replace them.
+    `inherited` holds the parent's `def`s, which its own replace. `terms` are
+    those of the conventions its partnership plays, which it uses and does not
+    define. `plays` declarations are read by whoever supplies `terms`.
     """
     nodes = [n for forest in forests for n in forest]
     headers = [n for n in nodes if n.head == "strategy"]
@@ -140,28 +173,35 @@ def parse_strategy(forests: list[list[Node]], inherited: dict[str, Node] | None 
         raise headers[1].error("a strategy is declared once", f"first at {headers[0].loc}")
     strategy = _header(headers[0])
 
+    terms = terms or {}
     own: dict[str, Node] = {}
     for n in nodes:
         if n.head != "def":
             continue
-        parts = n.rest.split(maxsplit=1)
-        if len(parts) < 2:
-            raise n.error("expected `def <name> <expression>`")
-        if parts[0] in own:
-            raise n.error(f"{parts[0]!r} is defined twice", f"first at {own[parts[0]].loc}")
-        own[parts[0]] = n
+        name, _ = def_parts(n)
+        if name in own:
+            raise n.error(f"{name!r} is defined twice", f"first at {own[name].loc}")
+        if name in terms:
+            raise n.error(
+                f"{name!r} is a term of an agreement this strategy plays",
+                "the partnership's convention defines it; name this one differently",
+            )
+        own[name] = n
     strategy.defs = {**(inherited or {}), **own}
-    defs = Defs(strategy.defs)
+    strategy.terms = terms
+    defs = Defs(strategy.defs, terms)
     for name in own:
         defs.get(name)  # every def is checked, used or not
 
     seen: dict[frozenset, Situation] = {}
     for n in nodes:
-        if n.head in ("strategy", "def"):
+        if n.head in ("strategy", "def", "plays"):
             continue
         if n.head != "on":
-            raise n.error(f"unknown declaration {n.head!r}", "expected `strategy`, `def` or `on`")
-        sit = _situation(n, defs)
+            raise n.error(
+                f"unknown declaration {n.head!r}", "expected `strategy`, `plays`, `def` or `on`"
+            )
+        sit = parse_situation(n, defs)
         if sit.key in seen:
             raise n.error(
                 f"`on {sit.text}` describes the same situation as {seen[sit.key].loc}",
@@ -197,7 +237,7 @@ def _header(n: Node) -> Strategy:
     return s
 
 
-def _situation(n: Node, defs: Defs) -> Situation:
+def parse_situation(n: Node, defs: Defs) -> Situation:
     on: dict[str, object] = {}
     for clause in (c.strip() for c in n.rest.split(",")):
         if clause not in CLAUSES:
@@ -207,7 +247,7 @@ def _situation(n: Node, defs: Defs) -> Situation:
                 raise n.error(f"`{clause}` contradicts an earlier clause of `on {n.rest}`")
             on[attr] = value
     assert set(on) <= set(ATTRIBUTES)
-    sit = Situation(on, n.rest, n.loc)
+    sit = Situation(on, n.rest, n.loc, n)
     for c in n.children:
         sit.rules.append(_rule(c, defs))
     if not sit.rules:
@@ -300,15 +340,17 @@ class CycleError(SourceError):
 
 
 class Defs:
-    """The `def`s in scope, each parsed on first use."""
+    """The `def`s in scope, each parsed on first use, and `terms` already read."""
 
-    def __init__(self, nodes: dict[str, Node]) -> None:
+    def __init__(
+        self, nodes: dict[str, Node], terms: dict[str, tuple[str, Expr]] | None = None
+    ) -> None:
         self.nodes = nodes
-        self.done: dict[str, tuple[str, Expr]] = {}
+        self.done: dict[str, tuple[str, Expr]] = dict(terms or {})
         self.parsing: list[str] = []
 
     def __contains__(self, name: str) -> bool:
-        return name in self.nodes
+        return name in self.nodes or name in self.done
 
     def get(self, name: str) -> tuple[str, Expr]:
         """(kind, expression), where kind is `test`, `number` or `cards`.
@@ -320,7 +362,7 @@ class Defs:
         n = self.nodes[name]
         if name in self.parsing:
             raise CycleError(n.loc, f"`def {name}` refers to itself")
-        body = n.rest.split(maxsplit=1)[1]
+        body = def_parts(n)[1]
         self.parsing.append(name)
         try:
             for kind, method in (("test", "condition"), ("number", "number"), ("cards", "cards")):
@@ -423,12 +465,15 @@ class Parser:
                 )
             self.i += 1
             return {"set": "it"}
-        if word == "possible":
+        if word in facts.SEAT_SETS:
             self.i += 1
-            seat = self.take()
+            seat = self.take() if not self.done() else ""
             if seat not in facts.SEAT_WORDS:
-                raise self.error(f"unknown seat {seat!r}", f"seats: {', '.join(facts.SEAT_WORDS)}")
-            return {"set": "possible", "seat": seat}
+                raise self.error(
+                    f"`{word}` takes a seat, found {seat or 'the end of the line'!r}",
+                    f"seats: {', '.join(facts.SEAT_WORDS)}",
+                )
+            return {"set": word, "seat": seat}
         if word in facts.SETS:
             self.i += 1
             return {"set": word}
@@ -437,7 +482,8 @@ class Parser:
             return found
         raise self.error(
             f"expected a set of cards, found {word or 'the end of the line'!r}",
-            f"sets: {', '.join([*facts.SETS, 'possible <seat>'])}, a `def`, or ( ... )",
+            f"sets: {', '.join([*facts.SETS, *(f'{w} <seat>' for w in facts.SEAT_SETS)])}, "
+            "a `def`, or ( ... )",
         )
 
     def suit(self) -> Expr:

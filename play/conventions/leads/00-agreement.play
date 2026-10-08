@@ -1,0 +1,17 @@
+# ===========================================================================
+# Leads
+# ===========================================================================
+# Which card a defender leads from a suit, and so what the lead shows partner.
+# Which suit to lead is judgement, and belongs to the strategy.
+
+agreement leads
+  name Leads
+  summary Which card a defender leads from a suit.
+  default fourth-best
+
+# The card to lead from a run of honours.
+term sequence-lead   cards
+
+# The card to lead from our longest side suit, when the convention has one for
+# its length.
+term long-suit-lead  cards

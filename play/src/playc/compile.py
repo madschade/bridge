@@ -1,4 +1,5 @@
-"""Compiling a strategy: resolve `extends`, prove it sound, emit its JSON.
+"""Compiling a strategy: resolve the agreements it plays and what it extends,
+prove it sound, emit its JSON.
 
 The proofs run over the situation space: every combination of role, position
 in the trick, contract type and opening lead that a turn can have. That space
@@ -25,9 +26,10 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from . import agreements, lang
 from .engine import Visibility
 from .facts import ATTRIBUTES, possible
-from .lang import Rule, Situation, Strategy, parse_strategy
+from .lang import Defs, Rule, Situation, Strategy, parse_situation, parse_strategy
 from .lines import Loc, SourceError, read_file
 
 #: Bumped when the compiled JSON changes in a way a runtime must know about.
@@ -75,12 +77,40 @@ def discover(src: Path) -> list[str]:
     return sorted(d.name for d in src.iterdir() if d.is_dir() and any(d.glob("*.play")))
 
 
-def resolve(src: Path, sid: str, chain: tuple[str, ...] = ()) -> Strategy:
-    """A strategy with everything it inherits filled in.
+def conventions_dir(src: Path) -> Path:
+    """Where the agreements and their conventions are: `conventions/`, beside
+    the strategies."""
+    return src.parent / "conventions"
 
-    A child sees its parent's `def`s and may replace them. Its header
-    attributes replace its parent's, and its `on` for the same situation
-    replaces the parent's in place; other situations follow the parent's.
+
+def check_choices(src: Path, choices: dict[str, str]) -> None:
+    """Each chosen convention is one of the agreement it is chosen for."""
+    root = conventions_dir(src)
+    for aid, cid in choices.items():
+        if aid not in agreements.discover(root):
+            raise SourceError(
+                None, f"no agreement {aid!r}", f"agreements: {', '.join(agreements.discover(root))}"
+            )
+        conventions = agreements.load(root, aid).conventions
+        if cid not in conventions:
+            raise SourceError(
+                None, f"no convention {cid!r} of {aid}", f"conventions: {', '.join(conventions)}"
+            )
+
+
+def resolve(
+    src: Path, sid: str, choices: dict[str, str] | None = None, chain: tuple[str, ...] = ()
+) -> Strategy:
+    """A strategy with everything it plays and inherits filled in.
+
+    Each agreement it plays is settled by the convention `choices` names for
+    it, or else by the agreement's default.
+
+    A child plays its parent's agreements and its own. It sees its parent's
+    `def`s and may replace them, and a replaced `def` means the new thing in the
+    rules it inherits too. Its header attributes replace its parent's, and its
+    `on` for the same situation replaces the parent's in place; other
+    situations follow the parent's.
     """
     if sid in chain:
         raise SourceError(None, f"`extends` loops: {' -> '.join((*chain, sid))}")
@@ -89,8 +119,31 @@ def resolve(src: Path, sid: str, chain: tuple[str, ...] = ()) -> Strategy:
         raise SourceError(None, f"no strategy {sid!r}: no .play files in {src / sid}")
     forests = [read_file(f, src) for f in files]
     header = parse_strategy([[n for n in forest if n.head == "strategy"] for forest in forests])
-    parent = resolve(src, header.extends, (*chain, sid)) if header.extends else None
-    own = parse_strategy(forests, parent.defs if parent else None)
+    parent = resolve(src, header.extends, choices, (*chain, sid)) if header.extends else None
+
+    root = conventions_dir(src)
+    played = dict(parent.plays) if parent else {}
+    terms = dict(parent.terms) if parent else {}
+    for n in (n for forest in forests for n in forest if n.head == "plays"):
+        for aid in lang.plays(n):
+            if aid in played:
+                raise n.error(f"{aid!r} is already played here, or by the parent")
+            if aid not in agreements.discover(root):
+                raise n.error(
+                    f"no agreement {aid!r}",
+                    f"agreements are the folders of {root}: "
+                    + ", ".join(agreements.discover(root)),
+                )
+            agreement = agreements.load(root, aid)
+            cid = (choices or {}).get(aid, agreement.default)
+            played[aid] = cid
+            for term, value in agreement.conventions[cid].terms.items():
+                if term in terms:
+                    raise n.error(f"{term!r} is a term of {aid} and of another agreement played")
+                terms[term] = value
+
+    own = parse_strategy(forests, parent.defs if parent else None, terms)
+    own.plays = played
     if own.id != sid:
         raise SourceError(
             own.loc,
@@ -100,7 +153,9 @@ def resolve(src: Path, sid: str, chain: tuple[str, ...] = ()) -> Strategy:
     if parent is None:
         own.visibility = own.visibility or DEFAULT_VISIBILITY
         return own
-    situations = list(parent.situations)
+    # The parent's rules mean what the child's `def`s say.
+    defs = Defs(own.defs, own.terms)
+    situations = [parse_situation(sit.node, defs) for sit in parent.situations]
     index = {s.key: i for i, s in enumerate(situations)}
     for sit in own.situations:
         if sit.key in index:
@@ -115,6 +170,8 @@ def resolve(src: Path, sid: str, chain: tuple[str, ...] = ()) -> Strategy:
         extends=own.extends,
         visibility=own.visibility or parent.visibility,
         defs=own.defs,
+        plays=own.plays,
+        terms=own.terms,
         situations=situations,
     )
 
@@ -239,8 +296,10 @@ def check(strategy: Strategy, known: set[str] | None = None) -> list[Diagnostic]
     return out
 
 
-def compile_strategy(src: Path, sid: str) -> Compiled:
-    """Compile `sid` and every strategy its look-aheads reach."""
+def compile_strategy(src: Path, sid: str, choices: dict[str, str] | None = None) -> Compiled:
+    """Compile `sid` and every strategy its look-aheads reach, each playing the
+    conventions `choices` names, by agreement, or else the defaults."""
+    check_choices(src, choices or {})
     known = set(discover(src))
     library: dict[str, Strategy] = {}
     diagnostics: list[Diagnostic] = []
@@ -249,7 +308,7 @@ def compile_strategy(src: Path, sid: str) -> Compiled:
         name = todo.pop()
         if name in library:
             continue
-        strategy = resolve(src, name)
+        strategy = resolve(src, name, choices)
         library[name] = strategy
         found = check(strategy, known)
         if name != sid and any(d.level == "error" for d in found):
@@ -295,6 +354,7 @@ def to_json(compiled: Compiled) -> dict[str, Any]:
         "name": s.name or s.id,
         "summary": s.summary,
         **({"extends": s.extends} if s.extends else {}),
+        **({"agreements": s.plays} if s.plays else {}),
         **body_json(s),
         "library": {
             sid: body_json(other) for sid, other in sorted(compiled.library.items()) if sid != s.id

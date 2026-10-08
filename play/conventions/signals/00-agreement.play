@@ -1,0 +1,41 @@
+# ===========================================================================
+# Signals
+# ===========================================================================
+# A defender's spot cards talk to partner. Signals come at two moments:
+#
+# - discarding: holding none of the suit led, a defender's discard can ask
+#   partner to lead the suit it comes from.
+# - following to partner's lead, when it is not ours to win: the card we play
+#   can ask partner to go on with the suit, or to switch.
+#
+# The partnership agrees which cards ask and which say nothing.
+
+agreement signals
+  name Signals
+  summary What a defender's spot cards ask partner for.
+  default standard
+
+# --- giving signals ----------------------------------------------------------
+
+# The discard that asks partner to lead its suit, a side suit we hold the top
+# card in; and whether it reads as asking.
+term asking-discard     cards
+term can-ask            test
+
+# A discard that asks for nothing.
+term plain-discard      cards
+
+# Following to partner's lead: the card that asks partner to go on, and whether
+# it reads as asking; and the card that asks partner to switch.
+term encouraging-card   cards
+term can-encourage      test
+term discouraging-card  cards
+
+# --- reading partner's -------------------------------------------------------
+
+# The discard of partner's that would ask for a suit, and whether it does.
+term partners-ask       cards
+term partner-asked      test
+
+# Whether partner asked for more of the suit we led first.
+term partner-likes      test

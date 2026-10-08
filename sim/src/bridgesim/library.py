@@ -17,13 +17,28 @@ DEFAULT_OUT = ROOT / "out"
 
 @dataclass(frozen=True, slots=True)
 class Team:
-    """A partnership: the system both partners bid and the strategy both play."""
+    """A partnership: the system both partners bid, and how both play. A team
+    plays by a `strategy`, or `double_dummy`, seeing every card and playing
+    perfectly; a team that only bids needs neither."""
 
     system: str
-    strategy: str
+    strategy: str | None = None
+    double_dummy: bool = False
+
+    def __post_init__(self) -> None:
+        if self.strategy and self.double_dummy:
+            raise ValueError("a team plays by a strategy or double dummy, not both")
 
     def __str__(self) -> str:
-        return f"{self.system}/{self.strategy}"
+        if self.double_dummy:
+            return f"{self.system} (double dummy)"
+        return f"{self.system}/{self.strategy}" if self.strategy else self.system
+
+    def to_json(self) -> dict[str, str | bool | None]:
+        out: dict[str, str | bool | None] = {"system": self.system, "strategy": self.strategy}
+        if self.double_dummy:
+            out["doubleDummy"] = True
+        return out
 
 
 @dataclass(frozen=True, slots=True)
@@ -40,11 +55,8 @@ class Lineup:
         """The same teams, sitting the other way round."""
         return Lineup(self.ew, self.ns)
 
-    def to_json(self) -> dict[str, dict[str, str]]:
-        return {
-            side: {"system": t.system, "strategy": t.strategy}
-            for side, t in (("ns", self.ns), ("ew", self.ew))
-        }
+    def to_json(self) -> dict[str, dict[str, str | bool | None]]:
+        return {"ns": self.ns.to_json(), "ew": self.ew.to_json()}
 
 
 class Library:

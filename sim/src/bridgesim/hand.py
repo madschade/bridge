@@ -15,10 +15,11 @@ from bidc.bidder import Choice
 from playc.cards import SEATS, next_seat, partner, random_deal
 from playc.engine import Contract, Table
 from playc.rng import Rng
-from playc.runtime import BotSeat, play_out
+from playc.runtime import BotSeat, Seat, play_out
 
-from . import scoring
+from . import dd, scoring
 from .library import Library, Lineup, default_library
+from .parallel import boards
 
 Deal = dict[str, tuple[str, ...]]
 
@@ -72,8 +73,9 @@ class Play:
     contract: Contract
     #: Tricks won by declarer's side.
     tricks: int
-    #: Every card, in the order played.
-    cards: tuple[str, ...]
+    #: Every card, in the order played; empty when all four players were
+    #: double dummy, whose tricks follow from the cards without playing them.
+    cards: tuple[str, ...] = ()
 
     @property
     def result(self) -> int:
@@ -168,7 +170,18 @@ def play_hand(
     """Play `deal` in `contract`: each seat plays by its team's strategy."""
     lib = library or default_library()
     rng = Rng(seed)
-    seats = {s: BotSeat(lib.bot(lineup.team(s).strategy), rng.fork()) for s in SEATS}
+    seats: dict[str, Seat] = {}
+    for s in SEATS:
+        team = lineup.team(s)
+        # Every seat draws a generator, so a seat's play does not depend on
+        # how the others play.
+        own = rng.fork()
+        if team.double_dummy:
+            seats[s] = dd.DoubleDummySeat()
+        elif team.strategy:
+            seats[s] = BotSeat(lib.bot(team.strategy), own)
+        else:
+            raise ValueError(f"{team} has no strategy and is not double dummy: it cannot play")
     table = play_out(Table(deal, contract), seats)
     return Play(contract, table.won_by("declarer"), tuple(table.plays))
 
@@ -181,12 +194,16 @@ def run_hand(
     library: Library | None = None,
 ) -> HandResult:
     """Bid and play `deal` as board `board`, which sets the dealer and
-    vulnerability, and score it."""
+    vulnerability, and score it. When both teams are double dummy, declarer's
+    tricks come from the solver without playing the cards."""
     bidding = bid_hand(deal, lineup, scoring.dealer(board), library)
     contract = bidding.contract
     if contract is None:
         return HandResult(board, deal, lineup, bidding, None, 0)
-    play = play_hand(deal, contract, lineup, seed, library)
+    if lineup.ns.double_dummy and lineup.ew.double_dummy:
+        play = Play(contract, dd.declarer_tricks(deal, contract))
+    else:
+        play = play_hand(deal, contract, lineup, seed, library)
     declarer_score = scoring.score(
         contract.level,
         contract.denom,
@@ -198,17 +215,37 @@ def run_hand(
     return HandResult(board, deal, lineup, bidding, play, score)
 
 
-def deals(n: int, seed: int = 1) -> Iterator[tuple[int, Deal, int]]:
-    """`n` random deals as `(board, deal, play seed)`, boards numbered from 1.
-    The same seed gives the same deals in the same order."""
-    rng = Rng(seed)
-    for board in range(1, n + 1):
-        yield board, random_deal(rng.fork()), rng.next_u64()
+def board_deal(seed: int, board: int) -> tuple[Deal, int]:
+    """Board `board` of the run seeded `seed`: its deal and its play seed.
+
+    Each board is made from `seed` and its own number alone, so any board can
+    be dealt without dealing the ones before it, and board 734512 is the same
+    whichever worker plays it.
+    """
+    rng = Rng(Rng((seed << 32) ^ board).next_u64())
+    return random_deal(rng.fork()), rng.next_u64()
+
+
+def deals(n: int, seed: int = 1, first: int = 1) -> Iterator[tuple[int, Deal, int]]:
+    """`n` random deals as `(board, deal, play seed)`, from board `first`."""
+    for board in range(first, first + n):
+        yield board, *board_deal(seed, board)
+
+
+def _run_board(lib: Library, seed: int, board: int, lineup: Lineup) -> HandResult:
+    deal, play_seed = board_deal(seed, board)
+    return run_hand(deal, lineup, board, play_seed, lib)
 
 
 def run_batch(
-    n: int, lineup: Lineup, seed: int = 1, library: Library | None = None
+    n: int,
+    lineup: Lineup,
+    seed: int = 1,
+    library: Library | None = None,
+    workers: int | None = 1,
+    first: int = 1,
 ) -> Iterator[HandResult]:
-    """Bid, play and score `n` random deals, yielding each as it finishes."""
-    for board, deal, play_seed in deals(n, seed):
-        yield run_hand(deal, lineup, board, play_seed, library)
+    """`run_hand` on `n` random deals from board `first`, yielding each in
+    board order as it finishes. `workers` processes share the boards; None is
+    one per core."""
+    yield from boards(_run_board, (lineup,), n, seed, first, library, workers)

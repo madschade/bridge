@@ -17,8 +17,9 @@ from typing import Any
 from playc.cards import side
 
 from . import scoring
-from .hand import HandResult, deals, run_hand
+from .hand import HandResult, board_deal, run_hand
 from .library import Library, Lineup, Team
+from .parallel import boards
 
 
 @dataclass(frozen=True, slots=True)
@@ -43,17 +44,28 @@ class Match:
         }
 
 
+def _match_board(lib: Library, seed: int, board: int, a: Team, b: Team) -> Match:
+    deal, play_seed = board_deal(seed, board)
+    return Match(
+        board,
+        run_hand(deal, Lineup(a, b), board, play_seed, lib),
+        run_hand(deal, Lineup(b, a), board, play_seed, lib),
+    )
+
+
 def run_matches(
-    n: int, a: Team, b: Team, seed: int = 1, library: Library | None = None
+    n: int,
+    a: Team,
+    b: Team,
+    seed: int = 1,
+    library: Library | None = None,
+    workers: int | None = 1,
+    first: int = 1,
 ) -> Iterator[Match]:
-    """Play `n` random deals at both tables, yielding each board as it finishes."""
-    first, second = Lineup(a, b), Lineup(b, a)
-    for board, deal, play_seed in deals(n, seed):
-        yield Match(
-            board,
-            run_hand(deal, first, board, play_seed, library),
-            run_hand(deal, second, board, play_seed, library),
-        )
+    """Play `n` random deals at both tables from board `first`, yielding each
+    board in order as it finishes. `workers` processes share the boards; None
+    is one per core."""
+    yield from boards(_match_board, (a, b), n, seed, first, library, workers)
 
 
 @dataclass(slots=True)
@@ -92,7 +104,7 @@ class TeamStats:
 
     def to_json(self) -> dict[str, Any]:
         return {
-            "team": {"system": self.team.system, "strategy": self.team.strategy},
+            "team": self.team.to_json(),
             "boards": self.boards,
             "imps": self.imps,
             "won": self.won,
@@ -113,10 +125,10 @@ class Report:
     a: TeamStats
     b: TeamStats
     passed_out: int = 0
-    matches: list[Match] = field(default_factory=list)
+    boards: int = 0
 
     def add(self, m: Match) -> None:
-        self.matches.append(m)
+        self.boards += 1
         imps = m.imps
         for stats, sign in ((self.a, 1), (self.b, -1)):
             stats.imps += sign * imps
@@ -144,7 +156,7 @@ class Report:
         stats.contracts[f"{contract.level}{contract.denom}{'X' * contract.doubled}"] += 1
 
     def summary(self, top: int = 8) -> str:
-        lines = [f"{len(self.matches)} board(s), {self.passed_out} table(s) passed out", ""]
+        lines = [f"{self.boards} board(s), {self.passed_out} table(s) passed out", ""]
         for s in (self.a, self.b):
             contracts = ", ".join(f"{c} {k}" for c, k in s.contracts.most_common(top))
             unfound = s.unfound / s.calls if s.calls else 0.0
@@ -160,16 +172,23 @@ class Report:
 
     def to_json(self) -> dict[str, Any]:
         return {
-            "boards": len(self.matches),
+            "boards": self.boards,
             "passedOut": self.passed_out,
             "a": self.a.to_json(),
             "b": self.b.to_json(),
         }
 
 
-def compare(n: int, a: Team, b: Team, seed: int = 1, library: Library | None = None) -> Report:
+def compare(
+    n: int,
+    a: Team,
+    b: Team,
+    seed: int = 1,
+    library: Library | None = None,
+    workers: int | None = 1,
+) -> Report:
     """Play `n` boards between `a` and `b` and report how each did."""
     report = Report(TeamStats(a), TeamStats(b))
-    for m in run_matches(n, a, b, seed, library):
+    for m in run_matches(n, a, b, seed, library, workers):
         report.add(m)
     return report

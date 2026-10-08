@@ -11,7 +11,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from .calls import Call, Kind
-from .hands import SUITS, bounds
+from .hands import SUITS
 from .introspect import match_keywords
 from .lines import Loc, SourceError
 from .state import Force, Role, State
@@ -198,19 +198,9 @@ class Matcher:
             # them.
             case ["we-own-contract"]:
                 return self.st.we_own_contract
-            # The width of partner's shown HCP range. A limit bid — 1NT, a raise,
-            # a minimum rebid — leaves it narrow, and only then can "is there a
-            # game?" be answered from partner's range.
-            # With a suit agreed, a raise promised support points, not HCP: its
-            # HCP range is wide but it is still a limit bid. So the narrower of
-            # the two counts.
+            # The width of partner's shown range: narrow after a limit bid.
             case ["partner-range", spec]:
-                b = bounds(self.st.partners.mask())
-                width = b.max_hcp - b.min_hcp
-                if self.st.agreed_trump:
-                    lo, hi = b.sp_range(self.st.agreed_trump)
-                    width = min(width, hi - lo)
-                return _cmp(width, spec)
+                return _cmp(self.st.partner_range, spec)
             # Neither doubled nor redoubled. A doubled contract is a different
             # decision — stand it, escape, or redouble — from one nobody has
             # challenged.

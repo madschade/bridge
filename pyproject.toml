@@ -3,11 +3,15 @@
 [project]
 name = "bridge"
 version = "0.1.0"
-requires-python = ">=3.12"
+requires-python = ">=3.14"
 dependencies = ["bidc", "playc", "bridgesim"]
 
 [tool.uv]
 package = false
+# `dds3`, the double-dummy solver, is not on PyPI: `just sim dds` builds its
+# wheel from a checkout of github.com/dds-bridge/dds beside this repo's owner
+# directory, and uv installs it from there by name.
+find-links = ["../../dds-bridge/dds/bazel-bin/python/dist"]
 
 [tool.uv.workspace]
 members = ["bid", "play", "sim"]

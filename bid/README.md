@@ -279,7 +279,8 @@ situation:
 
 ```
 contested  uncontested  fit  fit H  forcing  asking  asking stayman
-flag <name>  level <=3  depth >=8  role responder  A == B  A != B
+flag <name>  level <=3  depth >=8  partner-range <=3  role responder
+A == B  A != B
 {V} > {O}  (suit rank, C < D < H < S; also <, <=, >=)  !<any of these>
 ```
 

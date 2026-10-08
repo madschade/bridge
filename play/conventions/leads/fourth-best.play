@@ -1,0 +1,16 @@
+# ===========================================================================
+# Fourth-best leads
+# ===========================================================================
+# From a run of three honours, the top card: the king from KQJ. From a long
+# suit without one, the fourth card from the top: the five from KJ852. The lead
+# tells partner where the honours are and, by the rule of eleven, how many
+# higher cards the other three hands hold.
+
+convention fourth-best
+  name Fourth-best leads
+  summary Top of a sequence; fourth best from a long suit.
+
+def sequence-lead    highest hand heading 3 honours
+
+# Only from four cards or more.
+def long-suit-lead   4th highest hand in longest-side

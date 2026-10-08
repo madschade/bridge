@@ -28,7 +28,7 @@ from enum import StrEnum
 
 from .calls import Auction, Call, Kind
 from .constraints import Constraint
-from .hands import SUITS, hcp_ceiling_mask, honour_ceiling_mask, min_hcp, min_honours
+from .hands import SUITS, bounds, hcp_ceiling_mask, honour_ceiling_mask, min_hcp, min_honours
 
 
 class Role(StrEnum):
@@ -231,6 +231,20 @@ class State:
     @property
     def has_fit(self) -> bool:
         return self.agreed_trump is not None
+
+    @property
+    def partner_range(self) -> int:
+        """The width of partner's shown HCP range. A limit bid (1NT, a raise, a
+        minimum rebid) leaves it narrow, and only then can a question about the
+        partnership be answered from it. With a suit agreed, a raise promised
+        support points, not HCP: its HCP range is wide but it is still a limit
+        bid, so the narrower of the two counts."""
+        b = bounds(self.partners.mask())
+        width = b.max_hcp - b.min_hcp
+        if self.agreed_trump:
+            lo, hi = b.sp_range(self.agreed_trump)
+            width = min(width, hi - lo)
+        return width
 
     @property
     def standing_level(self) -> int:

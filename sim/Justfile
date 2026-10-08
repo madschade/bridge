@@ -5,6 +5,11 @@ prepare:
     uv run bidc export --all --to out/systems --create --yes
     uv run playc build --out out/strategies
 
+# Build the dds3 wheel (the double-dummy solver) from the DDS checkout beside this repo's owner directory, and install it. The two flags let it link with Xcode's linker: a deployment target with C++17 aligned allocation, and no LTO, whose bitcode from DDS's LLVM the system linker cannot read
+dds checkout="../../../dds-bridge/dds":
+    cd {{checkout}} && bazelisk build -c opt --macos_minimum_os=13.0 '--per_file_copt=.*@-fno-lto' //python:dds3_wheel_dist
+    cd .. && uv sync --reinstall-package dds3
+
 # Duplicate match between two teams, each `system/strategy`, e.g. `just compare sayc/basic two-over-one/basic 200`
 compare a b boards="100":
     uv run bridgesim compare {{a}} {{b}} --boards {{boards}}

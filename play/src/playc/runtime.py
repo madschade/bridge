@@ -64,12 +64,12 @@ def cards(e: Expr, view: View, it: set[str]) -> set[str]:
         name = e["set"]
         if name == "it":
             return set(it)
-        if name == "possible":
-            return facts.could_hold(view, facts.SEAT_WORDS[e["seat"]](view))
+        if name in facts.SEAT_SETS:
+            return facts.SEAT_SETS[name](view, facts.SEAT_WORDS[e["seat"]](view))
         return facts.SETS[name](view)
     of = cards(e["of"], view, it)
     if "pick" in e:
-        return facts.picked(of, e["pick"], e["n"])
+        return facts.picked(view, of, e["pick"], e["n"])
     if "in" in e:
         s = suit_of(e["in"], view, it)
         return {c for c in of if suit(c) == s}

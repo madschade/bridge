@@ -5,6 +5,11 @@ A card-play strategy is written as rules in `.play` files under
 considers, when, how it judges between them, and how far ahead it imagines the
 play. The language supplies facts about the cards, never decisions.
 
+What a partnership has agreed (what a lead shows, what a signal asks for) is
+written once in `conventions/`, and a strategy plays whichever convention its
+partnership chooses. A strategy decides when to give a signal and what to do
+with partner's; a convention says which card does it.
+
 `playc` compiles each strategy to a JSON description that any runtime can
 execute and to a TypeScript module that runs it as code, proves the strategy
 can never be left without a card, and writes conformance cases that hold every
@@ -26,15 +31,16 @@ just editor-install    # just the highlighting, for another editor
 
 From the repo root these are `just play install`, and so on; `just install`
 there installs this and `bidc` together. The install is editable, so `playc`
-reads `strategies/` from this checkout and `.play` edits take effect without
-reinstalling.
+reads `strategies/` and `conventions/` from this checkout and `.play` edits
+take effect without reinstalling.
 
 ## Develop
 
 ```sh
 just check                  # compile every strategy and report
 just build                  # write out/<id>/ (JSON, conformance) and out/ts/ (TypeScript);
-                            #   skipped when the strategies and compiler are unchanged (--rebuild)
+                            #   skipped when the strategies, conventions and compiler
+                            #   are unchanged (--rebuild)
 just conform                # check both runtimes against out/
 just play basic random 20   # 20 random deals: basic as North-South, random as East-West
 just test
@@ -203,6 +209,9 @@ on any
 | `winner` | the card winning the current trick so far |
 | `led-card` | the first card of the current trick |
 | `possible <seat>` | the cards `<seat>` may hold: its hand if shown, otherwise the unseen cards of suits it has not shown out of |
+| `played-by <seat>` | the cards `<seat>` has played |
+| `led-by <seat>` | the cards `<seat>` has played first to a trick |
+| `discarded-by <seat>` | the cards `<seat>` has played to a trick of another suit, other than trumps |
 | `it` | the candidate being judged, after `maximizing` or `minimizing` |
 
 narrowed by any number of filters, in order:
@@ -217,9 +226,12 @@ narrowed by any number of filters, in order:
 | `winning` | cards that would win the trick so far; none when leading |
 | `heading <n>` | cards at the top of a run of `n` consecutive ranks in the set |
 
-and picked from with `highest`, `lowest`, or an ordinal: `4th highest`.
+and picked from with `highest`, `lowest`, `earliest`, `latest`, or an ordinal:
+`4th highest`, `2nd latest`.
 A filter's argument is one set or a parenthesised expression:
-`hand above (possible lho in led)`. Picks rank by rank, then suit.
+`hand above (possible lho in led)`. `highest` and `lowest` rank by rank, then
+suit. `earliest` and `latest` go by the order the cards were played, and pick
+only cards that have been: `earliest led-by partner` is partner's first lead.
 
 **Suits.** `led`, `trumps`, `longest`, `shortest` (in `hand`; equal lengths go
 to the higher suit), `longest-side`, `shortest-side` (not trumps), `spades`,
@@ -243,11 +255,70 @@ parentheses.
 `def <name> <expression>` names a set, a number or a test. A body is read as a
 test if it can be, then a number, then cards.
 
+### Agreements and conventions
+
+Some things partners settle between them: which card a lead shows, which spot
+cards ask for a suit. Each is an **agreement**, and a **convention** is one way
+of settling it. They live in `conventions/`, a folder per agreement:
+
+```
+conventions/signals/00-agreement.play   the agreement: its terms
+conventions/signals/standard.play       a convention: a seven or higher asks
+conventions/signals/upside-down.play    a convention: a five or lower asks
+```
+
+An agreement names its **terms**, the words a strategy may use, each a set of
+cards, a number or a test, and the convention a partnership plays when it
+chooses none:
+
+```
+agreement signals
+  name Signals
+  default standard
+
+# Following to partner's lead: the card that asks partner to go on.
+term encouraging-card   cards
+```
+
+A convention defines every term, from its own `def`s alone, so it means the
+same in every strategy. It may keep other `def`s to build its terms from;
+strategies see only the terms.
+
+```
+convention standard
+  name Standard signals
+
+def encouraging-card   highest legal in led below (hand honours)
+```
+
+A strategy says which agreements it `plays`, and uses their terms without
+defining them:
+
+```
+strategy basic
+  name Basic
+
+plays leads, signals
+
+on defender, third-hand
+  play encouraging-card when not contest, any hand in led honours, can-encourage
+    why Partner's lead is not ours to win, and we hold an honour in it: ask
+        partner to go on.
+```
+
+The strategy decides when to signal and what to do with partner's signals; the
+convention decides which card that is. Which convention a strategy plays is
+chosen when it is compiled, each agreement's default unless one is named:
+`playc play basic --ew-agree signals=upside-down` sets basic against itself,
+East-West signalling upside down.
+
 ### `extends`
 
-A strategy that extends another inherits its header, its `def`s and its
-situations. Its own header attributes and `def`s replace the parent's, and an
-`on` naming the same situation replaces the parent's rules there.
+A strategy that extends another inherits its header, the agreements it plays,
+its `def`s and its situations. It may play more agreements. Its own header
+attributes and `def`s replace the parent's, and a replaced `def` means the new
+thing in the rules it inherits too. An `on` naming the same situation replaces
+the parent's rules there.
 
 ## What the compiler proves
 
@@ -270,7 +341,7 @@ not the opening lead: 18 possible combinations. Each is checked.
 
 | file | what it is |
 |---|---|
-| `strategy.json` | the compiled strategy, `extends` resolved and `def`s expanded |
+| `strategy.json` | the compiled strategy, its conventions and `extends` resolved and `def`s expanded |
 | `conformance.json` | fixed turns, and what the strategy must do at each |
 
 and `out/ts/`, the strategies compiled to TypeScript:
@@ -308,6 +379,8 @@ consults them, each with `on` (the attribute values it requires: `role`,
 `position` 1-4, `denom` `trumps`/`notrump`, `opening`) and `rules`.
 `library` holds every other strategy a look-ahead reaches, by id, each with
 its `visibility` and `situations`.
+`agreements` holds the convention it plays for each agreement, when it plays
+any; their terms are already expanded in the rules.
 
 A rule has `play` (cards), and optionally `maximizing` or `minimizing` (a
 number), `when` (a test), `chance` (a percentage), `lookAhead`
@@ -318,7 +391,7 @@ Expressions are JSON objects:
 
 | kind | forms |
 |---|---|
-| cards | `{"set"}` (with `"seat"` for `possible`), `{"pick", "n", "of"}`, `{"in" or "not-in": suit, "of"}`, `{"above", "below" or "except": cards, "of"}`, `{"filter", "of"}`, `{"heading": n, "of"}` |
+| cards | `{"set"}` (with `"seat"` for `possible`, `played-by`, `led-by`, `discarded-by`), `{"pick", "n", "of"}`, `{"in" or "not-in": suit, "of"}`, `{"above", "below" or "except": cards, "of"}`, `{"filter", "of"}`, `{"heading": n, "of"}` |
 | suit | `{"suit"}`, `{"suit-of": cards}` |
 | number | `{"num"}`, `{"count": cards}`, `{"rank": cards}`, `{"number"}`, `{"op", "args"}` |
 | test | `{"and": [...]}`, `{"not"}`, `{"any": cards}`, `{"no": cards}`, `{"test"}`, `{"cmp", "args"}` |

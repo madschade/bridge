@@ -24,8 +24,11 @@
 # nothing, it is still pass — and that covers a game they have doubled too.
 # When they bid *over* our game the contract is theirs, and this does not apply.
 
-# Without a fit (with one, slam.bid answers): slam by count in notrump —
-# 4NT over 3NT invites six on a maximum, and 33 or 37 between the hands bid it.
+# Without a fit (with one, slam.bid answers): slam by count in notrump. 33 or 37
+# between the hands bid it. 4NT over 3NT invites six on a maximum, which means
+# something only opposite a narrow range — a limit bid such as 1NT or a 2NT
+# rebid. Opposite a wide one, "six if partner is at the top" is true of almost
+# any hand, and partner, who knows our range, has already judged it.
 
 on anyone, unforced, at-game, we-own-contract, undoubled
   cover
@@ -35,15 +38,15 @@ on anyone, unforced, at-game, we-own-contract, undoubled
   6NT  team-hcp 33-36   priority 3
     shows slam values
     why   Thirty-three between the hands: twelve tricks in notrump.
-  4NT  team-hcp-max 33+   priority 2   if level 3
+  4NT  team-hcp-max 33+   priority 2   if level 3, partner-range <=3
     shows a quantitative slam invitation
     why   Not Blackwood — no suit is agreed. Six is there if partner is at the
           top of what they have shown.
     forcing invitational
   pass  priority -1   else
-    shows no slam opposite anything partner can hold
-    why   Partner placed the contract at game and asked nothing, and even
-          opposite partner's best hand there is no slam.
+    shows no slam try
+    why   Partner placed the contract at game and asked nothing, and there is
+          no slam to look for opposite what partner has shown.
 
 # --- opener rebid the suit he opened --------------------------------------
 # Six or more of them, and a minimum unless he jumped. We know his shape better

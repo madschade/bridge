@@ -16,6 +16,12 @@
       "include": "#decl-strategy"
     },
     {
+      "include": "#decl-plays"
+    },
+    {
+      "include": "#decl-term"
+    },
+    {
       "include": "#decl-def"
     },
     {
@@ -56,7 +62,7 @@
       ]
     },
     "decl-strategy": {
-      "match": "^(strategy)\\s+([\\w-]+)",
+      "match": "^(strategy|agreement|convention)\\s+([\\w-]+)",
       "captures": {
         "1": {
           "name": "keyword.control.declaration.play"
@@ -116,7 +122,7 @@
     "header": {
       "patterns": [
         {
-          "match": "^\\s+(extends)\\s+([\\w-]+)",
+          "match": "^\\s+(extends|default)\\s+([\\w-]+)",
           "captures": {
             "1": {
               "name": "keyword.other.attribute.play"
@@ -247,7 +253,7 @@
       "name": "keyword.control.conditional.play"
     },
     "sets": {
-      "match": "(?<![\\w-])(led-card|possible|played|unseen|winner|theirs|legal|dummy|trick|hand|ours|it)(?![\\w-])",
+      "match": "(?<![\\w-])(discarded-by|played-by|led-card|possible|led-by|played|unseen|winner|theirs|legal|dummy|trick|hand|ours|it)(?![\\w-])",
       "name": "variable.language.cards.play"
     },
     "filters": {
@@ -255,7 +261,7 @@
       "name": "support.function.filter.play"
     },
     "picks": {
-      "match": "(?<![\\w-])(highest|lowest)(?![\\w-])",
+      "match": "(?<![\\w-])(earliest|highest|lowest|latest)(?![\\w-])",
       "name": "support.function.pick.play"
     },
     "suits": {
@@ -273,6 +279,31 @@
     "seats": {
       "match": "(?<![\\w-])(declarer|partner|dummy|lho|rho|me)(?![\\w-])",
       "name": "variable.parameter.seat.play"
+    },
+    "decl-plays": {
+      "match": "^(plays)\\s+(.*)$",
+      "captures": {
+        "1": {
+          "name": "keyword.control.declaration.play"
+        },
+        "2": {
+          "name": "entity.name.namespace.play"
+        }
+      }
+    },
+    "decl-term": {
+      "match": "^(term)\\s+([\\w-]+)\\s+(cards|number|test)(?![\\w-])",
+      "captures": {
+        "1": {
+          "name": "keyword.control.declaration.play"
+        },
+        "2": {
+          "name": "entity.name.function.def.play"
+        },
+        "3": {
+          "name": "support.type.kind.play"
+        }
+      }
     }
   }
 }

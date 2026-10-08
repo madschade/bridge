@@ -2,8 +2,8 @@
 name = "bridgesim"
 version = "0.1.0"
 description = "Bridge bots bidding and playing against each other"
-requires-python = ">=3.12"
-dependencies = ["bidc", "playc"]
+requires-python = ">=3.14"
+dependencies = ["bidc", "playc", "dds3"]
 
 [project.scripts]
 bridgesim = "bridgesim.cli:main"

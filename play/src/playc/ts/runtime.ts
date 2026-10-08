@@ -356,6 +356,10 @@ export class Table {
   contract: Contract
   remaining: Record<Seat, Set<Card>>
   tricks: Trick[]
+  /** The seat that won each trick in `tricks`. */
+  winners: Seat[]
+  /** How many of `tricks` declarer's side won. */
+  declarerWon: number
   current: Trick
   plays: Card[]
 
@@ -372,6 +376,8 @@ export class Table {
     this.remaining = {}
     for (const s of SEATS) this.remaining[s] = new Set(deal[s])
     this.tricks = []
+    this.winners = []
+    this.declarerWon = 0
     this.current = new Trick(contract.leader)
     this.plays = []
   }
@@ -400,19 +406,16 @@ export class Table {
 
   /** Tricks won so far by `declarer`'s side or the `defenders`. */
   wonBy(which: 'declarer' | 'defenders'): number {
-    const ours = side(this.contract.declarer)
-    let n = 0
-    for (const t of this.tricks) {
-      const won = side(t.winner(this.contract.trump)![0]) === ours
-      if (won === (which === 'declarer')) n++
-    }
-    return n
+    return which === 'declarer' ? this.declarerWon : this.tricks.length - this.declarerWon
   }
 
   /** Take back the last card played. */
   undo(): void {
     if (!this.plays.length) throw new PlayError('no card has been played')
-    if (!this.current.cards.length) this.current = this.tricks.pop()!
+    if (!this.current.cards.length) {
+      this.current = this.tricks.pop()!
+      if (side(this.winners.pop()!) === side(this.contract.declarer)) this.declarerWon--
+    }
     const card = this.plays.pop()!
     this.remaining[this.current.seatOf(this.current.cards.length - 1)].add(card)
     this.current = new Trick(this.current.leader, this.current.cards.slice(0, -1))
@@ -430,8 +433,11 @@ export class Table {
     this.plays.push(card)
     this.current = new Trick(this.current.leader, [...this.current.cards, card])
     if (this.current.complete) {
+      const winner = this.current.winner(this.contract.trump)![0]
       this.tricks.push(this.current)
-      this.current = new Trick(this.current.winner(this.contract.trump)![0])
+      this.winners.push(winner)
+      if (side(winner) === side(this.contract.declarer)) this.declarerWon++
+      this.current = new Trick(winner)
     }
   }
 
@@ -584,6 +590,32 @@ export const sets: Record<string, (v: View) => CardSet> = {
   theirs: (v) => union(...opponents(v).map((s) => visible(v, s))),
 }
 
+function discards(view: View, seat: Seat): CardSet {
+  const out = new Set<Card>()
+  for (const t of [...view.tricks, view.current]) {
+    for (let i = 1; i < t.cards.length; i++) {
+      const s = suit(t.cards[i])
+      if (t.seatOf(i) === seat && s !== t.led && s !== view.trump) out.add(t.cards[i])
+    }
+  }
+  return out
+}
+
+/** Sets of cards that belong to one seat: `played-by partner`. */
+export const seatSets: Record<string, (v: View, seat: Seat) => CardSet> = {
+  // Its hand if the view shows it, otherwise the unseen cards of every suit it
+  // has not shown out of.
+  possible: couldHold,
+  'played-by': (v, seat) => new Set(v.played().filter(([s]) => s === seat).map(([, c]) => c)),
+  // The cards it played first to a trick.
+  'led-by': (v, seat) => {
+    const leads = [...v.tricks, v.current].filter((t) => t.cards.length && t.leader === seat)
+    return new Set(leads.map((t) => t.cards[0]))
+  },
+  // The cards it played to a trick of another suit, other than trumps.
+  'discarded-by': discards,
+}
+
 /** The cards that head a run of at least `n` consecutive ranks in `cards`. */
 export function heading(cards: CardSet, n: number): CardSet {
   const out = new Set<Card>()
@@ -651,11 +683,25 @@ export function without(cards: CardSet, other: CardSet): CardSet {
   return new Set([...cards].filter((c) => !other.has(c)))
 }
 
-/** The `n`th highest or lowest card, ranked by rank and then suit. */
-export function picked(cards: CardSet, which: 'highest' | 'lowest', n: number): CardSet {
-  const key = (c: Card) => rank(c) * 4 + SUITS.indexOf(suit(c))
-  const order = [...cards].sort((a, b) => key(a) - key(b))
-  if (which === 'highest') order.reverse()
+/**
+ * The `n`th highest or lowest card, ranked by rank and then suit; or the `n`th
+ * earliest or latest played, of those that have been played.
+ */
+export function picked(
+  view: View,
+  cards: CardSet,
+  which: 'highest' | 'lowest' | 'earliest' | 'latest',
+  n: number,
+): CardSet {
+  let order: Card[]
+  if (which === 'earliest' || which === 'latest') {
+    order = view.played().map(([, c]) => c).filter((c) => cards.has(c))
+    if (which === 'latest') order.reverse()
+  } else {
+    const key = (c: Card) => rank(c) * 4 + SUITS.indexOf(suit(c))
+    order = [...cards].sort((a, b) => key(a) - key(b))
+    if (which === 'highest') order.reverse()
+  }
   return order.length >= n ? new Set([order[n - 1]]) : new Set()
 }
 
@@ -703,7 +749,8 @@ function ours(view: View, seat: Seat): boolean {
 }
 
 function tricksFor(view: View, us: boolean): number {
-  return view.tricks.filter((t) => ours(view, t.winner(view.trump)![0]) === us).length
+  const declaring = side(view.player) === side(view.contract.declarer)
+  return declaring === us ? view.declarerTricks : view.defenderTricks
 }
 
 export const numbers: Record<string, (v: View) => number> = {

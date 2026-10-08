@@ -15,7 +15,10 @@ from bridgesim import (
     play_hand,
     run_batch,
     run_hand,
+    run_matches,
 )
+from bridgesim.dd import declarer_tricks
+from bridgesim.hand import board_deal, deals
 from bridgesim.scoring import dealer, imps, score, vulnerability, vulnerable
 from playc.cards import DECK
 from playc.cli import main as playc
@@ -145,9 +148,71 @@ def test_run_batch_yields_every_board_and_repeats_from_its_seed(library):
 def test_compare(library):
     report = compare(6, TEAM, TEAM, 3, library)
     a, b = report.a, report.b
-    assert a.boards == b.boards == 6
+    assert report.boards == a.boards == b.boards == 6
     assert a.imps == -b.imps and a.won == b.lost and a.tied == b.tied
     assert a.declared + b.declared + report.passed_out == 12
-    assert a.calls + b.calls == sum(
-        len(h.bidding.calls) for m in report.matches for h in (m.first, m.second)
+    hands = [h for m in run_matches(6, TEAM, TEAM, 3, library) for h in (m.first, m.second)]
+    assert a.calls + b.calls == sum(len(h.bidding.calls) for h in hands)
+
+
+def test_any_board_is_dealt_alone():
+    assert board_deal(3, 5) == list(deals(3, 3, first=4))[1][1:]
+    assert board_deal(3, 5) != board_deal(4, 5)
+
+
+def test_workers_give_the_same_boards_in_order(library):
+    one = [r.to_json() for r in run_batch(10, LINEUP, 3, library)]
+    many = [r.to_json() for r in run_batch(10, LINEUP, 3, library, workers=3)]
+    assert one == many
+    pairs = [m.to_json() for m in run_matches(10, TEAM, TEAM, 3, library, workers=2)]
+    assert [p["board"] for p in pairs] == list(range(1, 11))
+
+
+# --- double dummy ----------------------------------------------------------
+
+# Each player holds one whole suit.
+SUITED = {
+    seat: tuple(s + r for r in "23456789TJQKA") for seat, s in zip("NESW", "SHDC", strict=True)
+}
+
+
+def test_double_dummy_tricks():
+    # North holds every trump: whatever East leads, North ruffs it.
+    assert declarer_tricks(SUITED, Contract(7, "S", "N")) == 13
+    # In notrump East leads hearts and runs all thirteen.
+    assert declarer_tricks(SUITED, Contract(1, "N", "N")) == 0
+
+
+DD = Team("tiny", double_dummy=True)
+
+
+def test_two_double_dummy_teams_take_the_solvers_tricks(library):
+    r = run_hand(DEAL, Lineup(DD, DD), 1, 7, library)
+    assert r.play is not None and r.play.cards == ()
+    assert r.play.tricks == declarer_tricks(DEAL, Contract(1, "S", "N"))
+    assert r.score == score(1, "S", 0, False, r.play.tricks)
+
+
+def test_double_dummy_plays_a_strategy_card_by_card(library):
+    contract = Contract(1, "S", "N")
+    p = play_hand(DEAL, contract, Lineup(DD, TEAM), 7, library)
+    assert len(p.cards) == 52
+    # Perfect declarer play against any defence makes at least what perfect
+    # defence allows.
+    assert p.tricks >= declarer_tricks(DEAL, contract)
+    # All four double dummy, played out, take exactly the solver's tricks.
+    assert play_hand(DEAL, contract, Lineup(DD, DD), 7, library).tricks == (
+        declarer_tricks(DEAL, contract)
     )
+
+
+def test_a_team_plays_one_way(library):
+    with pytest.raises(ValueError, match="not both"):
+        Team("tiny", "random", double_dummy=True)
+    with pytest.raises(ValueError, match="cannot play"):
+        run_hand(DEAL, Lineup(Team("tiny"), TEAM), 1, 7, library)
+
+
+def test_compare_double_dummy(library):
+    report = compare(4, DD, DD, 3, library)
+    assert report.boards == 4 and report.a.imps == 0

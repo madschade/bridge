@@ -24,3 +24,7 @@ on leading
     why Notices a sure winner.
   play lowest legal else
     why Nothing better to do: play low.
+
+on defender, leading
+  play lowest partners-suit chance 50%
+    why Remembers to return partner's suit.

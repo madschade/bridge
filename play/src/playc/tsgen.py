@@ -53,12 +53,12 @@ def cards(e: Expr) -> str:
         name = e["set"]
         if name == "it":
             return "it"
-        if name == "possible":
-            return f"R.couldHold(v, R.seatWords[{lit(e['seat'])}](v))"
+        if "seat" in e:
+            return f"R.seatSets[{lit(name)}](v, R.seatWords[{lit(e['seat'])}](v))"
         return f"R.sets[{lit(name)}](v)"
     of = cards(e["of"])
     if "pick" in e:
-        return f"R.picked({of}, {lit(e['pick'])}, {e['n']})"
+        return f"R.picked(v, {of}, {lit(e['pick'])}, {e['n']})"
     if "in" in e:
         return f"R.inSuit({of}, {suit(e['in'])})"
     if "not-in" in e:

@@ -1,0 +1,36 @@
+# ===========================================================================
+# Upside-down signals
+# ===========================================================================
+# Standard signals turned over: a low spot card says yes. A five or lower asks,
+# and a high card says nothing, or asks partner to stop.
+#
+# The point is economy. Asking for a suit no longer means spending a high card
+# from it, which might have taken a trick.
+
+convention upside-down
+  name Upside-down signals
+  summary A five or lower asks for its suit.
+
+# Our cards in the side suit we want led: one we hold the top card in.
+def wanted-suit        hand not-in trumps in suit-of (hand masters not-in trumps)
+
+# Asking: our lowest card there.
+def asking-discard     lowest wanted-suit
+def can-ask            any asking-discard, rank asking-discard <= 5
+
+# Asking for nothing: our highest side-suit spot below our honours.
+def plain-discard      highest legal not-in trumps below (hand honours)
+
+# Go on: our lowest card in partner's suit. Switch: our highest spot below our
+# honours in it.
+def encouraging-card   lowest legal in led
+def can-encourage      any encouraging-card, rank encouraging-card <= 5
+def discouraging-card  highest legal in led below (hand honours)
+
+# Partner asks with their lowest discard.
+def partners-ask       lowest discarded-by partner
+def partner-asked      any partners-ask, rank partners-ask <= 5
+
+# Partner's first card in the suit we led first.
+def partners-answer    earliest played-by partner in suit-of (earliest led-by me)
+def partner-likes      any partners-answer, rank partners-answer <= 5

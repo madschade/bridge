@@ -1116,6 +1116,9 @@ class Expander:
                 return self._cmp(st.standing_level, spec)
             case ["level", op, num]:
                 return self._cmp(st.standing_level, op + num)
+            # The width of partner's shown range: narrow after a limit bid.
+            case ["partner-range", spec]:
+                return self._cmp(st.partner_range, spec)
             case ["depth", spec]:
                 return self._cmp(st.depth, spec)
             # How many suits the other side has naturally shown.

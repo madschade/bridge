@@ -117,8 +117,13 @@ block strong-rebids
   2NT  hcp 22-24, balanced   priority 40
     shows 22-24 HCP; balanced
     why   The balanced rebid, now that responder has shown nothing in particular.
-  3NT  hcp 25+, balanced   priority 40
-    shows 25+ HCP; balanced
+  # Below 2NT, so 2NT takes the 22-24s wherever it is still available and 3NT
+  # shows 25+; once responder's reply has taken 2NT away, 3NT is every balanced
+  # hand.
+  3NT  hcp 22+, balanced   priority 39
+    shows 22+ HCP; balanced
+    why   The balanced rebid: 25+ when 2NT was available for 22-24, any balanced
+          22+ when responder's reply has taken 2NT away.
 
   # Descending by rank within each height: with two long suits the higher is named
   # first and the other comes on the next round.

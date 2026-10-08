@@ -1,0 +1,33 @@
+# ===========================================================================
+# Standard signals
+# ===========================================================================
+# A high spot card says yes: a seven or higher asks, and a low card says
+# nothing, or asks partner to stop.
+
+convention standard
+  name Standard signals
+  summary A seven or higher asks for its suit.
+
+# Our cards in the side suit we want led: one we hold the top card in.
+def wanted-suit        hand not-in trumps in suit-of (hand masters not-in trumps)
+
+# Asking: our highest spot below our honours there.
+def asking-discard     highest wanted-suit below (hand honours)
+def can-ask            any asking-discard, rank asking-discard >= 7
+
+# Asking for nothing: our lowest side-suit card.
+def plain-discard      lowest legal not-in trumps
+
+# Go on: our highest spot below our honours in partner's suit. Switch: our
+# lowest card in it.
+def encouraging-card   highest legal in led below (hand honours)
+def can-encourage      any encouraging-card, rank encouraging-card >= 7
+def discouraging-card  lowest legal in led
+
+# Partner asks with their highest discard.
+def partners-ask       highest discarded-by partner
+def partner-asked      any partners-ask, rank partners-ask >= 7
+
+# Partner's first card in the suit we led first.
+def partners-answer    earliest played-by partner in suit-of (earliest led-by me)
+def partner-likes      any partners-answer, rank partners-answer >= 7

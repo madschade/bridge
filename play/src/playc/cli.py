@@ -12,7 +12,7 @@ from pathlib import Path
 
 from . import editor, tsgen
 from .cards import SEATS, hand_pbn, partner, random_deal
-from .compile import Compiled, compile_strategy, discover, to_json
+from .compile import Compiled, compile_strategy, conventions_dir, discover, to_json
 from .conformance import generate, verify
 from .engine import Contract, Table
 from .lines import SourceError
@@ -26,8 +26,8 @@ DEFAULT_SRC = ROOT / "strategies"
 DEFAULT_OUT = ROOT / "out"
 
 
-def _compile(src: Path, sid: str) -> Compiled:
-    compiled = compile_strategy(src, sid)
+def _compile(src: Path, sid: str, choices: dict[str, str] | None = None) -> Compiled:
+    compiled = compile_strategy(src, sid, choices)
     for d in compiled.diagnostics:
         print(d.render(), file=sys.stderr)
     return compiled
@@ -56,9 +56,9 @@ FINGERPRINT = ".playc-fingerprint"
 
 
 def _fingerprint(args) -> str:
-    """A hash of everything a full build is made from: every `.play` file, the
-    compiler and both runtimes (the TypeScript is generated from and shipped with
-    them), and the conformance seed."""
+    """A hash of everything a full build is made from: every strategy and
+    convention, the compiler and both runtimes (the TypeScript is generated from
+    and shipped with them), and the conformance seed."""
     h = hashlib.sha256()
     package = Path(__file__).parent
     for f in sorted([*package.glob("*.py"), *package.glob("ts/*.ts")]):
@@ -66,6 +66,9 @@ def _fingerprint(args) -> str:
     src = args.src.resolve()
     for f in sorted(src.rglob("*.play")):
         h.update(f"source {f.relative_to(src)}\n".encode() + f.read_bytes())
+    conventions = conventions_dir(src)
+    for f in sorted(conventions.rglob("*.play")):
+        h.update(f"convention {f.relative_to(conventions)}\n".encode() + f.read_bytes())
     h.update(f"seed {args.seed}".encode())
     return h.hexdigest()
 
@@ -149,20 +152,20 @@ def cmd_conform(args) -> int:
     return code
 
 
-def _bot(src: Path, sid: str) -> Bot:
-    compiled = _compile(src, sid)
+def _bot(src: Path, sid: str, choices: dict[str, str]) -> Bot:
+    compiled = _compile(src, sid, choices)
     if compiled.errors:
         raise SourceError(None, f"strategy {sid!r} does not compile")
     return Bot(to_json(compiled))
 
 
 def cmd_play(args) -> int:
-    ns = _bot(args.src, args.ns)
-    ew = _bot(args.src, args.ew or args.ns)
+    ns = _bot(args.src, args.ns, _choices(args.ns_agree))
+    ew = _bot(args.src, args.ew or args.ns, _choices(args.ew_agree))
     contract = Contract.parse(args.contract, args.declarer)
     rng = Rng(args.seed)
     made = total = 0
-    print(f"{contract}: NS {ns.id}, EW {ew.id}, {args.deals} deal(s), seed {args.seed}")
+    print(f"{contract}: NS {_team(ns)}, EW {_team(ew)}, {args.deals} deal(s), seed {args.seed}")
     for n in range(1, args.deals + 1):
         table = Table(random_deal(rng), contract)
         seats = {s: BotSeat(ns if s in "NS" else ew, rng.fork()) for s in SEATS}
@@ -181,6 +184,26 @@ def cmd_play(args) -> int:
         print(f"{n:4}  {tricks:2} tricks  {_result(tricks, contract):>4}")
     print(f"made {made}/{args.deals}  ·  average {total / args.deals:.2f} tricks")
     return 0
+
+
+def _choices(pairs: list[str]) -> dict[str, str]:
+    """`--ns-agree signals=upside-down`, each given once per agreement."""
+    out: dict[str, str] = {}
+    for pair in pairs:
+        aid, sep, cid = pair.partition("=")
+        if not sep or not aid or not cid:
+            raise SourceError(None, f"expected <agreement>=<convention>, found {pair!r}")
+        if aid in out:
+            raise SourceError(None, f"{aid!r} is chosen twice")
+        out[aid] = cid
+    return out
+
+
+def _team(bot: Bot) -> str:
+    """A strategy and the conventions it plays: `basic (leads fourth-best, signals standard)`."""
+    agreed = bot.compiled.get("agreements", {})
+    played = ", ".join(f"{a} {c}" for a, c in sorted(agreed.items()))
+    return f"{bot.id} ({played})" if played else bot.id
 
 
 def _result(tricks: int, contract: Contract) -> str:
@@ -220,7 +243,12 @@ def cmd_editor_uninstall(args) -> int:
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="playc", description="compile bridge card-play strategies")
-    ap.add_argument("--src", type=Path, default=DEFAULT_SRC, help="strategies directory")
+    ap.add_argument(
+        "--src",
+        type=Path,
+        default=DEFAULT_SRC,
+        help="strategies directory; conventions are read from conventions/ beside it",
+    )
     sub = ap.add_subparsers(dest="cmd", required=True)
 
     c = sub.add_parser("check", help="compile and report; non-zero exit on error")
@@ -263,6 +291,15 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--deals", type=int, default=10)
     p.add_argument("--seed", type=int, default=1)
     p.add_argument("--show", action="store_true", help="print each deal and its tricks")
+    for side in ("ns", "ew"):
+        p.add_argument(
+            f"--{side}-agree",
+            action="append",
+            default=[],
+            metavar="AGREEMENT=CONVENTION",
+            help=f"the convention {side.upper()} play for an agreement, e.g. signals=upside-down;"
+            " each agreement's default when not given",
+        )
     p.set_defaults(fn=cmd_play)
 
     ed = sub.add_parser("editor", help="install .play syntax highlighting into an editor")

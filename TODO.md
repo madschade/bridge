@@ -69,15 +69,29 @@ game force, and three-card limit raises through 1NT.
 - **Bidding inferences in imagined deals.** `imagining` deals the unseen cards
   knowing only the play. The `when` of every call in the auction narrows each
   hidden hand; views need the auction, and `sample_deal` needs to honour it.
-- **Agreements.** Leads and carding (attitude, count, suit preference) are
-  partnership agreements, declared with the bidding system. Strategies need to
-  read them, and signals need facts of their own (the card partner played
-  first in a suit, whether it was high or low).
+- **Conventions chosen at the seat.** A strategy's conventions are chosen
+  when it is compiled. Chosen when a seat is set up instead, compiled
+  strategies would keep references to the terms, and each runtime would bind
+  them to the partnership's conventions: one compiled strategy for every
+  choice, both partners reading the same signals whatever strategies they
+  play, each imagined seat in a look-ahead playing its own side's conventions,
+  and the opponents' conventions known, as they are disclosed at the table.
+- **Conventions in the simulator.** A `Team` names the conventions its
+  partnership plays.
+- **More conventions.** Count and suit-preference signals, and leads other
+  than fourth best. A signal is better judged against the spots partner could
+  have played than against a fixed rank.
+- **Signals in imagined deals.** `imagining` ignores what partner's signals
+  show about where the honours lie.
 - **Declarer facts.** Rules can say little about declarer play yet: entries,
   the opponents' trumps still out, the number of losers in a suit.
-- **Look-ahead speed.** `double-dummy` takes seconds a deal. The runtime
-  can treat touching cards in one hand as one candidate, and remember positions
-  it has judged, without changing any result; both are worth doing.
+- **Look-ahead speed.** `double-dummy` takes about two seconds a deal, nearly
+  all of it imagining about 100,000 decisions. The runtime can treat touching
+  cards in one hand as one candidate, and remember positions it has judged.
+  Both change which cards are played, though not how good they are: imagined
+  play draws from the same generator as the real choice, so skipping any of it
+  shifts every later draw. Both runtimes would change together, and the
+  conformance cases be regenerated.
 - **Sampling with voids is not exactly uniform.** `sample_deal` deals each card
   in proportion to the room a seat has left, which is uniform only when no seat
   has shown out. Weight by the number of completions, or reject.

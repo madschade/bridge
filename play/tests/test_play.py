@@ -172,6 +172,30 @@ def test_voids_are_read_from_the_play():
     assert voids(v)["N"] == {"H"}
 
 
+def test_what_each_seat_has_played_led_and_discarded():
+    # 4S by South. West leads a heart, North ruffs; North leads a club, East
+    # discards a diamond.
+    v = View(
+        Contract.parse("4S", "S"),
+        "S",
+        "S",
+        Visibility.SEAT,
+        {},
+        (Trick("W", ("HA", "S2", "H3", "H4")),),
+        Trick("N", ("C5", "D9")),
+        1,
+        0,
+    )
+    seat = facts.SEAT_SETS
+    assert seat["played-by"](v, "N") == {"S2", "C5"}
+    assert seat["led-by"](v, "W") == {"HA"} and seat["led-by"](v, "N") == {"C5"}
+    assert seat["discarded-by"](v, "N") == set()  # a ruff is not a discard
+    assert seat["discarded-by"](v, "E") == {"D9"}
+    assert facts.picked(v, {"C5", "HA", "H4"}, "earliest", 1) == {"HA"}
+    assert facts.picked(v, {"C5", "HA", "H4", "SA"}, "latest", 1) == {"C5"}
+    assert facts.picked(v, {"SA"}, "earliest", 1) == set()  # never played
+
+
 # --- the language ------------------------------------------------------------
 
 
@@ -256,6 +280,8 @@ def test_else_must_always_produce_a_card():
         strategy("strategy t\non any\n  play lowest legal in led else\n")
     with pytest.raises(SourceError, match="always produce a card"):
         strategy("strategy t\non any\n  play legal chance 50% else\n")
+    with pytest.raises(SourceError, match="always produce a card"):
+        strategy("strategy t\non any\n  play earliest legal else\n")
 
 
 def test_looking_ahead_needs_a_judgement():
@@ -350,6 +376,104 @@ on leading
         {"set": "legal"},
     ]
     assert not check(s)
+
+
+def _write(root: Path, files: dict[str, str]) -> Path:
+    """Write `strategies/` and `conventions/` under `root`; return `strategies/`."""
+    for name, text in files.items():
+        path = root / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text)
+    return root / "strategies"
+
+
+AGREEMENT = {
+    "conventions/pick/00-agreement.play": "agreement pick\n  default low\nterm card  cards\n",
+    "conventions/pick/low.play": "convention low\ndef card  lowest legal\n",
+    "conventions/pick/high.play": "convention high\ndef base  legal\ndef card  highest base\n",
+}
+
+
+def test_a_strategy_plays_the_convention_chosen_or_the_default(tmp_path):
+    src = _write(
+        tmp_path,
+        {**AGREEMENT, "strategies/t/a.play": "strategy t\nplays pick\non any\n  play card else\n"},
+    )
+    assert resolve(src, "t").situations[0].rules[0].cards["pick"] == "lowest"
+    s = resolve(src, "t", {"pick": "high"})
+    assert s.plays == {"pick": "high"}
+    assert s.situations[0].rules[0].cards == {"pick": "highest", "n": 1, "of": {"set": "legal"}}
+    with pytest.raises(SourceError, match="no convention 'middle'"):
+        compile_strategy(src, "t", {"pick": "middle"})
+
+
+def test_strategies_see_only_the_terms_and_do_not_define_them(tmp_path):
+    files = {
+        **AGREEMENT,
+        "strategies/t/a.play": "strategy t\nplays pick\non any\n  play base else\n",
+    }
+    with pytest.raises(SourceError, match="expected a set of cards"):
+        resolve(_write(tmp_path, files), "t", {"pick": "high"})
+    (tmp_path / "strategies/t/a.play").write_text(
+        "strategy t\nplays pick\ndef card  legal\non any\n  play card else\n"
+    )
+    with pytest.raises(SourceError, match="is a term"):
+        resolve(tmp_path / "strategies", "t")
+    (tmp_path / "strategies/t/a.play").write_text(
+        "strategy t\nplays nope\non any\n  play legal else\n"
+    )
+    with pytest.raises(SourceError, match="no agreement 'nope'"):
+        resolve(tmp_path / "strategies", "t")
+
+
+@pytest.mark.parametrize(
+    ("convention", "error"),
+    [
+        ("convention odd\ndef other  legal\n", "does not define 'card'"),
+        ("convention odd\ndef card  count legal\n", "a cards term of pick, defined as number"),
+        ("convention odd\ndef card  lowest mine\n", "cannot read `lowest mine`"),
+        ("convention odd\ndef card  legal\non any\n  play legal else\n", "holds `def`s"),
+        ("convention even\ndef card  legal\n", "sits in a file for 'odd'"),
+    ],
+)
+def test_a_convention_defines_every_term_from_its_own_defs(tmp_path, convention, error):
+    # `lowest mine`: a convention cannot lean on a strategy's `def`.
+    src = _write(
+        tmp_path,
+        {
+            **AGREEMENT,
+            "conventions/pick/odd.play": convention,
+            "strategies/t/a.play": "strategy t\nplays pick\ndef mine  hand\non any\n  play card else\n",
+        },
+    )
+    with pytest.raises(SourceError, match=error):
+        resolve(src, "t")
+
+
+def test_a_child_plays_its_parents_agreements_in_the_rules_it_inherits(tmp_path):
+    src = _write(
+        tmp_path,
+        {
+            **AGREEMENT,
+            "strategies/parent/a.play": "strategy parent\nplays pick\non any\n  play card else\n",
+            "strategies/child/a.play": "strategy child\n  extends parent\n",
+        },
+    )
+    child = resolve(src, "child", {"pick": "high"})
+    assert child.plays == {"pick": "high"}
+    assert child.situations[0].rules[0].cards["pick"] == "highest"
+
+
+def test_a_childs_def_means_the_new_thing_in_inherited_rules(tmp_path):
+    src = _write(
+        tmp_path,
+        {
+            "strategies/parent/a.play": "strategy parent\ndef card  highest legal\n"
+            "on any\n  play card else\n",
+            "strategies/child/a.play": "strategy child\n  extends parent\ndef card  lowest legal\n",
+        },
+    )
+    assert resolve(src, "child").situations[0].rules[0].cards["pick"] == "lowest"
 
 
 def test_extends_cycle_is_an_error(tmp_path):
@@ -529,6 +653,7 @@ on any
   play 2nd highest legal in longest when opponents-winning, any (unseen honours), trick <= 8
   play legal minimizing rank it * 2 - count (hand heading 2) + tricks-left when any (legal winning)
   play highest legal in shortest-side when tricks-for-them > 2
+  play legal in suit-of (earliest led-by partner) when rank (latest discarded-by lho) >= 7, any (2nd latest played-by me)
   play lowest legal else
 """
     s = strategy(src)
@@ -559,7 +684,7 @@ def test_grammar_knows_exactly_the_language():
 
     repo = json.loads(GRAMMAR.read_text())["repository"]
     assert _words(repo["situations"]) == set(CLAUSES)
-    assert _words(repo["sets"]) == {*facts.SETS, "possible", "it"}
+    assert _words(repo["sets"]) == {*facts.SETS, *facts.SEAT_SETS, "it"}
     assert _words(repo["filters"]) == {
         *facts.PLAIN_FILTERS,
         *facts.SUIT_FILTERS,
@@ -597,6 +722,7 @@ def test_build_skips_when_nothing_changed(tmp_path, capsys):
     src, out = tmp_path / "strategies", tmp_path / "out"
     for sid in ("random", "basic"):
         shutil.copytree(STRATEGIES / sid, src / sid)
+    shutil.copytree(STRATEGIES.parent / "conventions", tmp_path / "conventions")
 
     def build(*extra: str) -> str:
         assert main(["--src", str(src), "build", "--out", str(out), *extra]) == 0
@@ -604,9 +730,12 @@ def test_build_skips_when_nothing_changed(tmp_path, capsys):
 
     assert "up to date" not in build()
     assert "up to date" in build()
-    # A changed strategy, a missing output, or --rebuild: built again.
+    # A changed strategy or convention, a missing output, or --rebuild: built again.
     play = src / "basic" / "00-strategy.play"
     play.write_text(play.read_text() + "\n# a comment\n")
+    assert "up to date" not in build()
+    signals = tmp_path / "conventions" / "signals" / "standard.play"
+    signals.write_text(signals.read_text() + "\n# a comment\n")
     assert "up to date" not in build()
     (out / "ts" / "basic.ts").unlink()
     assert "up to date" not in build()

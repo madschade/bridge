@@ -137,6 +137,30 @@ SETS: dict[str, Callable[[View], set[str]]] = {
 }
 
 
+def _discards(view: View, seat: str) -> set[str]:
+    out = set()
+    for t in (*view.tricks, view.current):
+        for i, c in enumerate(t.cards[1:], start=1):
+            if t.seat_of(i) == seat and suit(c) not in (t.led, view.trump):
+                out.add(c)
+    return out
+
+
+#: Sets of cards that belong to one seat: `played-by partner`.
+SEAT_SETS: dict[str, Callable[[View, str], set[str]]] = {
+    # Its hand if the view shows it, otherwise the unseen cards of every suit
+    # it has not shown out of.
+    "possible": could_hold,
+    "played-by": lambda v, seat: {c for s, c in v.played() if s == seat},
+    # The cards it played first to a trick.
+    "led-by": lambda v, seat: {
+        t.cards[0] for t in (*v.tricks, v.current) if t.cards and t.leader == seat
+    },
+    # The cards it played to a trick of another suit, other than trumps.
+    "discarded-by": _discards,
+}
+
+
 def heading(cards: set[str], n: int) -> set[str]:
     """The cards that head a run of at least `n` consecutive ranks in `cards`."""
     out = set()
@@ -184,13 +208,23 @@ def below(cards: set[str], other: set[str]) -> set[str]:
     return {c for c in cards if all(rank(d) > rank(c) for d in other if suit(d) == suit(c))}
 
 
-def picked(cards: set[str], which: str, n: int) -> set[str]:
-    """The `n`th highest or lowest card, ranked by rank and then suit."""
-    order = sorted(cards, key=lambda c: (rank(c), SUITS.index(suit(c))), reverse=which == "highest")
+def picked(view: View, cards: set[str], which: str, n: int) -> set[str]:
+    """The `n`th highest or lowest card, ranked by rank and then suit; or the
+    `n`th earliest or latest played, of those that have been played."""
+    if which in ("earliest", "latest"):
+        order = [c for _, c in view.played() if c in cards]
+        if which == "latest":
+            order.reverse()
+    else:
+        order = sorted(
+            cards, key=lambda c: (rank(c), SUITS.index(suit(c))), reverse=which == "highest"
+        )
     return {order[n - 1]} if len(order) >= n else set()
 
 
-PICKS = ("highest", "lowest")
+#: Picks by rank, which keep a card from any set that holds one.
+RANKED_PICKS = ("highest", "lowest")
+PICKS = (*RANKED_PICKS, "earliest", "latest")
 
 
 # --- suits -------------------------------------------------------------------
@@ -233,7 +267,8 @@ def _ours(view: View, seat: str) -> bool:
 
 
 def tricks_for(view: View, us: bool) -> int:
-    return sum(1 for t in view.tricks if _ours(view, t.winner(view.trump)[0]) == us)
+    declaring = side(view.player) == side(view.contract.declarer)
+    return view.declarer_tricks if declaring == us else view.defender_tricks
 
 
 NUMBERS: dict[str, Callable[[View], int]] = {

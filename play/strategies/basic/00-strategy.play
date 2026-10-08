@@ -3,6 +3,9 @@ strategy basic
   summary Textbook play from what a player at the table can see: lead from
           sequences and long suits, cash sure winners, second hand low, third
           hand high, cover an honour with an honour, win as cheaply as possible.
+          Defenders signal by their agreements, asking for a suit when they
+          discard and saying whether they like partner's lead, and lead what
+          partner asks for or partner's own suit.
   visibility seat
 
 # --- shorthands --------------------------------------------------------------
@@ -17,27 +20,89 @@ def void         no hand in led
 # A low card from a side suit, to throw when void rather than ruff.
 def discard      lowest legal not-in trumps
 
+# Holding none of the suit led, and not winning the trick: a free card, to
+# throw away or to signal with.
+def discarding   void, not contest
+
+# --- partnership agreements --------------------------------------------------
+#
+# Which card a lead or a signal is, partners agree between them. The rules below
+# decide when to lead, signal, and act on partner's signals, in whatever
+# conventions the partnership plays.
+
+plays leads, signals
+
+# Our cards in the suit partner's discard asked for.
+def asked-suit     hand in suit-of partners-ask
+
+# Partner's first lead, and our cards in its suit.
+def partners-lead  earliest led-by partner
+def partners-suit  hand in suit-of partners-lead
+
+# Our cards in the suit we led first.
+def my-suit        hand in suit-of (earliest led-by me)
+
 # --- leads -------------------------------------------------------------------
 
 on opening-lead
-  play highest hand heading 3 honours
+  play sequence-lead
     why Top of a solid sequence.
-  play 4th highest hand in longest-side when count hand in longest-side >= 4
-    why Fourth best from the longest side suit.
+  play long-suit-lead
+    why Lead our longest side suit.
   play lowest hand in longest-side
     why Low from the longest side suit.
   play lowest legal else
     why Nothing better to do: play low.
 
+on defender, leading
+  play highest hand masters
+    why Cash a sure winner.
+  play highest asked-suit when partner-asked, count asked-suit <= 2
+    why Lead the suit partner's discard asked for: top of two.
+  play lowest asked-suit when partner-asked
+    why Lead the suit partner's discard asked for: low from three or more.
+  play highest partners-suit when count partners-suit <= 2
+    why Return partner's suit: top of two.
+  play lowest partners-suit
+    why Return partner's suit: low from three or more.
+  play lowest my-suit when partner-likes
+    why Partner asked for more of our suit.
+
 on leading
   play highest hand masters
     why Cash a sure winner.
-  play highest hand heading 3 honours
+  play sequence-lead
     why Top of a solid sequence.
   play lowest legal else
     why Nothing better to do: play low.
 
 # --- following ---------------------------------------------------------------
+
+# Defenders signal when they can, and otherwise play as anyone would.
+
+on defender, second-hand
+  play asking-discard when void, can-ask
+    why Discard to ask partner for this suit.
+  play plain-discard when void
+    why Not following: a discard that asks for nothing.
+
+on defender, third-hand
+  play encouraging-card when not contest, any hand in led honours, can-encourage
+    why Partner's lead is not ours to win, and we hold an honour in it: ask
+        partner to go on.
+  play discouraging-card when not contest, no hand in led honours
+    why Partner's lead is not ours to win, and we hold no honour in it: ask
+        partner to switch.
+  play asking-discard when discarding, can-ask
+    why Discard to ask partner for this suit.
+  play plain-discard when discarding
+    why Not following: a discard that asks for nothing.
+
+on defender, fourth-hand
+  play asking-discard when discarding, can-ask
+    why Discard to ask partner for this suit.
+  play plain-discard when discarding
+    why Not following: a discard that asks for nothing.
 
 on second-hand
   play lowest legal in led winning when contest, any led-card honours
