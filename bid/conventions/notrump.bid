@@ -31,10 +31,11 @@ block nt1-responses
 
   2H   hcp 0+, S 5+, S>=H   priority 4   @jacoby-transfer
     shows five+ spades, at least as long as hearts
-    why   The spade transfer. Same logic as 2D: opener relays to 2S and plays
-          the hand. With five-five, transfer to spades — the higher suit keeps
-          3NT available if the fit turns out to be only eight cards.
-    instruction Bid 2H with five+ spades regardless of strength; opener relays to 2S.
+    why   A transfer: opener must bid 2S, so the notrump hand declares and
+          stays hidden from the defence. It works at any strength: pass 2S
+          when weak, or bid on to invite or force. With five of each major,
+          transfer to spades; with game values, bid 3H next to show hearts.
+    instruction Bid 2H with five+ spades at any strength; opener must bid 2S.
     asking transfer-s
     sets transfer-s
 

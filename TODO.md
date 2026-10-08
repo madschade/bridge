@@ -84,3 +84,18 @@ game force, and three-card limit raises through 1NT.
 - **Scoring.** The table reports tricks; add the duplicate score of the result.
 - **A second runtime**, in the app's language once that is chosen, checked with
   `playc conform`'s cases.
+
+## sim — the simulator
+
+- **Bid from the rules, not the export.** The export holds only auctions a
+  system produces by itself, so in a match between two systems a side passes
+  whenever the other makes a call its own system never makes (`bridgesim
+  compare` counts these). A runtime that evaluates the compiled situations
+  against any auction's state would always find a rule: an opponent's call its
+  system does not make would show nothing, and a hand no rule covers at a
+  position the compiler never proved would still pass. The graph would then be
+  one export among several, as `playc` writes JSON and TypeScript.
+- **Strategies per seat.** A team plays one strategy in both seats; nothing
+  stops the two partners playing differently.
+- **Batches across processes.** Boards are independent and seeded, so they can
+  run in parallel with a bidder opened per process.

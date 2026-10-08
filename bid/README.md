@@ -416,6 +416,32 @@ and beside them `systems.json`: one `{"id", "name", "summary"}` per system, so a
 consumer can list the systems without reading a graph. It is written only when
 every system exported, so it never names a system whose export failed.
 
+### Bidding a hand
+
+`bidc.bidder` reads an export and bids dealt hands from it:
+
+```python
+from bidc.bidder import Bidder
+
+with Bidder("out/sayc") as sayc:  # the directory holding bids.db
+    c = sayc.choose(
+        ["SA", "SK", "SQ", "S3", "S2", "HA", "HK", "H2", "D4", "D3", "D2", "C3", "C2"], ["P"]
+    )
+    c.call, c.why  # "1S", and the rule's reason
+```
+
+A card is suit then rank (`SA`, `HT`, `C2`); the auction is the calls so far,
+as path segments. `choose` takes the highest-priority call at the position
+whose `when` the hand satisfies, the resolution described above. Leading passes
+are dropped before the lookup, since the export starts every auction at its
+first bid.
+
+The export holds only auctions the system produces, so an auction outside it,
+such as one where the opponents play another system, has no rule. `choose`
+passes there and returns `found` false, with the `path` it looked up. The
+bidder reads `bids.db` a position at a time and caches what it has read, so it
+loads nothing up front.
+
 ## The soundness invariant
 
 **Every rule must mean the same thing at compile time and at run time.**
@@ -503,6 +529,7 @@ bid/
 │   ├── decl.py            declarations and rules
 │   ├── expand.py          forward closure, dispatch, sharing, the proofs
 │   ├── emit.py            graph.json / bids.json / bids.db
+│   ├── bidder.py          bids dealt hands from an export
 │   ├── parallel.py        the compile across worker processes, split by size
 │   ├── conform.py         a system checked against its specification
 │   └── cli.py             check / build / export / explain / conform / stats / editor

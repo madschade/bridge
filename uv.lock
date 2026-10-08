@@ -6,6 +6,7 @@ requires-python = ">=3.12"
 members = [
     "bidc",
     "bridge",
+    "bridgesim",
     "playc",
 ]
 
@@ -20,6 +21,7 @@ version = "0.1.0"
 source = { virtual = "." }
 dependencies = [
     { name = "bidc" },
+    { name = "bridgesim" },
     { name = "playc" },
 ]
 
@@ -32,6 +34,7 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "bidc", editable = "bid" },
+    { name = "bridgesim", editable = "sim" },
     { name = "playc", editable = "play" },
 ]
 
@@ -39,6 +42,21 @@ requires-dist = [
 dev = [
     { name = "pytest", specifier = ">=8" },
     { name = "ruff", specifier = ">=0.6" },
+]
+
+[[package]]
+name = "bridgesim"
+version = "0.1.0"
+source = { editable = "sim" }
+dependencies = [
+    { name = "bidc" },
+    { name = "playc" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "bidc", editable = "bid" },
+    { name = "playc", editable = "play" },
 ]
 
 [[package]]

@@ -4,6 +4,9 @@ mod bid
 # Card-play strategies, compiler and runtime: `just play <recipe>`, e.g. `just play check`
 mod play
 
+# Bots bidding and playing against each other: `just sim <recipe>`, e.g. `just sim compare sayc/basic two-over-one/basic`
+mod sim
+
 # List every recipe, including each module's
 default:
     @just --list --list-submodules

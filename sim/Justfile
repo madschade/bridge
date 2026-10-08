@@ -1,0 +1,18 @@
+# --- develop -----------------------------------------------------------------
+
+# Export every bidding system and build every play strategy into out/, where the simulator reads them
+prepare:
+    uv run bidc export --all --to out/systems --create --yes
+    uv run playc build --out out/strategies
+
+# Duplicate match between two teams, each `system/strategy`, e.g. `just compare sayc/basic two-over-one/basic 200`
+compare a b boards="100":
+    uv run bridgesim compare {{a}} {{b}} --boards {{boards}}
+
+# Bid and play random deals, one line each, e.g. `just batch sayc/basic two-over-one/basic 20`
+batch ns ew boards="10":
+    uv run bridgesim batch {{ns}} {{ew}} --boards {{boards}}
+
+# Run the test suite
+test:
+    uv run pytest -q

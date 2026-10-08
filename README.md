@@ -4,6 +4,7 @@
 |---|---|
 | [`bid/`](./bid) | the `.bid` bidding-system language, the `bidc` compiler, and SAYC and 2/1 Game Force written in it |
 | [`play/`](./play) | the `.play` card-play strategy language, the `playc` compiler, the table, and the Python runtime |
+| [`sim/`](./sim) | `bridgesim`: bots bidding and playing deals against each other, scored at duplicate |
 
 ## Python
 
@@ -27,6 +28,7 @@ just install all cursor   # highlighting in cursor / insiders / vscodium instead
 just uninstall      # takes the same arguments
 just bid check      # any recipe in bid/Justfile, run from the repo root
 just play check     # any recipe in play/Justfile, likewise
+just sim prepare    # any recipe in sim/Justfile, likewise
 ```
 
 A new package is a directory with its own `pyproject.toml`, added to
