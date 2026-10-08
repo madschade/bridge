@@ -8,6 +8,7 @@ import sys
 from dataclasses import replace
 from pathlib import Path
 
+from . import corpus
 from .hand import run_batch
 from .library import DEFAULT_OUT, Library, Lineup, Team
 from .match import Report, TeamStats, run_matches
@@ -60,6 +61,18 @@ def _dd(t: Team, double_dummy: bool) -> Team:
 DD = "this team sees every card and plays perfectly (name it by its system alone); repeatable"
 
 
+def cmd_corpus(args) -> int:
+    def progress(done: int, total: int) -> None:
+        print(f"\r{done}/{total} boards solved", end="", file=sys.stderr, flush=True)
+
+    added = corpus.build(args.boards, args.seed, args.first, args.path, progress)
+    if added:
+        print(file=sys.stderr)
+    with corpus.Corpus(args.path) as c:
+        print(f"added {added} board(s); {args.path} holds {len(c)}")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="bridgesim", description=__doc__)
     ap.add_argument("--out", type=Path, default=DEFAULT_OUT, help="where `just prepare` wrote")
@@ -85,6 +98,13 @@ def main(argv: list[str] | None = None) -> int:
     c.add_argument("--json", action="store_true", help="the report as JSON")
     c.add_argument("--progress", action="store_true", help="count boards on stderr")
     c.set_defaults(fn=cmd_compare)
+
+    k = sub.add_parser("corpus", help="add deals and their double-dummy tables to the corpus")
+    k.add_argument("--boards", type=int, default=10000)
+    k.add_argument("--seed", type=int, default=1)
+    k.add_argument("--first", type=int, default=1, help="the first board to add")
+    k.add_argument("--path", type=Path, default=corpus.DEFAULT_PATH)
+    k.set_defaults(fn=cmd_corpus)
 
     args = ap.parse_args(argv)
     try:

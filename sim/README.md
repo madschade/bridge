@@ -137,6 +137,12 @@ For each team, a `Report` gives:
 `report.boards` counts the boards, and `report.summary()` is the text the
 command line prints.
 
+## The corpus
+
+`bridgesim.corpus` builds and reads `data/deals.db`, the simulator's deals with
+their double-dummy tables (`just corpus 100000`); [`data/`](../data) describes
+it.
+
 ## Scoring
 
 `bridgesim.scoring` holds the duplicate score of a result, the IMP scale, and
