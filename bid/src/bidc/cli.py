@@ -9,9 +9,11 @@ import sys
 from pathlib import Path
 
 from .decl import Program, parse_program
-from .emit import OPPONENT, SYSTEM, fmt_bytes, write_all
+from .emit import OPPONENT, SYSTEM, FlatRows, fmt_bytes, write_all
 from .expand import Expander, Graph
 from .lines import Node, SourceError, read_file
+from .web import FILES as WEB_FILES
+from .web import write_web
 
 ROOT = Path(__file__).resolve().parents[2]
 #: One directory per bidding system, `systems/<id>/*.bid`, each compiled to its
@@ -26,7 +28,7 @@ RED, YEL, DIM, BOLD, OFF = "\033[31m", "\033[33m", "\033[2m", "\033[1m", "\033[0
 SYSTEMS_INDEX = "systems.json"
 
 #: What `export` writes. Used to warn before overwriting a consumer's directory.
-EXPORTED_FILES = frozenset({"bids.json", "bids.db", "graph.json", SYSTEMS_INDEX})
+EXPORTED_FILES = frozenset({"bids.json", "bids.db", "graph.json", SYSTEMS_INDEX, *WEB_FILES})
 
 #: Beside an export: the fingerprint of everything it was built from. An export
 #: whose fingerprint matches, with its files in place, is up to date.
@@ -329,7 +331,8 @@ def _fingerprint(src: Path, files: list[Path], args) -> str:
     for f in sorted({f.resolve() for f in files}):
         name = f.relative_to(root) if f.is_relative_to(root) else f
         h.update(f"source {name}\n".encode() + f.read_bytes())
-    h.update(json.dumps({"db": not args.no_db, "cap": args.cap}, sort_keys=True).encode())
+    options = {"db": not args.no_db, "cap": args.cap, "web": args.web}
+    h.update(json.dumps(options, sort_keys=True).encode())
     return h.hexdigest()
 
 
@@ -343,12 +346,15 @@ def _export(src: Path, dest: Path, args) -> tuple[int, Program | None]:
     program, files = read_sources(src)
     fingerprint = _fingerprint(src, files, args)
     marker = dest / FINGERPRINT
-    wanted = ["bids.json", "graph.json", *([] if args.no_db else ["bids.db"])]
+    if args.web:
+        wanted = sorted(WEB_FILES)
+    else:
+        wanted = ["bids.json", "graph.json", *([] if args.no_db else ["bids.db"])]
     if (
         not args.rebuild
         and marker.is_file()
         and marker.read_text().strip() == fingerprint
-        and all((dest / name).is_file() for name in wanted)
+        and all((dest / name).exists() for name in wanted)
     ):
         print(
             f"{program.system_id}: up to date in {dest} (sources and compiler unchanged); "
@@ -363,6 +369,18 @@ def _export(src: Path, dest: Path, args) -> tuple[int, Program | None]:
         return code, None
 
     marker.unlink(missing_ok=True)
+    if args.web:
+        web = write_web(FlatRows(graph, args.cap), dest, f"bidc:{fingerprint}")
+        if code == 0:
+            marker.write_text(fingerprint + "\n")
+        print(f"\nexported {program.system_id} to {dest} (web)")
+        print(f"  meanings.json  {fmt_bytes(web.bytes_meanings)}  {web.meanings} meanings")
+        print(
+            f"  nodes/         {fmt_bytes(web.bytes_nodes)}  {web.shards} files, {web.nodes} nodes"
+        )
+        print(f"  version        {web.version}")
+        return code, program
+
     stats = write_all(graph, program, dest, flat=True, db=not args.no_db, cap=args.cap)
     if code == 0:
         marker.write_text(fingerprint + "\n")
@@ -683,6 +701,11 @@ def main(argv: list[str] | None = None) -> int:
         "--all", action="store_true", help="every system, each into <dir>/<id>/, plus systems.json"
     )
     x.add_argument("--no-db", action="store_true", help="skip the SQLite mirror")
+    x.add_argument(
+        "--web",
+        action="store_true",
+        help="write the static-site format (index.json, meanings.json, nodes/) instead",
+    )
     x.add_argument("--cap", type=int, default=None, help="max flat rows (default: no cap)")
     x.add_argument("--create", action="store_true", help="create the directory")
     x.add_argument("-y", "--yes", action="store_true", help="overwrite existing files")

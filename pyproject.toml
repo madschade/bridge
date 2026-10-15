@@ -8,6 +8,8 @@ dependencies = ["bidc", "playc", "bridgesim"]
 
 [tool.uv]
 package = false
+# Only package versions published at least 7 days ago.
+exclude-newer = "7 days"
 # `dds3`, the double-dummy solver, is not on PyPI: `just sim dds` builds its
 # wheel from a checkout of github.com/dds-bridge/dds beside this repo's owner
 # directory, and uv installs it from there by name.

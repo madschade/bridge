@@ -103,3 +103,29 @@ def test_an_export_forced_through_errors_is_never_current(tmp_path):
     assert export(src, "--to", str(out), "--create", "--force") != 0
     assert (out / "bids.json").is_file()
     assert not (out / ".bidc-fingerprint").exists()
+
+
+def test_web_writes_only_the_static_site_format(tmp_path):
+    out = tmp_path / "out"
+    assert export(systems(tmp_path, "mini"), "--all", "--web", "--to", str(out), "--create") == 0
+    assert sorted(p.name for p in (out / "mini").iterdir()) == [
+        ".bidc-fingerprint",
+        "index.json",
+        "meanings.json",
+        "nodes",
+    ]
+    index = json.loads((out / "mini" / "index.json").read_text())
+    assert index["nodes"] == 2
+    assert index["source"].startswith("bidc:")
+    assert [s["id"] for s in json.loads((out / "systems.json").read_text())] == ["mini"]
+
+
+def test_web_is_up_to_date_until_the_format_changes(tmp_path, capsys):
+    src, out = systems(tmp_path, "mini"), tmp_path / "out"
+    assert export(src, "--web", "--to", str(out), "--create") == 0
+    capsys.readouterr()
+    assert export(src, "--web", "--to", str(out), "--yes") == 0
+    assert "up to date" in capsys.readouterr().out
+    assert export(src, "--to", str(out), "--yes") == 0
+    assert "up to date" not in capsys.readouterr().out
+    assert (out / "bids.json").is_file()

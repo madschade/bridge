@@ -417,6 +417,13 @@ and beside them `systems.json`: one `{"id", "name", "summary"}` per system, so a
 consumer can list the systems without reading a graph. It is written only when
 every system exported, so it never names a system whose export failed.
 
+`--web` writes the format a website fetches instead of `bids.json`, `bids.db`
+and `graph.json`: `meanings.json`, each distinct row once; `nodes/<k>.json`, the
+tree in shards of 1,024 nodes, each node `[meaning, ...children]`; and
+`index.json`, the roots, node count, shard size and a `version` hashed from the
+content, for the pages to fetch the other files with `?v=<version>` so a browser
+never mixes two exports. `bidc/web.py` describes the layout.
+
 ### Bidding a hand
 
 `bidc.bidder` reads an export and bids dealt hands from it:
@@ -530,6 +537,7 @@ bid/
 │   ├── decl.py            declarations and rules
 │   ├── expand.py          forward closure, dispatch, sharing, the proofs
 │   ├── emit.py            graph.json / bids.json / bids.db
+│   ├── web.py             the static-site format (`export --web`)
 │   ├── bidder.py          bids dealt hands from an export
 │   ├── parallel.py        the compile across worker processes, split by size
 │   ├── conform.py         a system checked against its specification
