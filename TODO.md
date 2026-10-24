@@ -10,20 +10,10 @@ Checked against the ACBL Standard Yellow Card booklet (rev. April 2003 —
 read it online: https://www.bridgehands.com/Conventions/SAYC_System_Notes.pdf).
 
 **Still differs from the booklet:** the booklet's agreements are checked by
-`bidc conform` against `bid/systems/sayc/conformance/` (91 cases). Deliberate
+`bidc conform` against `bid/systems/sayc/conformance/`. Deliberate
 deviations are recorded there as `known` cases, with the reason, and the run
 fails if one starts passing; today there are none. Add a case before changing
 an agreement.
-
-Not SAYC, so deliberately absent: doubles of their artificial bids, lead-directing
-or takeout (Stayman, transfers, a 2♦ waiting bid). The defender passes there. The
-one exception is a strong 2♣: a double of it is lead-directing (five+ clubs,
-8+ HCP), because the booklet says how the 2♣ side answers a double, and a
-conformance case holds it to that.
-
-Accepted simplifications, stated in the source and the README rather than
-hidden: third/fourth-seat openings use first-seat rules; a passed hand's calls
-keep their unpassed meanings.
 
 ## How to read the gap report
 
@@ -47,7 +37,7 @@ generates ends, within the 40-call safety limit, with 0 errors and 0 warnings.
 ## bid — the SAYC system
 
 Every position has a rule, and every agreement the booklet states is checked
-(`bidc conform`, 91 cases). What remains is not a known misstatement:
+(`bidc conform`). What remains is not a known misstatement:
 
 - **Third and fourth seat** open on first-seat rules, and **a passed hand's
   calls** keep their unpassed meanings. The booklet leaves both to judgement
@@ -95,7 +85,7 @@ game force, and three-card limit raises through 1NT.
 - **Sampling with voids is not exactly uniform.** `sample_deal` deals each card
   in proportion to the room a seat has left, which is uniform only when no seat
   has shown out. Weight by the number of completions, or reject.
-- **Scoring.** The table reports tricks; add the duplicate score of the result.
+- **Scoring.** `playc play` reports tricks; add the duplicate score of the result.
 - **A second runtime**, in the app's language once that is chosen, checked with
   `playc conform`'s cases.
 
@@ -111,5 +101,3 @@ game force, and three-card limit raises through 1NT.
   one export among several, as `playc` writes JSON and TypeScript.
 - **Strategies per seat.** A team plays one strategy in both seats; nothing
   stops the two partners playing differently.
-- **Batches across processes.** Boards are independent and seeded, so they can
-  run in parallel with a bidder opened per process.

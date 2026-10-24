@@ -40,6 +40,7 @@ Proof obligations, all exact over the 21,280 hand classes:
 
 from __future__ import annotations
 
+import collections
 import hashlib
 from dataclasses import dataclass, field, replace
 
@@ -342,7 +343,6 @@ class Expander:
 
     def _gap_report(self) -> str:
         """The authoring queue: which situations are missing, worst first."""
-        import collections
 
         groups: dict[str, list[str]] = collections.defaultdict(list)
         for sig, path in self.unfinished:

@@ -448,6 +448,24 @@ class Matcher:
                 return self._they_forcing()
             case ["they-not-forcing"]:
                 return not self._they_forcing()
+            # Their last bid asks partner a question (Stayman, a transfer), so its
+            # strain is not a suit they hold. `as` binds that strain: the suit a
+            # lead-directing double names.
+            case ["they-asking"]:
+                return self.st.askings[1 - self.st.seat % 2] is not None
+            case ["they-asking", "as", var]:
+                if self.st.askings[1 - self.st.seat % 2] is None:
+                    return False
+                other = 1 - self.st.seat % 2
+                last = next(
+                    (
+                        c
+                        for i, c in reversed(list(enumerate(self.st.auction.calls)))
+                        if i % 2 == other and c.is_bid
+                    ),
+                    None,
+                )
+                return last is not None and last.strain != "N" and self._bind(var, last.strain)
             case ["asking", name]:
                 return self.st.asking == name
             case ["asking"]:

@@ -6,6 +6,7 @@ and call pattern are parsed.
 
 from __future__ import annotations
 
+import difflib
 from dataclasses import dataclass, field
 
 from .calls import SUIT_NAME, SUIT_SYMBOL
@@ -242,7 +243,6 @@ def _flatten(nodes: list[Node]) -> list[Node]:
 
 
 def _closest(name: str, pool) -> str | None:
-    import difflib
 
     m = difflib.get_close_matches(name, list(pool), n=1, cutoff=0.6)
     return m[0] if m else None
@@ -552,7 +552,7 @@ def _parse_decl(node: Node, program: Program) -> None:
     head, rest = node.head, node.rest
     match head:
         case "import":
-            # Read by the loader (`cli.read_sources`), which adds each module's
+            # Read by the loader (`sources.read_sources`), which adds each module's
             # declarations to the program.
             pass
 

@@ -18,8 +18,14 @@ import sqlite3
 import pytest
 
 from bidc.calls import Auction, parse_call, parse_path
-from bidc.emit import emit_flat, emit_graph, parent_of, write_db, write_json_lines
-from bidc.expand import OPPONENT
+from bidc.cli import path_totals
+from bidc.constraints import Constraint, Range, Term
+from bidc.emit import emit_flat, emit_graph, parent_of, write_all, write_db, write_json_lines
+from bidc.expand import OPPONENT, Expander, compile_program
+from bidc.parallel import compile_parallel
+from bidc.sources import read_sources
+
+from .conftest import MINI
 
 #: Exactly the fields a `bids.json` row may carry. Anything else would be a
 #: change to the output format.
@@ -282,7 +288,6 @@ def test_seat_is_derivable_so_it_is_not_stored(rows, compiled):
 def test_no_row_promises_something_unsatisfiable(rows):
     """Every emitted rule must admit at least one hand, or the node is
     unreachable and should never have been written."""
-    from bidc.constraints import Constraint, Range, Term
 
     def rebuild(when: dict) -> Constraint:
         term = Term()
@@ -494,7 +499,6 @@ def test_rebuilding_the_db_clears_the_previous_one(tmp_path, rows):
 def test_compilation_is_deterministic(tmp_path, program):
     """Byte-identical output across runs, so a diff in the artifact always means
     a change in the source."""
-    from bidc.expand import compile_program
 
     first = emit_graph(compile_program(program), program)
     second = emit_graph(compile_program(program), program)
@@ -525,7 +529,6 @@ def test_the_completeness_figures_agree_with_the_flat_expansion(compiled, rows):
     looks plausible. The flat file is the naive expansion, so it cannot make that
     mistake — it can only be cut short by a cap, which is asserted separately.
     """
-    from bidc.cli import path_totals
 
     kids: dict[str, int] = {}
     for r in rows:
@@ -575,11 +578,6 @@ def test_parallel_compilation_emits_the_same_auctions_as_one_process():
     the same rows in `bids.json` and the same gaps. Node counts may differ —
     subtrees shared between openings are compiled once per worker — but every
     auction, and what each call means, must not."""
-    from bidc.cli import read_sources
-    from bidc.expand import Expander
-    from bidc.parallel import compile_parallel
-
-    from .conftest import MINI
 
     program, _ = read_sources(MINI)
     serial = Expander(program)
@@ -597,11 +595,6 @@ def test_parallel_compilation_emits_the_same_auctions_as_one_process():
 def test_parallel_with_delegation_matches_serial():
     """A tiny budget makes jobs hand most positions on to further jobs; the
     merged graph must still be the single-process one, node for node."""
-    from bidc.cli import read_sources
-    from bidc.expand import Expander
-    from bidc.parallel import compile_parallel
-
-    from .conftest import MINI
 
     program, _ = read_sources(MINI)
     serial = Expander(program)
@@ -620,9 +613,6 @@ def test_parallel_with_delegation_matches_serial():
 def test_streamed_artifacts_match_the_in_memory_documents(compiled, program, rows, tmp_path):
     """`write_all` writes each file as it walks the graph; what it writes must be
     exactly the documents `emit_graph` and `emit_flat` build in memory."""
-    import json
-
-    from bidc.emit import write_all
 
     stats = write_all(compiled, program, tmp_path)
     assert json.loads((tmp_path / "graph.json").read_text()) == emit_graph(compiled, program)
@@ -634,9 +624,6 @@ def test_streamed_artifacts_match_the_in_memory_documents(compiled, program, row
 
 
 def test_a_capped_stream_reports_where_it_stopped(compiled, program, rows, tmp_path):
-    import json
-
-    from bidc.emit import write_all
 
     stats = write_all(compiled, program, tmp_path, cap=5)
     assert stats.flat_rows == 5 and stats.flat_truncated_at == 5

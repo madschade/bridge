@@ -472,7 +472,7 @@ on responder, our-calls 2, partner-opened 2C, fit as F, not-forcing, below-game,
 # --- responder facing a forcing call at the third turn in a 2C auction -----
 # Opener cannot be left to play a partscore with 22, so opener's rebids here are
 # forcing and we have to speak.
-# TODO: slam bidding beyond game in a 2C auction.
+# TODO: responder's slam tries below game in a 2C auction.
 
 on responder, our-calls 2, partner-opened 2C, fit as F, forcing, no-intervening-bid
   cover
@@ -480,8 +480,7 @@ on responder, our-calls 2, partner-opened 2C, fit as F, forcing, no-intervening-
   4{F}   priority -1   else
     shows a willingness to play game in the agreed strain
     why   The partnership is past choosing whether to be in game; opener's forcing
-          rebid only asked where. Beyond this, slam bidding takes over, and this
-          system does not describe it.
+          rebid only asked where. From game, opener can still look for slam.
 
 on responder, our-calls 2, partner-opened 2C, no-fit, forcing, no-intervening-bid
   cover

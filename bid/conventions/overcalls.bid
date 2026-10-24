@@ -198,7 +198,7 @@ on overcaller, they-opened 2C, our-calls-since-opening 0, contested
     shows no long suit to name
     why   They have the strength; without a long suit there is nothing to say.
 
-on overcaller, they-opened notrump, our-calls-since-opening 0, contested
+on overcaller, they-opened notrump, our-calls-since-opening 0, not they-asking, contested
   cover
 
   X   hcp 15+   priority 20
@@ -218,6 +218,27 @@ on overcaller, they-opened notrump, our-calls-since-opening 0, contested
     why   Their opening showed 15-17 of the 40 points and a balanced hand, so our
           side rarely has the values to compete. Entering on a bad hand against a
           partnership that knows its own strength is how numbers get written down.
+
+# Over their artificial answer to the notrump opening (Stayman, a transfer): the
+# bid says nothing about the suit it names, so a double of it is lead-directing,
+# not penalty. A natural overcall says what it would over the opening.
+on overcaller, they-opened notrump, our-calls-since-opening 0, they-asking as A, contested
+  cover
+
+  use nt-overcall(S, one=28, two=24)
+  use nt-overcall(H, one=27, two=23)
+  use nt-overcall(D, one=26, two=22)
+  use nt-overcall(C, one=25, two=21)
+
+  X   {A} 5+, hcp 8+   priority 20
+    alias X (lead-directing)
+    shows five+ {A:name}; 8+ HCP; a {A:name} lead wanted
+    why   Their bid asks partner a question and says nothing about {A:name}, so
+          the double is free to: it asks partner to lead one.
+
+  pass   priority -1   else
+    shows nothing to say over their notrump auction
+    why   They have the strength and are still finding their contract.
 
 # Overcalling a notrump opening needs a better suit than overcalling a suit bid:
 # the opponents are balanced, so our side's tricks have to come from length rather

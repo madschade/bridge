@@ -56,7 +56,8 @@ from .expand import Expander, Graph
 from .expr import Env, parse_constraint
 from .hands import shape_hcp_mask, witnesses
 from .lines import Loc, SourceError
-from .state import Force, State
+from .sources import read_sources
+from .state import Force, State, initial
 
 FORCES = {
     # An ask (Stayman, Blackwood, a feature ask) obliges partner to answer: it
@@ -178,7 +179,6 @@ def _compile_to(program, segs: tuple[str, ...]) -> tuple[Graph, State | None, Ex
     st = seen.get("st")
     if st is None and not segs:
         # The opening position is the root: no `_expand` call reaches it.
-        from .state import initial
 
         st = initial()
     return ex.graph, st, ex
@@ -325,7 +325,6 @@ def _effective(pos: Position) -> dict[str, int]:
 
 def run_system(system_dir: Path) -> list[Outcome]:
     """Run every case a system carries."""
-    from .cli import read_sources
 
     program, _ = read_sources(system_dir)
     runner = Runner(program)

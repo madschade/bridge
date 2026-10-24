@@ -10,12 +10,15 @@ from __future__ import annotations
 import pytest
 
 from bidc.calls import DOUBLE, PASS, REDOUBLE, Auction, Call, parse_path
-from bidc.constraints import Constraint
-from bidc.decl import parse_program
-from bidc.expand import compile_program
+from bidc.constraints import Constraint, Range, Term
+from bidc.decl import CallRule, parse_program
+from bidc.emit import emit_flat
+from bidc.expand import Expander, compile_program, if_vocabulary
 from bidc.expr import Env, parse_constraint
-from bidc.hands import HandClass, n_classes, n_shapes
+from bidc.hands import Bounds, HandClass, bounds, class_index, n_classes, n_shapes, universe
 from bidc.lines import SourceError, read_nodes
+from bidc.situation import _ROLES, Matcher, parse_guard, vocabulary
+from bidc.state import Force, State, initial
 
 
 def compile_src(src: str):
@@ -24,7 +27,6 @@ def compile_src(src: str):
 
 def compile_with_expander(src: str):
     """The graph plus the expander, for assertions about recorded gaps."""
-    from bidc.expand import Expander
 
     ex = Expander(parse_program([read_nodes(src, "t.bid")]))
     ex.run()
@@ -42,7 +44,6 @@ def test_universe_size():
 
 def test_universe_holds_only_real_hands():
     """Every class has some deal behind it, and nothing a deal can be is missing."""
-    from bidc.hands import universe
 
     seen = set(universe())
     # 13 clubs hold at most the four top honours.
@@ -69,7 +70,6 @@ def test_aces_and_kings_are_conditions():
 
 def test_team_aces_reads_partners_answer():
     """Opposite "none or all four", holding an ace means partner has none."""
-    from bidc.hands import bounds
 
     answer = bounds(parse_constraint("aces 0 | aces 4", Env(defs={})).mask())
     assert answer.aces == (0, 4)
@@ -85,7 +85,6 @@ def test_team_aces_knows_what_the_deck_leaves():
     jacks leave partner too little for 15 without aces knows partner has all
     four. A hand the deck cannot deal opposite the answer goes whichever way
     keeps the bound simplest."""
-    from bidc.hands import bounds
 
     nt = bounds(parse_constraint("hcp 15-17, aces 0 | hcp 15-17, aces 4", Env(defs={})).mask())
     env = Env(defs={}, partner=nt)
@@ -183,7 +182,6 @@ def test_notes_are_transparent_to_proofs():
 def test_cached_masks_agree_with_evaluating_every_hand():
     """`Constraint.mask` intersects cached per-atom masks rather than testing each
     hand class; it must yield exactly the set `Term.holds` defines."""
-    from bidc.hands import universe
 
     for src in (
         "hcp 15-17, short 2+, H<=4, S<=4",
@@ -260,7 +258,6 @@ def test_prose_wraps_even_when_a_line_starts_with_a_keyword():
     partner…" stays whole. Getting this wrong shows only as a `why` that stops
     mid-clause.
     """
-    from bidc.lines import read_nodes
 
     nodes = read_nodes(
         """
@@ -284,7 +281,6 @@ open
 
 def test_prose_still_stops_at_a_real_attribute():
     """A `why` line following an inline `shows` is a new attribute, not a wrap."""
-    from bidc.lines import read_nodes
 
     nodes = read_nodes(
         """
@@ -610,8 +606,6 @@ def test_an_obligation_belongs_to_a_side_not_to_the_next_seat():
     A bid or double by the opponents is different: it changes the situation and
     releases us.
     """
-    from bidc.calls import parse_path
-    from bidc.state import Force, State
 
     # Our side forces; LHO passes. Partner is still obliged.
     st = State(auction=parse_path("1C/P/1S"))
@@ -688,7 +682,6 @@ def test_the_dag_is_smaller_than_its_path_expansion(compiled):
     """Sharing is the whole point of compiling to a DAG: a subtree reached by
     several auctions is stored once. Convergence needs genuinely equal semantic
     state, which the fixture system builds on purpose (see its overcalls)."""
-    from bidc.emit import emit_flat
 
     g = compiled
     rows, truncated = emit_flat(g)
@@ -853,7 +846,6 @@ def test_the_condition_vocabulary_is_read_off_the_matcher():
     here would just move that copy into the tests, so this asserts the
     *property* instead — every condition the matcher answers is in the list.
     """
-    from bidc.situation import _ROLES, Matcher, parse_guard, vocabulary
 
     vocab = vocabulary()
     assert set(_ROLES) <= set(vocab)
@@ -870,7 +862,6 @@ def test_the_condition_vocabulary_is_read_off_the_matcher():
 
 
 def test_not_negates_a_condition_and_refuses_to_bind():
-    from bidc.situation import Matcher, parse_guard
 
     st = _state_with_a_call()
     held = Matcher(st).match(parse_guard("uncontested")) is not None
@@ -882,7 +873,6 @@ def test_not_negates_a_condition_and_refuses_to_bind():
 def test_an_unknown_condition_is_offered_the_derived_list():
     """The diagnostic on a misspelling has to name real conditions, which is the
     whole reason the list exists."""
-    from bidc.situation import Matcher, parse_guard, vocabulary
 
     with pytest.raises(SourceError) as excinfo:
         Matcher(_state_with_a_call()).match(parse_guard("partner-oppened 1-major"))
@@ -920,7 +910,6 @@ _ARGS = {
 
 def _state_with_a_call():
     """A state one call deep, so conditions that read the auction have one."""
-    from bidc.state import initial
 
     st = initial()
     return st.after(Call.bid(1, "H"), Constraint.any(), shows_suit="H")
@@ -936,9 +925,6 @@ def test_the_cheapest_bid_in_a_strain_depends_on_rank_not_level():
     `level` alone gets it wrong: over 2H a spade raise is still 2S, because
     spades outrank hearts at the same level. That is the case this exists for.
     """
-    from bidc.decl import CallRule
-    from bidc.expand import Expander
-    from bidc.state import State
 
     ex = Expander(parse_program([]))
 
@@ -962,9 +948,6 @@ def test_the_cheapest_bid_in_a_strain_depends_on_rank_not_level():
 
 
 def test_an_unknown_strain_after_a_caret_is_an_error():
-    from bidc.decl import CallRule
-    from bidc.expand import Expander
-    from bidc.state import State
 
     ex = Expander(parse_program([]))
     st = State(auction=Auction())
@@ -977,7 +960,6 @@ def test_the_if_guard_vocabulary_is_also_read_off_its_matcher():
     """Same property as the `on` conditions: `expand._clause_value` answers a
     fixed vocabulary, and the diagnostic naming it must be derived from the match
     rather than typed out beside it."""
-    from bidc.expand import if_vocabulary
 
     vocab = if_vocabulary()
     assert {"contested", "fit", "level", "depth", "role", "flag"} <= set(vocab)
@@ -1067,7 +1049,6 @@ def test_team_metrics_need_a_position():
 def test_a_fit_belongs_to_the_side_that_agreed_it():
     """N-S agreeing spades says nothing about E-W: `fit` is read per side, like
     forcing obligations and shown suits."""
-    from bidc.state import initial
 
     st = initial().after(Call.bid(1, "S"), Constraint.any())
     st = st.after(PASS, Constraint.any())
@@ -1102,7 +1083,6 @@ def test_positions_a_guard_can_tell_apart_never_share_a_subtree():
     promise left open, the overcaller's seat after `2S` and after `2C P 2S` used
     to get the same key — so the subtree compiled for "their suit is clubs" was
     reused under a 2S opening, takeout double of clubs and all."""
-    from bidc.state import initial
 
     weak_two = initial().after(Call.bid(2, "S"), Constraint.any(), shows_suit="S")
     strong = initial().after(Call.bid(2, "C"), Constraint.any())
@@ -1137,8 +1117,6 @@ def test_a_fallback_situation_applies_only_where_nothing_specific_does():
 
 
 def test_partner_range_and_undoubled_read_the_state():
-    from bidc.situation import Matcher, parse_guard
-    from bidc.state import initial
 
     narrow = initial().after(Call.bid(1, "N"), parse_constraint("hcp 15-17", Env(defs={})))
     narrow = narrow.after(PASS, Constraint.any())
@@ -1154,7 +1132,6 @@ def test_partner_range_and_undoubled_read_the_state():
 def test_team_sp_reads_partner_in_the_unit_they_limited():
     """A raise promised support points; a rebid promised HCP. `team-sp` reads
     partner in whichever is narrower, and `-mid` is the median of that range."""
-    from bidc.hands import Bounds
 
     # Promised 10-12 support points in spades, any HCP: read as support points.
     raise_ = Bounds(
@@ -1240,8 +1217,6 @@ def test_competition_facts_track_who_acted_since_the_opponents_came_in():
     came in; `partner-acted-since-me` says whether partner has acted since this
     seat last did. Rule sets build "decide once, again only with new
     information" out of the two."""
-    from bidc.situation import Matcher, parse_guard
-    from bidc.state import initial
 
     st = initial()
     for c in ["1H", "1S", "2H", "2S"]:  # N opens, E overcalls, S raises, W raises
@@ -1260,7 +1235,6 @@ def test_competition_facts_track_who_acted_since_the_opponents_came_in():
 def test_a_game_force_lasts_until_game():
     """A later call's weaker obligation does not release a game force, nor does
     their bid; reaching game does."""
-    from bidc.state import Force, initial
 
     any_ = Constraint.any()
     st = initial().after(Call.bid(1, "C"), any_)
@@ -1279,7 +1253,6 @@ def test_support_points_in_two_suits_conjoin_without_losing_hands():
     """A hand showing support points for one suit and then another is described
     by both — conjunction must keep exactly the hands that satisfy both, not
     treat the pair as a contradiction."""
-    from bidc.constraints import Range, Term
 
     d = Constraint.of(Term(support_points=(("D", Range(10, None)),)))
     s = Constraint.of(Term(support_points=(("S", Range(14, None)),)))
@@ -1291,7 +1264,6 @@ def test_support_points_in_two_suits_conjoin_without_losing_hands():
 def test_a_bid_at_game_carries_no_force_or_invitation_below_it():
     """A one-round force or an invitation on a call that is already game invites
     nothing; a slam try above game keeps its invitation, and an ask its force."""
-    from bidc.state import Force, initial
 
     any_ = Constraint.any()
     st = initial().after(Call.bid(1, "H"), any_).after(PASS, any_)
@@ -1369,7 +1341,6 @@ def _when_holds(when: dict, hc: HandClass) -> bool:
 def test_factored_when_matches_exactly_the_same_hands(src):
     """The exported `when` is factored, not multiplied out; a consumer evaluating
     it must still admit exactly the hands the compiler proved things about."""
-    from bidc.hands import universe
 
     c = parse_constraint(src, Env(defs={}, trump="H"))
     when = c.to_json()
@@ -1398,7 +1369,6 @@ def test_independent_choices_export_separately():
 
 def test_doubletons_counts_suits_exactly_two_long():
     """`doubletons <=1` is what separates balanced from 5-4-2-2."""
-    from bidc.hands import class_index
 
     c = parse_constraint("short 2+, doubletons <=1, C<=5, D<=5, H<=5, S<=5", Env(defs={}))
 

@@ -15,10 +15,12 @@ from pathlib import Path
 
 import pytest
 
-from playc import facts, tsgen
+from playc import editor, facts, tsgen
 from playc.cards import SEATS, parse_deal, random_deal
+from playc.cli import main
 from playc.compile import Compiled, cells, check, compile_strategy, discover, resolve, to_json
 from playc.conformance import generate, verify
+from playc.editor import GRAMMAR
 from playc.engine import Contract, PlayError, Table, Trick, View, Visibility
 from playc.facts import sample_deal, situation, voids
 from playc.lang import CLAUSES, parse_strategy
@@ -680,7 +682,6 @@ def _words(rule: dict) -> set[str]:
 
 
 def test_grammar_knows_exactly_the_language():
-    from playc.editor import GRAMMAR
 
     repo = json.loads(GRAMMAR.read_text())["repository"]
     assert _words(repo["situations"]) == set(CLAUSES)
@@ -699,7 +700,6 @@ def test_grammar_knows_exactly_the_language():
 
 
 def test_editor_install_links_and_only_removes_its_own(tmp_path):
-    from playc import editor
 
     editor.install("vscode", tmp_path)
     dest = editor.target("vscode", tmp_path)
@@ -715,9 +715,6 @@ def test_editor_install_links_and_only_removes_its_own(tmp_path):
 
 
 def test_build_skips_when_nothing_changed(tmp_path, capsys):
-    import shutil
-
-    from playc.cli import main
 
     src, out = tmp_path / "strategies", tmp_path / "out"
     for sid in ("random", "basic"):

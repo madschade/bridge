@@ -5,13 +5,18 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import shutil
 import sys
 from pathlib import Path
 
-from .decl import Program, parse_program
+from .calls import parse_path
+from .conform import run_system
+from .decl import Program
 from .emit import OPPONENT, SYSTEM, FlatRows, fmt_bytes, write_all
 from .expand import Expander, Graph
-from .lines import Node, SourceError, read_file
+from .lines import SourceError
+from .parallel import compile_parallel
+from .sources import discover_systems, read_sources
 from .web import FILES as WEB_FILES
 from .web import write_web
 
@@ -41,95 +46,6 @@ def _colour(enabled: bool):
     return "", "", "", "", ""
 
 
-def discover_systems(src: Path) -> list[Path]:
-    """Every `systems/<id>/` holding at least one `.bid` file.
-
-    A single directory of `.bid` files is also accepted, so `--src` can point
-    straight at one system.
-    """
-    if not src.exists():
-        raise SourceError(None, f"no source directory at {src}")
-    if any(src.glob("*.bid")):
-        return [src]
-    found = sorted(d for d in src.iterdir() if d.is_dir() and any(d.glob("*.bid")))
-    if not found:
-        raise SourceError(
-            None,
-            f"no .bid files under {src}",
-            "expected systems/<id>/*.bid",
-        )
-    return found
-
-
-def read_sources(src_dir: Path) -> tuple[Program, list[Path]]:
-    files = sorted(src_dir.rglob("*.bid"))
-    if not files:
-        raise SourceError(None, f"no .bid files under {src_dir}")
-    forests = [read_file(f, src_dir) for f in files]
-    modules = _read_imports(forests, src_dir)
-    files += [path for path, _ in modules]
-    program = parse_program(forests + [forest for _, forest in modules])
-    # The directory name is the system's identity — `out/<id>/` is keyed off
-    # it — so a mismatch is a mistake worth catching.
-    if program.system_id != src_dir.name:
-        raise SourceError(
-            None,
-            f"{src_dir}/ declares `system {program.system_id}` but sits in a "
-            f"directory named {src_dir.name!r}",
-            "rename the directory, or change the `system` declaration to match",
-        )
-    return program, files
-
-
-def _conventions_dir(src_dir: Path) -> Path | None:
-    """The nearest `conventions/` directory above a system: `bid/conventions/`
-    for `bid/systems/<id>/`."""
-    for parent in src_dir.resolve().parents:
-        if (parent / "conventions").is_dir():
-            return parent / "conventions"
-    return None
-
-
-def _read_imports(forests: list[list[Node]], src_dir: Path) -> list[tuple[Path, list[Node]]]:
-    """Every module the system imports, directly or through another module,
-    each read once. `import stayman` reads `conventions/stayman.bid`."""
-    found: dict[str, tuple[Path, list[Node]]] = {}
-    root = _conventions_dir(src_dir)
-
-    def visit(forest: list[Node], chain: tuple[str, ...]) -> None:
-        for node in forest:
-            if node.head != "import":
-                continue
-            for name in (n.strip() for n in node.rest.split(",")):
-                if not name:
-                    raise node.error("`import` needs a module name", "e.g. import stayman")
-                if name in chain:
-                    cycle = " -> ".join((*chain[chain.index(name) :], name))
-                    raise node.error(f"import cycle: {cycle}")
-                if name in found:
-                    continue
-                path = root / f"{name}.bid" if root else None
-                if path is None or not path.is_file():
-                    have = sorted(p.stem for p in root.glob("*.bid")) if root else []
-                    raise node.error(
-                        f"no module named {name!r}",
-                        f"modules are conventions/<name>.bid; have: {', '.join(have) or 'none'}",
-                    )
-                module = read_file(path, root.parent)
-                for decl in module:
-                    if decl.head == "system":
-                        raise decl.error(
-                            "a module cannot declare a system",
-                            "the importing system's own files carry `system`",
-                        )
-                found[name] = (path, module)
-                visit(module, (*chain, name))
-
-    for forest in forests:
-        visit(forest, ())
-    return list(found.values())
-
-
 #: Worker processes for a compile; None means one per CPU. Set by `--jobs`.
 JOBS: int | None = None
 
@@ -137,8 +53,6 @@ JOBS: int | None = None
 def build_expander(src_dir: Path):
     """Compile one system, keeping the expander: one worker per opening, unless
     `--jobs 1` asks for a single process."""
-    from .expand import Expander
-    from .parallel import compile_parallel
 
     program, _ = read_sources(src_dir)
     if JOBS == 1:
@@ -394,7 +308,6 @@ def _export(src: Path, dest: Path, args) -> tuple[int, Program | None]:
 
 def cmd_explain(args) -> int:
     """Walk the graph to one position and show what the system says there."""
-    from .calls import parse_path
 
     target = args.auction.replace("-", "/").upper().replace("NT", "N")
     want = parse_path(target) if target else None
@@ -478,7 +391,6 @@ def path_totals(graph: Graph) -> dict[str, int]:
     reached it: `State.key()` includes the trailing-pass count, so every path
     arriving at one leaf has the same one.
     """
-    from .calls import parse_path
 
     nodes = graph.nodes
     seen_nodes: dict[int, int] = {}
@@ -565,7 +477,6 @@ EDITOR_DIRS = {
 
 def _extension_target(args) -> Path:
     """`<extensions dir>/<publisher>.<name>-<version>`, the folder name VS Code expects."""
-    import json
 
     meta = json.loads((EDITOR_EXT / "package.json").read_text(encoding="utf-8"))
     base = args.extensions_dir or Path.home() / EDITOR_DIRS[args.editor]
@@ -587,7 +498,6 @@ def cmd_editor_install(args) -> int:
     checkout may move or symlinks are unavailable (Windows without developer
     mode).
     """
-    import shutil
 
     target = _extension_target(args)
     if not target.parent.exists():
@@ -616,7 +526,6 @@ def cmd_editor_install(args) -> int:
 
 
 def cmd_editor_uninstall(args) -> int:
-    import shutil
 
     target = _extension_target(args)
     if not (target.exists() or target.is_symlink()):
@@ -635,7 +544,6 @@ def cmd_editor_uninstall(args) -> int:
 def cmd_conform(args) -> int:
     """Run a system's conformance cases. Fails on any case that is neither
     passing nor marked `known`, and on a `known` case that now passes."""
-    from .conform import run_system
 
     red, yel, dim, bold, off = _colour(not args.no_colour)
     systems = [_one_system(args)] if getattr(args, "system", None) else discover_systems(args.src)

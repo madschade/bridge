@@ -28,6 +28,7 @@ from pathlib import Path
 
 from .decl import Program
 from .expand import Diagnostic, Expander, Graph
+from .sources import read_sources
 
 #: Nodes a job builds before it starts delegating.
 BUDGET = 30_000
@@ -37,7 +38,6 @@ _PROGRAMS: dict[tuple[Path, int | None], Program] = {}
 
 def _program(src_dir: Path, max_depth: int | None) -> Program:
     """The parsed system, once per worker process."""
-    from .cli import read_sources
 
     key = (src_dir, max_depth)
     if key not in _PROGRAMS:

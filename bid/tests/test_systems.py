@@ -10,6 +10,9 @@ from __future__ import annotations
 
 import pytest
 
+from bidc.conform import run_system
+from bidc.situation import parse_guard, vocabulary
+
 from .conftest import SYSTEMS, build
 
 pytestmark = pytest.mark.integration
@@ -52,7 +55,6 @@ def test_every_condition_the_system_uses_is_recognised(system):
     wrap onto one that begins "on whether this hand is a maximum", and the parser
     is the only thing that knows which `on` is a declaration.
     """
-    from bidc.situation import parse_guard, vocabulary
 
     program, _, _ = system
     used = {
@@ -72,7 +74,6 @@ def test_the_system_conforms_to_its_specification(system_dir):
     """Every case in `systems/<id>/conformance/` passes, or is marked `known`;
     and none marked `known` has started passing without the mark being removed.
     A system with no cases has nothing to check."""
-    from bidc.conform import run_system
 
     outcomes = run_system(system_dir)
     failed = [o for o in outcomes if not o.passed and not o.case.known]

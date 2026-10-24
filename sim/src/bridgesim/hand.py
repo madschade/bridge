@@ -11,7 +11,7 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 from typing import Any
 
-from bidc.bidder import Choice
+from bidc.choose import Choice
 from playc.cards import SEATS, next_seat, partner, random_deal
 from playc.engine import Contract, Table
 from playc.rng import Rng

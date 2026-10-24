@@ -6,7 +6,8 @@ from pathlib import Path
 
 import pytest
 
-from bidc.bidder import Bidder, Hand, holds, position
+from bidc.bidder import Bidder
+from bidc.choose import Hand, holds, position
 from bidc.cli import main
 
 TINY = """\

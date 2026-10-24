@@ -7,8 +7,8 @@ from pathlib import Path
 
 import pytest
 
-from bidc.cli import read_sources
 from bidc.conform import Runner, load_cases, read_cases
+from bidc.sources import read_sources
 
 from .conftest import MINI
 

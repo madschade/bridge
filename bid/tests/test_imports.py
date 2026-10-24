@@ -7,9 +7,9 @@ from pathlib import Path
 
 import pytest
 
-from bidc.cli import read_sources
 from bidc.decl import parse_program
 from bidc.lines import SourceError, read_nodes
+from bidc.sources import read_sources
 
 OPENINGS = """\
 def opening  hcp 12+
