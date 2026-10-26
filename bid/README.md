@@ -516,6 +516,15 @@ follow one another in a case; each check uses the one above it); `trump` sets
 the suit a `shows` constraint's `sp` reads; `ref` points at the source, in
 paraphrase. `known <reason>` records a deliberate deviation: reported, not
 failed — and when it starts passing the run fails until the mark is removed.
+
+A system built on another includes that system's cases rather than copying
+them, leaving out by title the agreements it plays differently. A title that
+names no case is an error, so a renamed case cannot slip back in:
+
+```
+include sayc
+  except strong jump shifts
+```
 Each case compiles only the path it needs, so a suite runs in seconds.
 
 ## Layout
@@ -525,23 +534,6 @@ bid/
 ├── README.md              this file
 ├── Justfile               install / check / build / test (`just bid <recipe>` from the repo root)
 ├── pyproject.toml         the `bidc` package (a member of the repo-root uv workspace)
-├── src/bidc/
-│   ├── hands.py           the 94,236-class universe; bitsets
-│   ├── constraints.py     symbolic for export, bitsets for proof
-│   ├── calls.py           calls, auctions, the laws of bridge
-│   ├── state.py           abstract auction state; the sharing key
-│   ├── situation.py       `on` guards: matching a situation to the state
-│   ├── introspect.py      reads a `match`'s keywords for diagnostics
-│   ├── lines.py           indentation reader, source locations
-│   ├── expr.py            the constraint mini-language
-│   ├── decl.py            declarations and rules
-│   ├── expand.py          forward closure, dispatch, sharing, the proofs
-│   ├── emit.py            graph.json / bids.json / bids.db
-│   ├── web.py             the static-site format (`export --web`)
-│   ├── bidder.py          bids dealt hands from an export
-│   ├── parallel.py        the compile across worker processes, split by size
-│   ├── conform.py         a system checked against its specification
-│   └── cli.py             check / build / export / explain / conform / stats / editor
 ├── systems/               ← the bidding systems: metadata, shorthands, imports
 │   ├── sayc/
 │   │   ├── 00-system.bid              Standard American Yellow Card: SAYC's chapters
@@ -549,7 +541,7 @@ bid/
 │   └── two-over-one/
 │       ├── 00-system.bid              2/1 Game Force: SAYC's chapters…
 │       ├── 10-two-over-one.bid        …and what it replaces in them
-│       └── conformance/
+│       └── conformance/               what 2/1 plays differently, and SAYC's cases included
 ├── conventions/           ← the chapters systems import (see Modules)
 │   ├── standard-openings.bid          the openings, with `cover` and `else`
 │   ├── preempts.bid                   weak twos and 3-level, one ladder each
@@ -567,12 +559,5 @@ bid/
 │   ├── doubled-contracts.bid          stand, run, or redouble (SOS, to play)
 │   └── slam.bid                       Blackwood, Gerber, the Grand Slam Force (by `aces` / `kings`)
 ├── editors/vscode/        syntax highlighting for .bid (symlink into ~/.vscode/extensions)
-├── tests/
-│   ├── fixtures/mini/     a small system the unit tests compile (not SAYC)
-│   ├── test_compiler.py   the proof obligations fire when they should
-│   ├── test_emit.py       the artifacts are valid and agree with each other
-│   ├── test_conform.py    the conformance runner, on the fixture
-│   ├── test_imports.py    `import` and `replace`
-│   └── test_systems.py    integration, opt-in: the real systems as data
 └── out/<id>/              ← compiled artifacts (gitignored)
 ```

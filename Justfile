@@ -7,6 +7,12 @@ mod play
 # Bots bidding and playing against each other: `just sim <recipe>`, e.g. `just sim compare sayc/basic two-over-one/basic`
 mod sim
 
+# Duplicate scoring: `just score <recipe>`, e.g. `just score test`
+mod score
+
+# Bidding models on the deal corpus: `just model <recipe>`, e.g. `just model measure sayc`
+mod model
+
 # List every recipe, including each module's
 default:
     @just --list --list-submodules

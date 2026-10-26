@@ -1,10 +1,10 @@
 # The repo-wide Python environment: one .venv and one uv.lock at the top, with
-# each package (bid/, play/, sim/, and whatever comes next) a member of this workspace.
+# each package (bid/, play/, sim/, score/, model/, and whatever comes next) a member of this workspace.
 [project]
 name = "bridge"
 version = "0.1.0"
 requires-python = ">=3.14"
-dependencies = ["bidc", "playc", "bridgesim"]
+dependencies = ["bidc", "playc", "bridgesim", "score", "model"]
 
 [tool.uv]
 package = false
@@ -16,12 +16,14 @@ exclude-newer = "7 days"
 find-links = ["../../dds-bridge/dds/bazel-bin/python/dist"]
 
 [tool.uv.workspace]
-members = ["bid", "play", "sim"]
+members = ["bid", "play", "sim", "score", "model"]
 
 [tool.uv.sources]
 bidc = { workspace = true }
 playc = { workspace = true }
 bridgesim = { workspace = true }
+score = { workspace = true }
+model = { workspace = true }
 
 [dependency-groups]
 dev = ["pytest>=8", "ruff>=0.6"]

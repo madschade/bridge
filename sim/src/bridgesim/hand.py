@@ -16,8 +16,9 @@ from playc.cards import SEATS, next_seat, partner, random_deal
 from playc.engine import Contract, Table
 from playc.rng import Rng
 from playc.runtime import BotSeat, Seat, play_out
+from score import duplicate
 
-from . import dd, scoring
+from . import dd
 from .library import Library, Lineup, default_library
 from .parallel import boards
 
@@ -107,7 +108,7 @@ class HandResult:
 
     @property
     def vulnerability(self) -> str:
-        return scoring.vulnerability(self.board)
+        return duplicate.vulnerability(self.board)
 
     def to_json(self) -> dict[str, Any]:
         return {
@@ -196,7 +197,7 @@ def run_hand(
     """Bid and play `deal` as board `board`, which sets the dealer and
     vulnerability, and score it. When both teams are double dummy, declarer's
     tricks come from the solver without playing the cards."""
-    bidding = bid_hand(deal, lineup, scoring.dealer(board), library)
+    bidding = bid_hand(deal, lineup, duplicate.dealer(board), library)
     contract = bidding.contract
     if contract is None:
         return HandResult(board, deal, lineup, bidding, None, 0)
@@ -204,11 +205,11 @@ def run_hand(
         play = Play(contract, dd.declarer_tricks(deal, contract))
     else:
         play = play_hand(deal, contract, lineup, seed, library)
-    declarer_score = scoring.score(
+    declarer_score = duplicate.score(
         contract.level,
         contract.denom,
         contract.doubled,
-        scoring.vulnerable(board, contract.declarer),
+        duplicate.vulnerable(board, contract.declarer),
         play.tricks,
     )
     score = declarer_score if contract.declarer in "NS" else -declarer_score

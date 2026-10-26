@@ -232,6 +232,11 @@ class Matcher:
             case ["contract-notrump"]:
                 sb = self.st.auction.last_bid()
                 return sb is not None and sb[0].strain == "N"
+            # The strain of the standing bid, notrump included: what a new bid
+            # has to outrank, and so whether it is the cheapest bid or a jump.
+            case ["contract", "as", var]:
+                sb = self.st.auction.last_bid()
+                return sb is not None and self._bind(var, sb[0].strain)
             case ["they-own-contract"]:
                 return self.st.auction.last_bid() is not None and not self.st.we_own_contract
 

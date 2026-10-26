@@ -8,6 +8,7 @@ from pathlib import Path
 import pytest
 
 from bidc.conform import Runner, load_cases, read_cases
+from bidc.lines import SourceError
 from bidc.sources import read_sources
 
 from .conftest import MINI
@@ -89,3 +90,34 @@ def test_cases_live_beside_the_system(tmp_path):
     (system / "conformance" / "b.conf").write_text("case two\n  1S present\n")
     assert [c.title for c in load_cases(system)] == ["one", "two"]
     assert load_cases(tmp_path / "nowhere") == []
+
+
+def _system(root, name, **files):
+    (root / name / "conformance").mkdir(parents=True)
+    for f, text in files.items():
+        (root / name / "conformance" / f"{f}.conf").write_text(text)
+    return root / name
+
+
+def test_include_runs_another_systems_cases_less_the_excepted(tmp_path):
+    _system(tmp_path, "base", a="case one\n  1N present\ncase two\n  1S present\n")
+    derived = _system(
+        tmp_path, "derived", a="case own\n  1H present\n", b="include base\n  except two\n"
+    )
+    cases = load_cases(derived)
+    assert [c.title for c in cases] == ["own", "one"]
+    assert str(cases[1].loc) == "base/conformance/a.conf:1"
+
+
+def test_an_except_must_name_a_case(tmp_path):
+    _system(tmp_path, "base", a="case one\n  1N present\n")
+    derived = _system(tmp_path, "derived", a="include base\n  except none such\n")
+    with pytest.raises(SourceError, match="no case 'none such'"):
+        load_cases(derived)
+
+
+def test_an_include_cycle_is_an_error(tmp_path):
+    _system(tmp_path, "a", x="include b\n")
+    _system(tmp_path, "b", x="include a\n")
+    with pytest.raises(SourceError, match="includes itself"):
+        load_cases(tmp_path / "a")

@@ -1,0 +1,31 @@
+# Model `a` against itself, against SAYC and 2/1, and against its own copy
+# from round 500, which joins once that copy is saved.
+
+[train]
+rounds = 4000
+deals = 512
+
+[[table]]
+weight = 2
+N = "learner:a"
+E = "learner:a"
+S = "learner:a"
+W = "learner:a"
+
+[[table]]
+N = "learner:a"
+E = "system:sayc"
+S = "learner:a"
+W = "system:sayc"
+
+[[table]]
+N = "learner:a"
+E = "system:two-over-one"
+S = "learner:a"
+W = "system:two-over-one"
+
+[[table]]
+N = "learner:a"
+E = "frozen:mixed/a/round-0500"
+S = "learner:a"
+W = "frozen:mixed/a/round-0500"

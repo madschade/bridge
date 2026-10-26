@@ -893,6 +893,7 @@ _ARGS = {
     "we-bid": "any",
     "they-overcalled": "as T",
     "their-suit": "as T",
+    "contract": "as T",
     "other-major": "as X",
     "other-minor": "as X",
     "our-calls": ">=1",

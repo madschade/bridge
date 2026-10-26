@@ -15,8 +15,8 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from playc.cards import side
+from score import duplicate
 
-from . import scoring
 from .hand import HandResult, board_deal, run_hand
 from .library import Library, Lineup, Team
 from .parallel import boards
@@ -33,7 +33,7 @@ class Match:
     @property
     def imps(self) -> int:
         """Team A's IMPs on the board; team B's are the negative."""
-        return scoring.imps(self.first.score - self.second.score)
+        return duplicate.imps(self.first.score - self.second.score)
 
     def to_json(self) -> dict[str, Any]:
         return {

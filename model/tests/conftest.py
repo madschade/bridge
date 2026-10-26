@@ -1,0 +1,48 @@
+"""A one-opening system and a small corpus, shared by the tests."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from pathlib import Path
+
+import pytest
+
+from bidc.cli import main as bidc
+from bridgesim import Library
+from bridgesim.corpus import Corpus, build
+
+TINY = """\
+system tiny
+  name Tiny
+  summary A test fixture.
+
+open
+  cover
+  1S    hcp 12+, S 5+   priority 1
+  pass  priority -1   else
+"""
+
+#: Boards in the small corpus.
+BOARDS = 24
+
+
+@dataclass(frozen=True, slots=True)
+class Fixture:
+    root: Path
+    corpus: Corpus
+    library: Library
+
+
+@pytest.fixture(scope="session")
+def setup(tmp_path_factory) -> Fixture:
+    root = tmp_path_factory.mktemp("model")
+    (root / "src" / "tiny").mkdir(parents=True)
+    (root / "src" / "tiny" / "tiny.bid").write_text(TINY)
+    flags = ["--src", str(root / "src"), "--no-colour", "--jobs", "1"]
+    out = root / "out" / "systems"
+    assert bidc([*flags, "export", "--all", "--to", str(out), "--create"]) == 0
+    build(BOARDS, path=root / "deals.db")
+    lib = Library(root / "out")
+    with Corpus(root / "deals.db") as corpus:
+        yield Fixture(root, corpus, lib)
+    lib.close()

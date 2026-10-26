@@ -10,56 +10,60 @@
 # legal ones apply, so one rule set covers a 1C opening and a 3S preempt alike.
 
 # `one`, `two` and `jump` are priorities supplied at the call site: see the
-# comment there for the bands and why they descend by rank.
+# comment there for the bands and why they descend by rank. `B` is the strain of
+# the standing bid — the opening, or the response when the fourth seat comes in
+# over one (1C P 1H, 1H P 1NT) — so whether a bid is the cheapest in its suit or
+# a jump is judged against what it has to outrank. A suit they have bid is
+# theirs, never ours to overcall.
 #
 # A simple overcall is not an opening bid. The range is wider at the bottom —
 # the suit is doing the work — and narrower at the top, because a really strong
 # hand doubles first and bids the suit afterwards.
-ladder overcall(V, T, one, two, jump)
+ladder overcall(V, T, B, one, two, jump)
   domain {V} 5+
   trump  {V}
 
-  # Over a one-level opening.
-  1{V}  hcp 8-16, {V} 5+   priority {one}   if {V} != {T}, level 1
+  # Over a one-level opening, or its response at the one level.
+  1{V}  hcp 8-16, {V} 5+   priority {one}   if {V} != {T}, not they-showed {V}, level 1
     shows five+ {V:name}; 8-16 HCP
     why   At the one level an overcall costs almost nothing and takes a whole
           level of bidding away from the opening side. Five cards is the floor
           because partner will raise on three.
 
-  2{V}  hcp 10-16, {V} 5+   priority {two}   if {V} < {T}, level 1
+  2{V}  hcp 10-16, {V} 5+   priority {two}   if {V} < {B}, {V} != {T}, not they-showed {V}, level 1
     shows five+ {V:name}; 10-16 HCP
     why   Two-level overcalls need more: the penalty for being wrong is a trick
           higher and the opponents have already shown values.
 
   # SAYC: a jump overcall is preemptive, the hand that would open at that level
   # — two of a higher suit a weak two, three of any suit a three-level preempt.
-  # Two rules for 2{V}, one for a suit below theirs and one above: the guards
-  # cannot both hold.
-  2{V}  hcp 5-11, {V} 6   priority {jump}   if {V} > {T}, level 1
+  # Two rules for 2{V}, one for a suit below the standing bid and one above:
+  # the guards cannot both hold.
+  2{V}  hcp 5-11, {V} 6   priority {jump}   if {V} > {B}, {V} != {T}, not they-showed {V}, level 1
     shows six {V:name}; 5-11 HCP; preemptive
     why   A jump overcall: the hand that would have opened a weak two.
 
-  3{V}  hcp 5-11, {V} 7+   priority {jump}   if {V} != {T}, level 1
+  3{V}  hcp 5-11, {V} 7+   priority {jump}   if {V} != {T}, not they-showed {V}, level 1
     shows seven+ {V:name}; 5-11 HCP; preemptive
     why   The hand that would have opened at the three level: shape, not
           strength, taking two levels away from the opening side.
 
   # Over a two- or three-level opening (a preempt): natural (SAYC), and sound,
   # since the preempt has already taken the cheap levels.
-  2{V}  hcp 10-16, {V} 5+   priority {two}   if {V} > {T}, level 2
+  2{V}  hcp 10-16, {V} 5+   priority {two}   if {V} > {B}, {V} != {T}, not they-showed {V}, level 2
     shows five+ {V:name}; 10-16 HCP
     why   A natural overcall of their preempt.
 
-  3{V}  hcp 12-16, {V} 5+   priority {two}   if {V} < {T}, level 2
+  3{V}  hcp 12-16, {V} 5+   priority {two}   if {V} < {B}, {V} != {T}, not they-showed {V}, level 2
     shows five+ {V:name}; 12-16 HCP
     why   A natural overcall at the three level over their preempt: the extra
           level needs extra values.
 
-  3{V}  hcp 12-16, {V} 5+   priority {two}   if {V} > {T}, level 3
+  3{V}  hcp 12-16, {V} 5+   priority {two}   if {V} > {B}, {V} != {T}, not they-showed {V}, level 3
     shows five+ {V:name}; 12-16 HCP
     why   A natural overcall of their three-level preempt.
 
-  4{V}  hcp 13-16, {V} 6+   priority {two}   if {V} > {T}, level 4
+  4{V}  hcp 13-16, {V} 6+   priority {two}   if {V} > {B}, {V} != {T}, not they-showed {V}, level 4
     shows six+ {V:name}; 13-16 HCP
     why   A natural overcall of their four-level preempt: a long suit and
           sound values.
@@ -72,20 +76,23 @@ ladder overcall(V, T, one, two, jump)
 # and the pass-out seat use it alike. In SAYC a reopening call means what the
 # direct-seat call means, perhaps a little lighter at the bottom; the one range it
 # states differently is the reopening 1NT, 10-15. So only the 1NT range differs.
-block come-in-over(T, ntlo, nthi)
+# The fourth seat, over the opening and its response, uses it too: `R` is the
+# last suit they have shown (responder's, or the opening's again after a raise or
+# 1NT), and `B` the standing bid's strain.
+block come-in-over(T, R, B, ntlo, nthi)
   # SAYC: a double is for takeout over an opening up to 4D, for penalty over an
   # opening game bid (4H and up). Three rules, one call: the guards cannot hold
   # together.
-  X   hcp 12+, {T} <=2   priority 20   if level <=3
+  X   hcp 12+, {T} <=2, {R} <=2   priority 20   if level <=3
     alias X (takeout double)
-    shows 12+ HCP; shortness in {T:name}; length in the others
+    shows 12+ HCP; shortness in their suits; length in the others
     why   The standard way in without a five-card suit of one's own: it asks
           partner to pick a suit rather than naming one. Shortness in their suit
           is what makes it safe — partner's long suits are where our tricks are.
     forcing forcing
-  X   hcp 12+, {T} <=2   priority 20   if level 4, {T} < H
+  X   hcp 12+, {T} <=2, {R} <=2   priority 20   if level 4, {T} < H
     alias X (takeout double)
-    shows 12+ HCP; shortness in {T:name}
+    shows 12+ HCP; shortness in their suits
     why   Over an opening below game the double is still for takeout.
     forcing forcing
   X   hcp 15+, {T} 2+   priority 20   if level >=4, {T} > D
@@ -93,8 +100,8 @@ block come-in-over(T, ntlo, nthi)
     shows defensive values against their game
     why   Over an opening game bid the double is for penalties.
 
-  1NT  hcp {ntlo}-{nthi}, balanced, {T} 2+   priority 40
-    shows {ntlo}-{nthi} HCP; balanced; {T:name} held
+  1NT  hcp {ntlo}-{nthi}, balanced, {T} 2+, {R} 2+   priority 40
+    shows {ntlo}-{nthi} HCP; balanced; their suits held
     why   Roughly a 1NT opening with their suit stopped. Rarer and more dangerous
           than the alternatives, because the opening side already knows where the
           missing points are and can lead through them.
@@ -109,14 +116,14 @@ block come-in-over(T, ntlo, nthi)
   #
   # Within each band the order is by rank: the higher suit wins a tie, because it
   # takes more room away from the opening side.
-  use overcall(S, {T}, one=28, two=24, jump=14)
-  use overcall(H, {T}, one=27, two=23, jump=13)
-  use overcall(D, {T}, one=26, two=22, jump=12)
-  use overcall(C, {T}, one=25, two=21, jump=11)
+  use overcall(S, {T}, {B}, one=28, two=24, jump=14)
+  use overcall(H, {T}, {B}, one=27, two=23, jump=13)
+  use overcall(D, {T}, {B}, one=26, two=22, jump=12)
+  use overcall(C, {T}, {B}, one=25, two=21, jump=11)
 
-  # Two-suited calls. A cuebid of their suit is Michaels — when they have shown
-  # only one suit; over two suits a cuebid is natural. A jump to 2NT is the
-  # unusual notrump. Both are 5-5 and forcing partner to choose.
+  # Two-suited calls, when they have shown one suit. A cuebid of their suit is
+  # Michaels; a jump to 2NT is the unusual notrump. Both are 5-5 and force
+  # partner to choose. Over two suits, a hand with the other two doubles.
   ^{T}  hcp 8+, H 5+, S 5+   priority 30   if {T} < H, level <=2, their-suits 1
     shows Michaels: five+ hearts and five+ spades; 8+ HCP
     why   Both majors at once over their minor: partner picks, at the cheapest
@@ -134,19 +141,19 @@ block come-in-over(T, ntlo, nthi)
     why   As over hearts: the other major and an unnamed minor.
     forcing forcing
     asking michaels-major-minor
-  2NT  hcp 6+, D 5+, H 5+   priority 31   if {T} == C, level <=1
+  2NT  hcp 6+, D 5+, H 5+   priority 31   if {T} == C, level <=1, their-suits 1
     shows the unusual notrump: five+ diamonds and five+ hearts
     why   A jump to 2NT is not natural over a one-level opening: it shows the two
           lowest unbid suits.
     forcing forcing
     asking unusual-nt
     sets unusual-nt
-  2NT  hcp 6+, C 5+, H 5+   priority 31   if {T} == D, level <=1
+  2NT  hcp 6+, C 5+, H 5+   priority 31   if {T} == D, level <=1, their-suits 1
     shows the unusual notrump: five+ clubs and five+ hearts
     forcing forcing
     asking unusual-nt
     sets unusual-nt
-  2NT  hcp 6+, C 5+, D 5+   priority 31   if {T} > D, level <=1
+  2NT  hcp 6+, C 5+, D 5+   priority 31   if {T} > D, level <=1, their-suits 1
     shows the unusual notrump: five+ clubs and five+ diamonds
     forcing forcing
     asking unusual-nt
@@ -157,15 +164,15 @@ block come-in-over(T, ntlo, nthi)
     why   Overcalling on a bad hand with a bad suit hands the opponents a penalty
           and tells them where the cards are. Passing keeps both secrets.
 
-on overcaller, they-opened suit as T, not they-opened 2C, our-calls-since-opening 0, contested
+on overcaller, they-opened suit as T, not they-opened 2C, our-calls-since-opening 0, their-suit as R, contract as B, contested
   cover
-  use come-in-over(T={T}, ntlo=15, nthi=18)
+  use come-in-over(T={T}, R={R}, B={B}, ntlo=15, nthi=18)
 
 # Reopening: the opening has gone pass, pass round to us, and passing ends the
 # auction. The same calls, with the reopening 1NT range.
-on overcaller, they-opened suit as T, not they-opened 2C, our-calls-since-opening 0, trailing-passes 2, contested
+on overcaller, they-opened suit as T, not they-opened 2C, our-calls-since-opening 0, trailing-passes 2, their-suit as R, contract as B, contested
   cover
-  use come-in-over(T={T}, ntlo=10, nthi=15)
+  use come-in-over(T={T}, R={R}, B={B}, ntlo=10, nthi=15)
 
 # --- coming in over a notrump opening --------------------------------------
 # A different problem from a suit opening: there is no suit of theirs to be short

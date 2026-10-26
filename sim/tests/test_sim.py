@@ -20,10 +20,10 @@ from bridgesim import (
 )
 from bridgesim.dd import declarer_tricks
 from bridgesim.hand import board_deal, deals
-from bridgesim.scoring import dealer, imps, score, vulnerability, vulnerable
 from playc.cards import DECK
 from playc.cli import main as playc
 from playc.engine import Contract
+from score import score
 
 TINY = """\
 system tiny
@@ -57,41 +57,6 @@ def library(tmp_path_factory) -> Library:
     lib = Library(out)
     yield lib
     lib.close()
-
-
-# --- scoring ---------------------------------------------------------------
-
-
-@pytest.mark.parametrize(
-    ("contract", "vul", "tricks", "expected"),
-    [
-        ("3N", False, 9, 400),
-        ("4S", True, 10, 620),
-        ("1N", False, 8, 120),
-        ("2HX", False, 8, 470),
-        ("1NXX", False, 7, 560),
-        ("6S", False, 12, 980),
-        ("7N", True, 13, 2220),
-        ("4S", True, 9, -100),
-        ("4SX", True, 7, -800),
-        ("4SX", False, 6, -800),
-        ("4SXX", False, 8, -600),
-        ("3NX", True, 11, 1150),
-    ],
-)
-def test_score(contract, vul, tricks, expected):
-    c = Contract.parse(contract, "N")
-    assert score(c.level, c.denom, c.doubled, vul, tricks) == expected
-
-
-def test_imps():
-    assert [imps(d) for d in (0, 10, 20, 450, -50, 5000)] == [0, 0, 1, 10, -2, 24]
-
-
-def test_board_rotation():
-    assert [dealer(b) for b in (1, 2, 5)] == ["N", "E", "N"]
-    assert [vulnerability(b) for b in (1, 2, 3, 4, 17)] == ["-", "NS", "EW", "all", "-"]
-    assert vulnerable(2, "S") and not vulnerable(2, "E")
 
 
 # --- the auction -----------------------------------------------------------

@@ -145,5 +145,5 @@ it.
 
 ## Scoring
 
-`bridgesim.scoring` holds the duplicate score of a result, the IMP scale, and
-the dealer and vulnerability of a board number, repeating every 16 boards.
+Scores, IMPs, and the dealer and vulnerability of a board come from
+[`score`](../score).

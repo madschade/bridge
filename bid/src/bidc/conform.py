@@ -40,6 +40,12 @@ quote. `known <reason>` marks a case as a recorded deviation: it is reported but
 does not fail, and when it starts passing the runner says so, so the note can
 be removed.
 
+A system built on another runs that system's cases as its own, less those it
+plays differently, each named by title and required to exist:
+
+    include sayc
+      except strong jump shifts
+
 "Every hand that makes the call" is exact: the hands the seat can still hold at
 the position (what its own calls and the deck allow) that pick this call over
 every higher-priority sibling.
@@ -103,10 +109,30 @@ def _segments(text: str) -> tuple[str, ...]:
     return tuple(c.segment for c in parse_path(path).calls)
 
 
+@dataclass
+class Include:
+    """Another system's cases, less those named by title."""
+
+    system: str
+    loc: Loc
+    #: (title, where): the cases left out, each one required to exist.
+    excepts: list[tuple[str, Loc]] = field(default_factory=list)
+
+
 def read_cases(path: Path, root: Path | None = None) -> list[Case]:
-    """The cases in one `.conf` file."""
+    """The cases in one `.conf` file. A file that includes another system's
+    cases is read with `load_cases`, which knows where systems are."""
+    cases, includes = _read(path, root)
+    if includes:
+        raise SourceError(includes[0].loc, "`include` needs the system's directory: use load_cases")
+    return cases
+
+
+def _read(path: Path, root: Path | None) -> tuple[list[Case], list[Include]]:
     name = str(path.relative_to(root)) if root else path.name
     cases: list[Case] = []
+    includes: list[Include] = []
+    current: Case | Include | None = None
     for n, raw in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
         line = raw.split("#", 1)[0].rstrip()
         if not line.strip():
@@ -114,14 +140,25 @@ def read_cases(path: Path, root: Path | None = None) -> list[Case]:
         loc = Loc(name, n)
         if not raw[0].isspace():
             head, _, rest = line.partition(" ")
-            if head != "case" or not rest.strip():
-                raise SourceError(loc, "expected `case <title>`")
-            cases.append(Case(rest.strip(), loc))
+            if head == "case" and rest.strip():
+                current = Case(rest.strip(), loc)
+                cases.append(current)
+            elif head == "include" and len(rest.split()) == 1:
+                current = Include(rest.strip(), loc)
+                includes.append(current)
+            else:
+                raise SourceError(loc, "expected `case <title>` or `include <system>`")
             continue
-        if not cases:
+        if current is None:
             raise SourceError(loc, "an indented line outside any `case`")
-        case = cases[-1]
         word, _, rest = line.strip().partition(" ")
+        rest = rest.strip()
+        if isinstance(current, Include):
+            if word != "except" or not rest:
+                raise SourceError(loc, "expected `except <case title>` under `include`")
+            current.excepts.append((rest, loc))
+            continue
+        case = current
         rest = rest.strip()
         if word == "auction":
             case.auction = _segments(rest)
@@ -133,15 +170,36 @@ def read_cases(path: Path, root: Path | None = None) -> list[Case]:
             case.known = rest or "known deviation"
         else:
             case.checks.append((case.auction, case.trump, loc, line.strip()))
-    return cases
+    return cases, includes
 
 
 def load_cases(system_dir: Path) -> list[Case]:
-    """Every case under `system_dir/conformance/`, in file order."""
+    """Every case under `system_dir/conformance/`, in file order, with the
+    cases of each system it includes in place of the `include`."""
+    return _load(system_dir, system_dir, ())
+
+
+def _load(system_dir: Path, root: Path, chain: tuple[str, ...]) -> list[Case]:
     conf = system_dir / "conformance"
     out: list[Case] = []
     for f in sorted(conf.rglob("*.conf")) if conf.is_dir() else []:
-        out.extend(read_cases(f, system_dir))
+        cases, includes = _read(f, root)
+        out.extend(cases)
+        for inc in includes:
+            other = system_dir.parent / inc.system
+            if inc.system == system_dir.name or inc.system in chain:
+                raise SourceError(inc.loc, f"{inc.system} includes itself")
+            if not (other / "conformance").is_dir():
+                raise SourceError(inc.loc, f"no system {inc.system!r} with conformance cases")
+            # Paths from the systems directory, so an included case says whose it is.
+            included = _load(other, system_dir.parent, (*chain, system_dir.name))
+            titles = {c.title for c in included}
+            left_out = set()
+            for title, loc in inc.excepts:
+                if title not in titles:
+                    raise SourceError(loc, f"{inc.system} has no case {title!r}")
+                left_out.add(title)
+            out.extend(c for c in included if c.title not in left_out)
     return out
 
 

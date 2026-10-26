@@ -1,0 +1,118 @@
+"""A training run's config: which deals, how to train, and the tables played.
+
+name = "first-run"          # the run's folder under model/out/runs/; the file's name by default
+
+[data]
+train = [1, 90000]          # boards trained on
+holdout = [90001, 100000]   # boards only measured on
+
+[train]
+rounds = 2000               # see `Training` for every setting
+deals = 512
+
+[[table]]                   # one or more; a deal goes to a table in proportion to its weight
+weight = 2
+N = "learner:a"
+E = "system:sayc"
+S = "learner:a"
+W = "system:sayc"
+"""
+
+from __future__ import annotations
+
+import tomllib
+from dataclasses import dataclass, fields
+from pathlib import Path
+from typing import Any
+
+from bridgesim.corpus import DEFAULT_PATH
+
+from .seats import Table
+
+
+@dataclass(frozen=True, slots=True)
+class Data:
+    corpus: Path = DEFAULT_PATH
+    seed: int = 1
+    #: First and last board, both included.
+    train: tuple[int, int] = (1, 90000)
+    holdout: tuple[int, int] = (90001, 100000)
+
+
+@dataclass(frozen=True, slots=True)
+class Training:
+    #: Rounds to train; each bids `deals` training deals and updates every learner.
+    rounds: int = 2000
+    deals: int = 512
+    #: The learning rate of both networks.
+    lr: float = 3e-4
+    #: How much the policy is rewarded for keeping its choices open.
+    entropy: float = 0.01
+    #: How far one update may move a call's probability, as a ratio from 1.
+    clip: float = 0.2
+    #: Passes over each round's calls, in minibatches of `minibatch` calls.
+    epochs: int = 4
+    minibatch: int = 1024
+    #: Rounds between saved copies of the weights, and between measurements on
+    #: the first `eval_deals` held-out deals.
+    save_every: int = 50
+    eval_every: int = 50
+    eval_deals: int = 2000
+    #: The width of both networks.
+    hidden: int = 256
+    seed: int = 1
+
+
+@dataclass(frozen=True, slots=True)
+class RunConfig:
+    name: str
+    data: Data
+    training: Training
+    tables: tuple[Table, ...]
+
+    @property
+    def learners(self) -> tuple[str, ...]:
+        return tuple(sorted({s.name for t in self.tables for s in t.seats if s.kind == "learner"}))
+
+    @property
+    def systems(self) -> tuple[str, ...]:
+        """The systems the tables name, which the learners know by name."""
+        return tuple(sorted({s.name for t in self.tables for s in t.seats if s.kind == "system"}))
+
+    @classmethod
+    def load(cls, path: Path) -> RunConfig:
+        return cls.parse(tomllib.loads(path.read_text()), path.stem)
+
+    @classmethod
+    def parse(cls, raw: dict[str, Any], default_name: str) -> RunConfig:
+        _known(raw, {"name", "data", "train", "table"}, "the config")
+        data = _section(Data, raw.get("data", {}), "[data]")
+        data = Data(
+            Path(data.corpus),
+            data.seed,
+            tuple(data.train),
+            tuple(data.holdout),  # type: ignore[arg-type]
+        )
+        training = _section(Training, raw.get("train", {}), "[train]")
+        tables = []
+        for t in raw.get("table", []):
+            _known(t, {"weight", "N", "E", "S", "W"}, "a [[table]]")
+            missing = [p for p in "NESW" if p not in t]
+            if missing:
+                raise ValueError(f"a [[table]] has no seat for {', '.join(missing)}")
+            tables.append(Table.parse(t["N"], t["E"], t["S"], t["W"], float(t.get("weight", 1))))
+        config = cls(raw.get("name", default_name), data, training, tuple(tables))
+        if not config.learners:
+            raise ValueError("no table has a learner: nothing to train")
+        return config
+
+
+def _known(raw: dict[str, Any], keys: set[str], where: str) -> None:
+    unknown = set(raw) - keys
+    if unknown:
+        raise ValueError(f"{where} has unknown settings: {', '.join(sorted(unknown))}")
+
+
+def _section[T](cls: type[T], raw: dict[str, Any], where: str) -> T:
+    _known(raw, {f.name for f in fields(cls)}, where)  # type: ignore[arg-type]
+    return cls(**raw)

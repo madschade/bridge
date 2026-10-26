@@ -1,4 +1,4 @@
 # Base config lives in the dotfiles repo, checked out next to this one.
 extend = "../dotfiles/ruff.toml"
 target-version = "py312"
-src = ["bid/src", "bid", "play/src", "play", "sim/src", "sim"]
+src = ["bid/src", "bid", "play/src", "play", "sim/src", "sim", "score/src", "score", "model/src", "model"]

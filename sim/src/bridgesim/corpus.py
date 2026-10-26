@@ -26,8 +26,8 @@ import dds3
 
 from playc.cards import SEATS, ordered
 from playc.engine import Contract
+from score import duplicate
 
-from . import scoring
 from .dd import pbn
 from .hand import Deal, board_deal
 
@@ -128,8 +128,8 @@ def build(
                 (
                     seed,
                     b,
-                    scoring.dealer(b),
-                    scoring.vulnerability(b),
+                    duplicate.dealer(b),
+                    duplicate.vulnerability(b),
                     pbn(d),
                     *(t[c] for c in TRICK_COLUMNS),
                 )

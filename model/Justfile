@@ -1,0 +1,21 @@
+# --- train -------------------------------------------------------------------
+
+# Train the learners of a run config, e.g. `just train configs/selfplay.toml`
+train config:
+    uv run model train {{config}}
+
+# Carry on a run from its latest weights, e.g. `just resume configs/selfplay.toml`
+resume config:
+    uv run model train {{config}} --resume
+
+# --- measure -----------------------------------------------------------------
+
+# Bid the corpus at a table and score it against par: one system, e.g. `just measure sayc`, or every seat, e.g. `just measure N=frozen:selfplay/a/latest E=system:sayc S=frozen:selfplay/a/latest W=system:sayc`
+measure +seats:
+    uv run model measure {{seats}}
+
+# --- develop -----------------------------------------------------------------
+
+# Run the test suite
+test:
+    uv run pytest -q
