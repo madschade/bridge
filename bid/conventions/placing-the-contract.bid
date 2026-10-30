@@ -211,9 +211,11 @@ on anyone, fit as F, game-forcing, below-game, we-own-contract, undoubled
     why   The fit is found and there is no better game: bid it.
 
 # Still looking for a strain, partner's last bid a suit. Raise it with
-# support; otherwise show a five-card suit; otherwise notrump.
+# support; otherwise show a five-card suit; otherwise notrump. Partner's last
+# suit may be a cuebid of theirs, and a suit they have shown is never one of
+# ours: the `if`s keep both from being bid as natural.
 ladder forcing-suit(V, P, prio)
-  ^{V}  {V} 5+   priority {prio}   if {V} != {P}
+  ^{V}  {V} 5+   priority {prio}   if {V} != {P}, not they-showed {V}
     shows five+ {V:name}
     why   Still looking for a fit: a five-card suit is the next thing to show.
     forcing game-forcing
@@ -222,12 +224,12 @@ on anyone, no-fit, partner-bid suit as P, game-forcing, below-game, we-own-contr
   fallback
   cover
   trump {P}
-  ^{P}  {P} 3+   priority 9   agree {P}   if {P} > D
+  ^{P}  {P} 3+   priority 9   agree {P}   if {P} > D, not they-showed {P}
     shows three+ {P:name}
     why   Partner's major and our support: the fit is found, and the force
           carries us to game in it.
     forcing game-forcing
-  ^{P}  {P} 4+   priority 6   agree {P}   if {P} < H
+  ^{P}  {P} 4+   priority 6   agree {P}   if {P} < H, not they-showed {P}
     shows four+ {P:name}
     why   A minor fit: worth showing, though notrump may still be the game.
     forcing game-forcing
