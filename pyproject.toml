@@ -26,4 +26,8 @@ score = { workspace = true }
 model = { workspace = true }
 
 [dependency-groups]
-dev = ["pytest>=8", "ruff>=0.6"]
+dev = [
+    "ast-grep-cli>=0.51.0",
+    "pytest>=8",
+    "ruff>=0.6",
+]

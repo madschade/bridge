@@ -41,6 +41,7 @@ sync:
 lint:
     uv run ruff check .
     uv run ruff format --check .
+    uv run ast-grep scan
 
 # Apply ruff's fixes and formatting
 fmt:
