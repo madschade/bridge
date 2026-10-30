@@ -7,7 +7,7 @@ JSON as-is, and a runtime in another language needs no conversion layer.
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator
 
 from .rng import Rng
 
@@ -92,6 +92,41 @@ def parse_deal(pbn: str) -> dict[str, tuple[str, ...]]:
     if len(seen) != len(set(seen)):
         raise ValueError(f"a card appears twice in {pbn!r}")
     return out
+
+
+#: The order a board's hands are dealt in, and its dealer is picked from.
+BOARD_SEATS = "WNES"
+_U32 = 0xFFFFFFFF
+
+
+def _mulberry32(seed: int) -> Iterator[float]:
+    """Floats in `[0, 1)`: mulberry32, as JavaScript computes it."""
+    a = seed & _U32
+    while True:
+        a = (a + 0x6D2B79F5) & _U32
+        t = ((a ^ (a >> 15)) * (a | 1)) & _U32
+        t = (t ^ ((t + (((t ^ (t >> 7)) * (t | 61)) & _U32)) & _U32)) & _U32
+        yield ((t ^ (t >> 14)) & _U32) / 4294967296
+
+
+def deal_board(seed: int) -> tuple[str, dict[str, tuple[str, ...]]]:
+    """The dealer and hands a seed names on the website (a practice link, a
+    table's board). mulberry32 from the seed shuffles the deck in `DECK` order,
+    Fisher-Yates from the last card; West takes the first 13, then North,
+    East and South. The dealer is `BOARD_SEATS[seed % 4]`."""
+    deck = list(DECK)
+    rng = _mulberry32(seed)
+    for i in range(len(deck) - 1, 0, -1):
+        j = int(next(rng) * (i + 1))
+        deck[i], deck[j] = deck[j], deck[i]
+    hands = {s: tuple(ordered(deck[13 * i : 13 * i + 13])) for i, s in enumerate(BOARD_SEATS)}
+    return BOARD_SEATS[(seed & _U32) % 4], hands
+
+
+def board_seed(dealer: str, rand: int) -> int:
+    """A seed, from any 32-bit `rand`, whose board `dealer` deals. Never 0: the
+    website treats 0 as no seed."""
+    return (rand & _U32) - (rand & _U32) % 4 + BOARD_SEATS.index(dealer) or 4
 
 
 def random_deal(rng: Rng) -> dict[str, tuple[str, ...]]:

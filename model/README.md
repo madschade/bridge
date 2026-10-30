@@ -33,16 +33,29 @@ name that system.
 ## Train
 
 ```sh
-just train configs/selfplay.toml     # model a in all four seats
-just train configs/mixed.toml        # a against itself, SAYC, 2/1 and its own earlier copy
+just train configs/constructive.toml # a and partner against two passers
+just train configs/selfplay.toml     # a in all four seats, starting from constructive
+just train configs/mixed.toml        # a against itself, SAYC, 2/1 and its own earlier copy, starting from selfplay
 just resume configs/selfplay.toml    # carry on from the latest weights
 ```
+
+The three configs are stages, each starting from the last one's weights.
+Trained from nothing against itself, a model finds that random auctions climb
+into contracts that go down heavily, learns to pass, and once nobody bids
+nothing teaches it otherwise. Against passers it learns first to reach good
+contracts. Its reward there is `best`: IMPs against the most its side can
+score in a contract of its own, so passing out costs it whenever it could have
+made something. Against par, a side facing passers is credited with whatever
+the passers could have made, and passing out earns it IMPs on half the deals.
 
 A run is set by a TOML config: the deals it trains on, the training settings,
 and its tables, each with a weight for how often it is played. The config's
 docstring in `src/model/config.py` lists every setting.
 
 ```toml
+[start]                     # learners that start from saved weights
+a = "constructive/a/latest"
+
 [data]
 train = [1, 90000]          # boards trained on
 holdout = [90001, 100000]   # boards only measured on
@@ -62,7 +75,9 @@ W = "system:sayc"
 Each round draws `deals` training deals and gives each a table, in proportion
 to the weights, with North-South and East-West exchanged half the time. Every
 seat bids; a learner draws each call from its policy. Each contract is scored
-from the deal's tricks, and each side's reward is its IMPs against par. Each
+from the deal's tricks, and each side's reward is its IMPs against par, or
+with `reward = "best"` against the most it can score in a contract of its own.
+Held-out deals are always measured against par. Each
 learner then makes the calls that did better than expected more likely, and
 those that did worse less likely (PPO). What "expected" means comes from a
 critic that sees all four hands: it only grades calls while training, and the

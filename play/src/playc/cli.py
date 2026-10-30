@@ -13,7 +13,7 @@ from pathlib import Path
 from . import editor, tsgen
 from .cards import SEATS, hand_pbn, partner, random_deal
 from .compile import Compiled, compile_strategy, conventions_dir, discover, to_json
-from .conformance import generate, verify
+from .conformance import board_cases, generate, verify, verify_boards
 from .engine import Contract, Table
 from .lines import SourceError
 from .rng import Rng
@@ -121,6 +121,7 @@ def cmd_build(args) -> int:
     if modules:
         ts = tsgen.write(args.out, modules, fresh=not args.strategy)
         print(f"wrote {args.out / 'ts'}/: runtime.ts, index.ts, {len(ts) - 2} strategy module(s)")
+        (args.out / "boards.json").write_text(json.dumps(board_cases(), indent=1) + "\n")
     if fingerprint and code == 0:
         marker.write_text(fingerprint + "\n")
     return code
@@ -137,6 +138,13 @@ def cmd_conform(args) -> int:
             for p in problems:
                 print(f"  {p}")
             print(f"{'FAIL' if problems else 'PASS'}  {d.name} (py): {len(problems)} mismatch(es)")
+            code |= 1 if problems else 0
+        boards = args.out / "boards.json"
+        if boards.exists() and not args.strategy:
+            problems = verify_boards(json.loads(boards.read_text()))
+            for p in problems:
+                print(f"  {p}")
+            print(f"{'FAIL' if problems else 'PASS'}  boards (py): {len(problems)} mismatch(es)")
             code |= 1 if problems else 0
     if args.runtime in ("ts", "all"):
         node = shutil.which("node")

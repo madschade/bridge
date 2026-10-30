@@ -35,6 +35,18 @@
 - **A second runtime**, in the app's language once that is chosen, checked with
   `playc conform`'s cases.
 
+## score — scoring
+
+- **Scoring methods, checked against the laws.** `Chicago` follows one reading
+  of the rules, unchecked against an authority: dealer's side vulnerable on
+  deals 2 and 3, part-scores carried until either side makes game, 100 for a
+  part-score on deal 4 that is not a game, a passed-out deal dealt again, no
+  honours. Each of those differs between clubs and books. Check them against
+  the laws (ACBL's Chicago rules, the Laws of Rubber Bridge), make the
+  variants options, and add rubber bridge, honours, and matchpoints and IMPs
+  across a set of boards. Test every method against worked examples from the
+  source, not against this code.
+
 ## sim — the simulator
 
 - **Bid from the rules, not the export.** The export holds only auctions a

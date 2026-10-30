@@ -2,6 +2,9 @@
 
 name = "first-run"          # the run's folder under model/out/runs/; the file's name by default
 
+[start]                     # optional: learners that start from saved weights
+a = "constructive/a/latest"
+
 [data]
 train = [1, 90000]          # boards trained on
 holdout = [90001, 100000]   # boards only measured on
@@ -44,10 +47,16 @@ class Training:
     #: Rounds to train; each bids `deals` training deals and updates every learner.
     rounds: int = 2000
     deals: int = 512
+    #: What each side's IMPs are counted against: `par`, the deal's par
+    #: score; or `best`, the most the side can score in a contract of its
+    #: own, which suits tables where the opponents only pass, since par counts
+    #: what the opponents could have made and a side that passes is credited
+    #: with it.
+    reward: str = "par"
     #: The learning rate of both networks.
     lr: float = 3e-4
     #: How much the policy is rewarded for keeping its choices open.
-    entropy: float = 0.01
+    entropy: float = 0.1
     #: How far one update may move a call's probability, as a ratio from 1.
     clip: float = 0.2
     #: Passes over each round's calls, in minibatches of `minibatch` calls.
@@ -69,6 +78,9 @@ class RunConfig:
     data: Data
     training: Training
     tables: tuple[Table, ...]
+    #: Learners that start from saved weights, named as `frozen:` seats name
+    #: them; the rest start untrained.
+    start: dict[str, str]
 
     @property
     def learners(self) -> tuple[str, ...]:
@@ -85,7 +97,7 @@ class RunConfig:
 
     @classmethod
     def parse(cls, raw: dict[str, Any], default_name: str) -> RunConfig:
-        _known(raw, {"name", "data", "train", "table"}, "the config")
+        _known(raw, {"name", "start", "data", "train", "table"}, "the config")
         data = _section(Data, raw.get("data", {}), "[data]")
         data = Data(
             Path(data.corpus),
@@ -94,6 +106,8 @@ class RunConfig:
             tuple(data.holdout),  # type: ignore[arg-type]
         )
         training = _section(Training, raw.get("train", {}), "[train]")
+        if training.reward not in ("par", "best"):
+            raise ValueError(f"[train] reward is par or best, given {training.reward!r}")
         tables = []
         for t in raw.get("table", []):
             _known(t, {"weight", "N", "E", "S", "W"}, "a [[table]]")
@@ -101,9 +115,13 @@ class RunConfig:
             if missing:
                 raise ValueError(f"a [[table]] has no seat for {', '.join(missing)}")
             tables.append(Table.parse(t["N"], t["E"], t["S"], t["W"], float(t.get("weight", 1))))
-        config = cls(raw.get("name", default_name), data, training, tuple(tables))
+        start = {str(k): str(v) for k, v in raw.get("start", {}).items()}
+        config = cls(raw.get("name", default_name), data, training, tuple(tables), start)
         if not config.learners:
             raise ValueError("no table has a learner: nothing to train")
+        strangers = set(start) - set(config.learners)
+        if strangers:
+            raise ValueError(f"[start] names learners no table has: {', '.join(sorted(strangers))}")
         return config
 
 

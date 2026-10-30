@@ -7,9 +7,8 @@ import json
 import sys
 from pathlib import Path
 
-from bridgesim import Library
 from bridgesim.corpus import DEFAULT_PATH, Corpus
-from bridgesim.library import DEFAULT_OUT
+from bridgesim.library import DEFAULT_OUT, Library
 
 from .bidding import Models, table_bid
 from .config import RunConfig
@@ -39,7 +38,13 @@ def _table(seats: list[str]) -> Table:
 
 def cmd_train(args) -> int:
     config = RunConfig.load(args.config)
-    run = train(config, args.config.read_text(), Library(args.out), args.resume)
+    run = train(
+        config,
+        args.config.read_text(),
+        Library(args.out),
+        args.resume,
+        say=lambda text: print(text, flush=True),
+    )
     print(f"done: {run}")
     return 0
 

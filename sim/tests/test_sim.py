@@ -5,25 +5,15 @@ from __future__ import annotations
 import pytest
 
 from bidc.cli import main as bidc
-from bridgesim import (
-    Library,
-    Lineup,
-    Team,
-    bid_hand,
-    compare,
-    contract_of,
-    corpus,
-    play_hand,
-    run_batch,
-    run_hand,
-    run_matches,
-)
+from bridgesim import corpus
 from bridgesim.dd import declarer_tricks
-from bridgesim.hand import board_deal, deals
+from bridgesim.hand import bid_hand, board_deal, contract_of, deals, play_hand, run_batch, run_hand
+from bridgesim.library import Library, Lineup, Team
+from bridgesim.match import compare, run_matches
 from playc.cards import DECK
 from playc.cli import main as playc
 from playc.engine import Contract
-from score import score
+from score.duplicate import score
 
 TINY = """\
 system tiny

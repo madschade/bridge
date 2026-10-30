@@ -26,7 +26,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from .decl import Program
-from .expand import OPPONENT, SYSTEM, Graph, OutNode
+from .expand import Graph, OutNode
 
 
 @dataclass(slots=True)
@@ -372,22 +372,3 @@ def fmt_bytes(n: int) -> str:
     if n < 1024**2:
         return f"{n / 1024:.1f}KB"
     return f"{n / 1024**2:.1f}MB"
-
-
-__all__ = [
-    "DB_SCHEMA",
-    "OPPONENT",
-    "SYSTEM",
-    "EmitStats",
-    "FlatRows",
-    "emit_flat",
-    "emit_graph",
-    "fmt_bytes",
-    "graph_row",
-    "node_payload",
-    "parent_of",
-    "write_all",
-    "write_db",
-    "write_graph",
-    "write_json_lines",
-]

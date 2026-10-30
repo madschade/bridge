@@ -12,8 +12,8 @@ from pathlib import Path
 from .calls import parse_path
 from .conform import run_system
 from .decl import Program
-from .emit import OPPONENT, SYSTEM, FlatRows, fmt_bytes, write_all
-from .expand import Expander, Graph
+from .emit import FlatRows, fmt_bytes, write_all
+from .expand import OPPONENT, SYSTEM, Expander, Graph
 from .lines import SourceError
 from .parallel import compile_parallel
 from .sources import discover_systems, read_sources

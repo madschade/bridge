@@ -14,7 +14,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from .cards import DENOMS, SEATS, random_deal
+from .cards import DENOMS, SEATS, deal_board, random_deal
 from .compile import FORMAT
 from .engine import Contract, Table, View
 from .rng import Rng
@@ -68,4 +68,33 @@ def verify(bot: Bot, conformance: dict[str, Any]) -> list[str]:
             problems.append(f"case {i}: values {decision.values}, expected {expected}")
         elif decision.card != case["card"]:
             problems.append(f"case {i}: chose {decision.card}, expected {case['card']}")
+    return problems
+
+
+#: Seeds whose boards every runtime must deal alike: the edges of the 32-bit
+#: range, and a spread between.
+BOARD_SEEDS = [0, 1, 2, 3, 42, 2**31 - 1, 2**31, 2**32 - 1] + [
+    Rng(7).below(2**32) for _ in range(16)
+]
+
+
+def board_cases() -> dict[str, Any]:
+    """`deal_board` for each of `BOARD_SEEDS`, as `boards.json` holds it."""
+    cases = []
+    for seed in BOARD_SEEDS:
+        dealer, hands = deal_board(seed)
+        cases.append(
+            {"seed": seed, "dealer": dealer, "hands": {s: list(h) for s, h in hands.items()}}
+        )
+    return {"boards": cases}
+
+
+def verify_boards(boards: dict[str, Any]) -> list[str]:
+    """Every board this runtime deals differently; empty when it conforms."""
+    problems: list[str] = []
+    for case in boards["boards"]:
+        dealer, hands = deal_board(case["seed"])
+        got = {"dealer": dealer, "hands": {s: list(h) for s, h in hands.items()}}
+        if got != {"dealer": case["dealer"], "hands": case["hands"]}:
+            problems.append(f"board {case['seed']}: dealt differently")
     return problems

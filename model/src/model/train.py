@@ -6,7 +6,8 @@ Each round:
    tables' weights, with North-South and East-West exchanged half the time;
 2. bids them, every learner drawing its calls from its policy;
 3. scores each contract from the deal's tricks: each side's reward is its
-   IMPs against the deal's par score;
+   IMPs against the deal's par score, or against the most it can score in a
+   contract of its own;
 4. grades each learner call by how much better the side did than the critic
    expected, and moves the policy towards the calls that did better (PPO), and
    the critic towards the rewards that happened.
@@ -27,15 +28,16 @@ import numpy as np
 import torch
 from torch import nn
 
-from bridgesim import Library
 from bridgesim.corpus import Board, Corpus
-from score import imps
+from bridgesim.hand import Bidding
+from bridgesim.library import Library
+from score.duplicate import imps
 
 from .bidding import RUNS, LearnerCalls, Models, bid_boards, frozen_path
 from .config import RunConfig
 from .measure import result
 from .nets import Critic, CriticInputs, PlayerInputs, Policy
-from .par import par_score
+from .par import best_score, par_score
 from .seats import Table
 
 #: Rewards are IMPs; the critic predicts them divided by this.
@@ -56,7 +58,7 @@ class Update:
     """One learner's round."""
 
     calls: int
-    #: The mean reward of its calls, in IMPs against par.
+    #: The mean reward of its calls, in IMPs against the run's `reward`.
     reward: float
     policy_loss: float
     critic_loss: float
@@ -91,23 +93,50 @@ class RoundLog:
 
     round: int
     learners: dict[str, Update]
+    #: The share of the round's deals passed out.
+    passed_out: float
     #: Each table measured on held-out deals, in rounds that measure them.
     held_out: list[TableScore] | None
 
 
 @dataclass(frozen=True, slots=True)
 class Deals:
-    """Boards, with their par scores in the same order."""
+    """Boards, with in the same order their par scores, North-South's, and the
+    most each side can score in a contract of its own."""
 
     boards: list[Board]
     par: np.ndarray
+    best_ns: np.ndarray
+    best_ew: np.ndarray
 
 
 def _boards(corpus: Corpus, seed: int, first: int, last: int) -> Deals:
     boards = [b for b in corpus.boards(seed) if first <= b.board <= last]
     if not boards:
         raise ValueError(f"the corpus holds no boards {first} to {last} of seed {seed}")
-    return Deals(boards, np.array([par_score(b) for b in boards]))
+    return Deals(
+        boards,
+        np.array([par_score(b) for b in boards]),
+        np.array([best_score(b, "NS") for b in boards]),
+        np.array([best_score(b, "EW") for b in boards]),
+    )
+
+
+def _rewards(
+    deals: Deals, picks: np.ndarray, biddings: Sequence[Bidding], reward: str
+) -> tuple[np.ndarray, np.ndarray]:
+    """Each deal's reward for North-South and for East-West, in IMPs."""
+    ns, ew = [], []
+    for i, bidding in zip(picks, biddings, strict=True):
+        par = int(deals.par[i])
+        score = result(deals.boards[i], bidding, par).score
+        if reward == "par":
+            ns.append(imps(score - par))
+            ew.append(-ns[-1])
+        else:
+            ns.append(imps(score - int(deals.best_ns[i])))
+            ew.append(imps(-score - int(deals.best_ew[i])))
+    return np.array(ns), np.array(ew)
 
 
 def train(
@@ -136,6 +165,15 @@ def train(
     learners = {}
     for name in config.learners:
         policy, critic = Policy(config.systems, cfg.hidden), Critic(cfg.hidden)
+        if name in config.start and not resume:
+            # The weights for systems known by name follow the order of the
+            # systems each run names, so they carry over only between runs
+            # naming the same systems.
+            path = frozen_path(config.start[name], runs)
+            if not path.is_file():
+                raise FileNotFoundError(f"learner {name} starts from {path}, which does not exist")
+            policy.load_state_dict(Policy.load(path).state_dict())
+            say(f"learner {name} starts from {config.start[name]}")
         learners[name] = Learner(
             name,
             policy,
@@ -168,21 +206,18 @@ def train(
             for lr in learners.values():
                 lr.policy.eval()
             biddings, kept = bid_boards(boards, dealt, models, generator=generator)
-            ns_rewards = np.array(
-                [
-                    imps(result(b, bid, int(training.par[i])).score - int(training.par[i]))
-                    for b, bid, i in zip(boards, biddings, picks, strict=True)
-                ]
-            )
+            ns_rewards, ew_rewards = _rewards(training, picks, biddings, cfg.reward)
             updates = {
-                n: _update(learners[n], calls, ns_rewards, config) for n, calls in kept.items()
+                n: _update(learners[n], calls, ns_rewards, ew_rewards, config)
+                for n, calls in kept.items()
             }
+            passed_out = sum(b.contract is None for b in biddings) / len(biddings)
             held_out = None
             if round_ % 10 == 0 or round_ == start:
                 say(
-                    f"round {round_}: "
+                    f"round {round_}: {passed_out:.0%} passed out; "
                     + "; ".join(
-                        f"{n} {u.reward:+.2f} IMPs against par, entropy {u.entropy:.2f}"
+                        f"{n} {u.reward:+.2f} IMPs against {cfg.reward}, entropy {u.entropy:.2f}"
                         for n, u in updates.items()
                     )
                 )
@@ -193,7 +228,7 @@ def train(
                 scores = evaluate(config.tables, models, holdout, cfg.eval_deals)
                 say(f"round {round_}, held-out deals:\n" + "\n".join(s.text() for s in scores))
                 held_out = scores
-            log.write(json.dumps(asdict(RoundLog(round_, updates, held_out))) + "\n")
+            log.write(json.dumps(asdict(RoundLog(round_, updates, passed_out, held_out))) + "\n")
             log.flush()
     return run
 
@@ -221,7 +256,13 @@ def _concat[T](parts: list[T]) -> T:
     )
 
 
-def _update(lr: Learner, calls: LearnerCalls, ns_rewards: np.ndarray, config: RunConfig) -> Update:
+def _update(
+    lr: Learner,
+    calls: LearnerCalls,
+    ns_rewards: np.ndarray,
+    ew_rewards: np.ndarray,
+    config: RunConfig,
+) -> Update:
     """One PPO update of a learner from its calls in a round."""
     cfg = config.training
     players: PlayerInputs = _concat(calls.players)
@@ -230,7 +271,7 @@ def _update(lr: Learner, calls: LearnerCalls, ns_rewards: np.ndarray, config: Ru
     old_logp = torch.from_numpy(np.concatenate(calls.logps)).float()
     deals = np.concatenate(calls.deals)
     north_south = np.concatenate(calls.north_south)
-    reward_imps = np.where(north_south, ns_rewards[deals], -ns_rewards[deals])
+    reward_imps = np.where(north_south, ns_rewards[deals], ew_rewards[deals])
     reward = torch.from_numpy(reward_imps / REWARD_SCALE).float()
     lr.policy.train()
     lr.critic.train()

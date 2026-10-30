@@ -166,6 +166,19 @@ class Auction:
         return state
 
     @property
+    def declarer(self) -> int | None:
+        """Seat index (0=dealer) of declarer: the first of the side that made
+        the standing bid to name its strain. None before any bid."""
+        last = self.last_bid()
+        if last is None:
+            return None
+        bid, seat = last
+        for i, c in enumerate(self.calls):
+            if c.is_bid and c.strain == bid.strain and (i - seat) % 2 == 0:
+                return i % 4
+        return seat
+
+    @property
     def finished(self) -> bool:
         """Three passes after a bid, or four passes from the start."""
         n = len(self.calls)

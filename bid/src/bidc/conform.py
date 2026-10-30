@@ -387,6 +387,3 @@ def run_system(system_dir: Path) -> list[Outcome]:
     program, _ = read_sources(system_dir)
     runner = Runner(program)
     return [runner.run(c) for c in load_cases(system_dir)]
-
-
-__all__ = ["Case", "Outcome", "Runner", "load_cases", "read_cases", "run_system"]

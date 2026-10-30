@@ -58,7 +58,9 @@ JSON.
 ## From Python
 
 ```python
-from bridgesim import Lineup, Team, bid_hand, play_hand, run_hand, run_batch, compare
+from bridgesim.hand import bid_hand, play_hand, run_batch, run_hand
+from bridgesim.library import Lineup, Team
+from bridgesim.match import compare
 
 sayc, two_over_one = Team("sayc", "basic"), Team("two-over-one", "basic")
 lineup = Lineup(ns=sayc, ew=two_over_one)

@@ -1,5 +1,9 @@
 # Model `a` against itself, against SAYC and 2/1, and against its own copy
-# from round 500, which joins once that copy is saved.
+# from round 500, which joins once that copy is saved. It starts from the
+# self-play stage's weights.
+
+[start]
+a = "selfplay/a/latest"
 
 [train]
 rounds = 4000

@@ -14,9 +14,10 @@ from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 from typing import Any
 
-from bridgesim import Bidding, Library, Lineup, Team, bid_hand
 from bridgesim.corpus import Board, Corpus
-from score import dealer, imps, score, vulnerable
+from bridgesim.hand import Bidding, bid_hand
+from bridgesim.library import Library, Lineup, Team
+from score.duplicate import dealer, imps, score, vulnerable
 
 from .par import par_score
 

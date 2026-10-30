@@ -15,9 +15,10 @@ import numpy as np
 import torch
 
 from bidc.choose import Choice
-from bridgesim import Bidding, Call, Library, contract_of
 from bridgesim.corpus import Board
-from score import dealer, vulnerable
+from bridgesim.hand import Bidding, Call, contract_of
+from bridgesim.library import Library
+from score.duplicate import dealer, vulnerable
 
 from .auction import AuctionState
 from .encode import CALLS, auction_vector, hand_vector, hands_vector, vul_vector

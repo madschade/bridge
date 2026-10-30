@@ -16,7 +16,7 @@ from pathlib import Path
 import pytest
 
 from playc import editor, facts, tsgen
-from playc.cards import SEATS, parse_deal, random_deal
+from playc.cards import BOARD_SEATS, DECK, SEATS, board_seed, deal_board, parse_deal, random_deal
 from playc.cli import main
 from playc.compile import Compiled, cells, check, compile_strategy, discover, resolve, to_json
 from playc.conformance import generate, verify
@@ -740,3 +740,33 @@ def test_build_skips_when_nothing_changed(tmp_path, capsys):
     # One strategy always builds, and a full build afterwards is not fooled.
     assert "up to date" not in build("basic")
     assert "up to date" not in build()
+
+
+def test_a_board_is_the_deal_and_dealer_the_website_gives_its_seed():
+    dealer, hands = deal_board(42)
+    assert dealer == "E"
+    assert hands["W"] == (
+        "C4",
+        "C8",
+        "D2",
+        "D3",
+        "DQ",
+        "DA",
+        "HT",
+        "HJ",
+        "S4",
+        "S6",
+        "ST",
+        "SQ",
+        "SA",
+    )
+    assert sorted(c for h in hands.values() for c in h) == sorted(DECK)
+    assert [deal_board(s)[0] for s in range(4)] == list(BOARD_SEATS)
+    assert deal_board(2**32 + 5) == deal_board(5)
+
+
+def test_a_board_seed_gives_the_dealer_asked_for():
+    for dealer in BOARD_SEATS:
+        for rand in (0, 1, 7, 2**32 - 1):
+            seed = board_seed(dealer, rand)
+            assert 0 < seed < 2**32 and deal_board(seed)[0] == dealer

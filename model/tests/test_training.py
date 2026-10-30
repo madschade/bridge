@@ -11,10 +11,23 @@ import pytest
 import torch
 
 from bidc.calls import parse_path
-from model import Models, Policy, RunConfig, Seat, Table, bid_boards, system_bid, train
 from model.auction import AuctionState
+from model.bidding import Models, bid_boards
+from model.config import RunConfig
 from model.encode import CALLS
-from model.seats import NAMED_SYSTEM, OTHER_MODEL, OTHER_SYSTEM, PASSER, SAME, identities
+from model.measure import system_bid
+from model.nets import Policy
+from model.seats import (
+    NAMED_SYSTEM,
+    OTHER_MODEL,
+    OTHER_SYSTEM,
+    PASSER,
+    SAME,
+    Seat,
+    Table,
+    identities,
+)
+from model.train import train
 
 # --- the auction -----------------------------------------------------------
 
@@ -75,6 +88,8 @@ def test_config_reads_tables_and_settings():
         {"table": [TABLE], "train": {"rouns": 3}},
         {"table": [TABLE], "tabel": []},
         {"table": [{"N": "pass", "E": "pass", "S": "pass", "W": "pass"}]},
+        {"table": [TABLE], "start": {"b": "run/b/latest"}},
+        {"table": [TABLE], "train": {"reward": "imps"}},
     ],
 )
 def test_config_refuses_mistakes(raw):
@@ -135,6 +150,7 @@ def test_training_runs_saves_and_resumes(setup, tmp_path):
             {"N": "learner:a", "E": "frozen:tiny-run/a/round-0001", "S": "learner:a", "W": "pass"},
         ],
     }
+    raw["train"]["reward"] = "best"
     said = []
     run = train(RunConfig.parse(raw, "x"), "", setup.library, say=said.append, runs=tmp_path)
     assert sorted(p.name for p in (run / "a").iterdir()) == [
@@ -156,3 +172,23 @@ def test_training_runs_saves_and_resumes(setup, tmp_path):
     log = [json.loads(line) for line in (run / "log.jsonl").read_text().splitlines()]
     assert [e["round"] for e in log] == [1, 2, 3]
     assert Policy.load(run / "a" / "latest.pt").systems == ("tiny",)
+
+    # A second run starts from the first one's weights.
+    raw2 = raw | {"name": "next", "start": {"a": "tiny-run/a/latest"}, "table": [TABLE]}
+    raw2["train"] = raw["train"] | {"rounds": 1, "eval_every": 5}
+    said.clear()
+    train(RunConfig.parse(raw2, "x"), "", setup.library, say=said.append, runs=tmp_path)
+    assert "learner a starts from tiny-run/a/latest" in said
+
+
+def test_an_untrained_policy_bids_cheaply(setup):
+    board = next(setup.corpus.boards())
+    table = Table.parse(*["learner:a"] * 4)
+    policy = Policy()
+    _, kept = bid_boards([board], [table], Models(setup.library, {"a": policy}), greedy=True)
+    x = kept["a"].players[0]
+    p = dict(zip(CALLS, torch.softmax(policy(x), dim=-1)[0].tolist(), strict=True))
+    # The dealer's first call: pass likeliest, every one-level bid alike,
+    # each two-level bid six times less likely.
+    assert p["P"] > p["1C"] * 5
+    assert p["1C"] == pytest.approx(p["1N"]) == pytest.approx(p["2C"] * 6)

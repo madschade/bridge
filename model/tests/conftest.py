@@ -8,8 +8,8 @@ from pathlib import Path
 import pytest
 
 from bidc.cli import main as bidc
-from bridgesim import Library
 from bridgesim.corpus import Corpus, build
+from bridgesim.library import Library
 
 TINY = """\
 system tiny

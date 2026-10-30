@@ -118,6 +118,43 @@ export class Rng {
   }
 }
 
+/** The order a board's hands are dealt in, and its dealer is picked from. */
+export const BOARD_SEATS = 'WNES'
+
+/** Floats in `[0, 1)`: mulberry32. */
+function mulberry32(seed: number): () => number {
+  let a = seed >>> 0
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0
+    let t = a
+    t = Math.imul(t ^ (t >>> 15), t | 1)
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+  }
+}
+
+/**
+ * The dealer and hands a seed names on the website (a practice link, a
+ * table's board). mulberry32 from the seed shuffles the deck in `DECK` order,
+ * Fisher-Yates from the last card; West takes the first 13, then North, East
+ * and South. The dealer is `BOARD_SEATS[seed % 4]`.
+ */
+export function dealBoard(seed: number): { dealer: Seat; hands: Record<Seat, Card[]> } {
+  const deck = [...DECK]
+  const rng = mulberry32(seed)
+  for (let i = deck.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1))
+    const t = deck[i]
+    deck[i] = deck[j]
+    deck[j] = t
+  }
+  const hands: Record<Seat, Card[]> = {}
+  ;[...BOARD_SEATS].forEach((s, i) => {
+    hands[s] = ordered(deck.slice(13 * i, 13 * i + 13))
+  })
+  return { dealer: BOARD_SEATS[(seed >>> 0) % 4], hands }
+}
+
 /** Shuffle the deck in `DECK` order and give 13 cards to each seat, N first. */
 export function randomDeal(rng: Rng): Record<Seat, Card[]> {
   const deck = [...DECK]

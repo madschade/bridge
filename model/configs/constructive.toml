@@ -1,0 +1,15 @@
+# Model `a` with partner against two passing opponents: it learns to reach good
+# contracts before it has opponents to compete with. A first stage for the
+# others, which start from its weights. With opponents who never bid, each
+# side is rewarded against the most it can score in a contract of its own.
+
+[train]
+rounds = 1000
+deals = 512
+reward = "best"
+
+[[table]]
+N = "learner:a"
+E = "pass"
+S = "learner:a"
+W = "pass"

@@ -50,6 +50,13 @@ From the repo root these are `just play check`, and so on.
 `playc play basic random --show` prints every card with the rule that chose
 it, its `why`, and, for a rule that judges, the number each candidate got.
 
+## Boards
+
+`deal_board(seed)` (`dealBoard` in TypeScript) is the dealer and hands a seed
+names on the website: bridgle's practice links deal it in the browser, and its
+tables on their server. `playc build` writes `out/boards.json` from the Python
+runtime, and `playc conform` holds both runtimes to it.
+
 ## The model
 
 ```

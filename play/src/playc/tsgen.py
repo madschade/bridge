@@ -236,7 +236,10 @@ def write(out: Path, compiled: dict[str, Compiled], *, fresh: bool) -> list[Path
             old.unlink()
     ts.mkdir(parents=True, exist_ok=True)
     written = [ts / "runtime.ts"]
-    written[0].write_text(RUNTIME.read_text())
+    written[0].write_text(
+        "// Copied by playc from play/src/playc/ts/runtime.ts. Do not edit: change\n"
+        "// it there and rebuild.\n\n" + RUNTIME.read_text()
+    )
     for sid, c in sorted(compiled.items()):
         path = ts / f"{sid}.ts"
         path.write_text(module(c))

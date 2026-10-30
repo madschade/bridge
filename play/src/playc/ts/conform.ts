@@ -32,7 +32,7 @@ if (!outArg) {
 const out = resolve(outArg)
 // The runtime the compiled modules import, not this directory's copy, so the
 // views built here are the same classes they use.
-const { Rng, View } = await import(pathToFileURL(join(out, 'ts', 'runtime.ts')).href)
+const { Rng, View, dealBoard } = await import(pathToFileURL(join(out, 'ts', 'runtime.ts')).href)
 
 let failed = false
 for (const id of readdirSync(out).sort()) {
@@ -66,6 +66,22 @@ for (const id of readdirSync(out).sort()) {
   })
   for (const p of problems) console.log(`  ${p}`)
   console.log(`${problems.length ? 'FAIL' : 'PASS'}  ${id} (ts): ${problems.length} mismatch(es)`)
+  failed ||= problems.length > 0
+}
+
+// The boards `playc build` wrote from the Python runtime: dealt alike here.
+const boards = join(out, 'boards.json')
+if (!only && existsSync(boards)) {
+  type Board = { seed: number; dealer: string; hands: Record<string, string[]> }
+  const problems: string[] = []
+  for (const b of (JSON.parse(readFileSync(boards, 'utf8')) as { boards: Board[] }).boards) {
+    const got = dealBoard(b.seed)
+    if (JSON.stringify(got) !== JSON.stringify({ dealer: b.dealer, hands: b.hands })) {
+      problems.push(`board ${b.seed}: dealt differently`)
+    }
+  }
+  for (const p of problems) console.log(`  ${p}`)
+  console.log(`${problems.length ? 'FAIL' : 'PASS'}  boards (ts): ${problems.length} mismatch(es)`)
   failed ||= problems.length > 0
 }
 process.exit(failed ? 1 : 0)

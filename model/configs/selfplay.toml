@@ -1,4 +1,8 @@
 # Model `a` in all four seats: it learns its own calls and its opponents' at once.
+# It starts from the constructive stage's weights.
+
+[start]
+a = "constructive/a/latest"
 
 [train]
 rounds = 2000
