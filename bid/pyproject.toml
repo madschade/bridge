@@ -6,7 +6,7 @@ requires-python = ">=3.12"
 dependencies = []
 
 [project.scripts]
-bidc = "bidc.cli:main"
+bidc = "bidc.cli.main:main"
 
 [build-system]
 requires = ["hatchling"]

@@ -14,9 +14,9 @@ from pathlib import Path
 
 import pytest
 
-from bidc.decl import Program
-from bidc.expand import Expander, Graph
-from bidc.sources import read_sources
+from bidc.core.decl import Program
+from bidc.core.expand import Expander, Graph
+from bidc.core.sources import read_sources
 
 HERE = Path(__file__).resolve().parent
 MINI = HERE / "fixtures" / "mini"

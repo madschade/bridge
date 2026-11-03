@@ -7,9 +7,9 @@ from pathlib import Path
 
 import pytest
 
-from bidc.cli import main as bidc
-from bridgesim.corpus import Corpus, build
-from bridgesim.library import Library
+from bidc.cli.main import main as bidc
+from bridgesim.core.library import Library
+from deals.core.corpus import Corpus, build
 
 TINY = """\
 system tiny

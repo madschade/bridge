@@ -11,7 +11,7 @@ from __future__ import annotations
 import pytest
 
 from bidc.conform import run_system
-from bidc.situation import parse_guard, vocabulary
+from bidc.core.situation import parse_guard, vocabulary
 
 from .conftest import SYSTEMS, build
 

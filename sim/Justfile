@@ -18,10 +18,6 @@ compare a b boards="100":
 batch ns ew boards="10":
     uv run bridgesim batch {{ns}} {{ew}} --boards {{boards}}
 
-# Add boards and their double-dummy tables to data/deals.db, e.g. `just corpus 100000`; boards already there are skipped
-corpus boards="10000" seed="1":
-    uv run bridgesim corpus --boards {{boards}} --seed {{seed}}
-
 # Run the test suite
 test:
     uv run pytest -q

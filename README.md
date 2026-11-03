@@ -7,7 +7,7 @@
 | [`sim/`](./sim) | `bridgesim`: bots bidding and playing deals against each other, scored at duplicate |
 | [`score/`](./score) | `score`: duplicate scoring, IMPs, and expected scores over a spread of tricks |
 | [`model/`](./model) | `model`: bidding models trained and measured on the deal corpus |
-| [`data/`](./data) | the deal corpus: deals with their double-dummy tables, built by `bridgesim` |
+| [`data/`](./data) | `deals`: the deal corpus, deals with their double-dummy tables and par scores |
 
 ## Python
 

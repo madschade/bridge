@@ -1,0 +1,9 @@
+# --- develop -----------------------------------------------------------------
+
+# Add boards and their double-dummy tables to deals.db, e.g. `just build 100000`; boards already there are skipped
+build boards="10000" seed="1":
+    uv run deals build --boards {{boards}} --seed {{seed}}
+
+# Run the test suite
+test:
+    uv run pytest -q

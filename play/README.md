@@ -356,7 +356,7 @@ and `out/ts/`, the strategies compiled to TypeScript:
 | file | what it is |
 |---|---|
 | `<id>.ts` | one strategy as code: `choose(view, rng)` walks its situations and rules as `if`s, each expression written out as calls on the runtime, each look-ahead a direct call of the strategy it names |
-| `runtime.ts` | what the modules are written in: cards, SplitMix64, the table, the facts, choosing and looking ahead. Copied from `src/playc/ts/`, where it is maintained as the twin of the Python runtime |
+| `runtime.ts` | what the modules are written in: cards, SplitMix64, the table, the facts, choosing and looking ahead. Copied from `src/playc/runtime/ts/`, where it is maintained as the twin of the Python runtime (`runtime/bot.py`) |
 | `index.ts` | `strategies`, every module by id |
 
 The modules import each other and the runtime with `.ts` extensions and use
@@ -410,7 +410,7 @@ from it: the rule that decides (`at`), the `candidates` it names, the `values`
 it gives them when it judges, and the `card` played. `playc conform` checks
 this runtime against `out/`.
 
-The generator is SplitMix64 (`rng.py`), and the runtime draws from it in a
+The generator is SplitMix64 (`core/rng.py`), and the runtime draws from it in a
 fixed order: once for each `chance` that is tested; while imagining deals,
 to shuffle and deal the unseen cards; and once to choose among the
 candidates, which are kept from clubs to spades, two to ace.

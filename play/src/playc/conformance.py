@@ -14,11 +14,11 @@ from __future__ import annotations
 
 from typing import Any
 
-from .cards import DENOMS, SEATS, deal_board, random_deal
-from .compile import FORMAT
-from .engine import Contract, Table, View
-from .rng import Rng
-from .runtime import Bot
+from playc.core.cards import DENOMS, SEATS, deal_board, random_deal
+from playc.core.engine import Contract, Table, View
+from playc.core.rng import Rng
+from playc.export.strategy import FORMAT
+from playc.runtime.bot import Bot
 
 #: Values are compared to this tolerance, for runtimes whose float arithmetic
 #: rounds differently.

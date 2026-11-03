@@ -9,16 +9,16 @@ from __future__ import annotations
 
 import pytest
 
-from bidc.calls import DOUBLE, PASS, REDOUBLE, Auction, Call, parse_path
-from bidc.constraints import Constraint, Range, Term
-from bidc.decl import CallRule, parse_program
-from bidc.emit import emit_flat
-from bidc.expand import Expander, compile_program, if_vocabulary
-from bidc.expr import Env, parse_constraint
-from bidc.hands import Bounds, HandClass, bounds, class_index, n_classes, n_shapes, universe
-from bidc.lines import SourceError, read_nodes
-from bidc.situation import _ROLES, Matcher, parse_guard, vocabulary
-from bidc.state import Force, State, initial
+from bidc.core.calls import DOUBLE, PASS, REDOUBLE, Auction, Call, parse_path
+from bidc.core.constraints import Constraint, Range, Term
+from bidc.core.decl import CallRule, parse_program
+from bidc.core.expand import Expander, compile_program, if_vocabulary
+from bidc.core.expr import Env, parse_constraint
+from bidc.core.hands import Bounds, HandClass, bounds, class_index, n_classes, n_shapes, universe
+from bidc.core.lines import SourceError, read_nodes
+from bidc.core.situation import _ROLES, Matcher, parse_guard, vocabulary
+from bidc.core.state import Force, State, initial
+from bidc.export.rows import emit_flat
 
 
 def compile_src(src: str):

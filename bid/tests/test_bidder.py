@@ -6,9 +6,9 @@ from pathlib import Path
 
 import pytest
 
-from bidc.bidder import Bidder
-from bidc.choose import Hand, holds, position
-from bidc.cli import main
+from bidc.bidding.choose import Hand, holds, position
+from bidc.bidding.db import Bidder
+from bidc.cli.main import main
 
 TINY = """\
 system tiny

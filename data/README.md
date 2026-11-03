@@ -1,4 +1,4 @@
-# data
+# deals — the deal corpus
 
 `deals.db` is a corpus of deals with their double-dummy tables: for every deal,
 the tricks each strain takes from each declarer when all four players see every
@@ -8,8 +8,8 @@ and kept. The file is generated and not committed.
 ## Build
 
 ```sh
-just sim corpus 100000          # boards 1 to 100000 of seed 1
-just sim corpus 100000 7        # the same boards of seed 7
+just data build 100000          # boards 1 to 100000 of seed 1
+just data build 100000 7        # the same boards of seed 7
 ```
 
 A build adds only the boards the file does not hold, and saves as it goes, so
@@ -39,7 +39,7 @@ sqlite3 data/deals.db "SELECT avg(max(nt_n, nt_s) >= 9) FROM deals"   # how ofte
 In Python:
 
 ```python
-from bridgesim.corpus import Corpus
+from deals.core.corpus import Corpus
 
 with Corpus() as corpus:
     for b in corpus.boards():
@@ -47,3 +47,7 @@ with Corpus() as corpus:
         b.declarer_tricks(contract)  # for a playc Contract
     corpus.db.execute("SELECT ...")  # any query of your own
 ```
+
+`deals.core.par` gives a board's par score from its tricks, dealer and
+vulnerability (`par_score(board)`), and the most a side scores when the
+opponents never bid (`best_score(board, "NS")`).

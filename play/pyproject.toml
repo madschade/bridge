@@ -6,7 +6,7 @@ requires-python = ">=3.12"
 dependencies = []
 
 [project.scripts]
-playc = "playc.cli:main"
+playc = "playc.cli.main:main"
 
 [build-system]
 requires = ["hatchling"]

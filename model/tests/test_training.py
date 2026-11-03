@@ -10,14 +10,14 @@ import numpy as np
 import pytest
 import torch
 
-from bidc.calls import parse_path
-from model.auction import AuctionState
-from model.bidding import Models, bid_boards
-from model.config import RunConfig
-from model.encode import CALLS
-from model.measure import system_bid
-from model.nets import Policy
-from model.seats import (
+from bidc.core.calls import parse_path
+from model.core.auction import AuctionState
+from model.core.bidding import Models, bid_boards
+from model.core.config import RunConfig
+from model.core.encode import CALLS
+from model.core.measure import system_bid
+from model.core.nets import Policy
+from model.core.seats import (
     NAMED_SYSTEM,
     OTHER_MODEL,
     OTHER_SYSTEM,
@@ -27,7 +27,7 @@ from model.seats import (
     Table,
     identities,
 )
-from model.train import train
+from model.core.train import train
 
 # --- the auction -----------------------------------------------------------
 

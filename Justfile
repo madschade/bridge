@@ -13,6 +13,9 @@ mod score
 # Bidding models on the deal corpus: `just model <recipe>`, e.g. `just model measure sayc`
 mod model
 
+# The deal corpus, data/deals.db: `just data <recipe>`, e.g. `just data build 100000`
+mod data
+
 # List every recipe, including each module's
 default:
     @just --list --list-submodules
@@ -58,7 +61,7 @@ cov integration="no":
     rm -f "$COVERAGE_FILE"
     marker="not integration"
     if [ "{{integration}}" = yes ]; then marker=""; fi
-    for p in bid play sim score model; do
+    for p in bid play sim score model data; do
         (cd "$root/$p" && uv run pytest -q -m "$marker" --cov --cov-config="$root/pyproject.toml" --cov-append --cov-report=)
     done
     uv run coverage report --rcfile="$root/pyproject.toml"

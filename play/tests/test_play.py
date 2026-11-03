@@ -15,18 +15,29 @@ from pathlib import Path
 
 import pytest
 
-from playc import editor, facts, tsgen
-from playc.cards import BOARD_SEATS, DECK, SEATS, board_seed, deal_board, parse_deal, random_deal
-from playc.cli import main
-from playc.compile import Compiled, cells, check, compile_strategy, discover, resolve, to_json
+from playc.cli import editor
+from playc.cli.editor import GRAMMAR
+from playc.cli.main import main
 from playc.conformance import generate, verify
-from playc.editor import GRAMMAR
-from playc.engine import Contract, PlayError, Table, Trick, View, Visibility
-from playc.facts import sample_deal, situation, voids
-from playc.lang import CLAUSES, parse_strategy
-from playc.lines import SourceError, read_nodes
-from playc.rng import Rng
-from playc.runtime import Bot, BotSeat, play_out
+from playc.core import facts
+from playc.core.cards import (
+    BOARD_SEATS,
+    DECK,
+    SEATS,
+    board_seed,
+    deal_board,
+    parse_deal,
+    random_deal,
+)
+from playc.core.compile import Compiled, cells, check, compile_strategy, discover, resolve
+from playc.core.engine import Contract, PlayError, Table, Trick, View, Visibility
+from playc.core.facts import sample_deal, situation, voids
+from playc.core.lang import CLAUSES, parse_strategy
+from playc.core.lines import SourceError, read_nodes
+from playc.core.rng import Rng
+from playc.export import typescript
+from playc.export.strategy import to_json
+from playc.runtime.bot import Bot, BotSeat, play_out
 
 STRATEGIES = Path(__file__).resolve().parents[1] / "strategies"
 
@@ -600,7 +611,7 @@ def compiled_ts(tmp_path_factory) -> Path:
         c = compile_strategy(STRATEGIES, sid)
         for other, strategy in c.library.items():
             modules.setdefault(other, Compiled(strategy, c.library))
-    tsgen.write(out, modules, fresh=True)
+    typescript.write(out, modules, fresh=True)
     return out / "ts"
 
 
@@ -665,9 +676,12 @@ on any
     cases = generate(Bot(to_json(compiled)), deals=20, per_deal=6)
     (tmp_path / "every").mkdir()
     (tmp_path / "every" / "conformance.json").write_text(json.dumps(cases, indent=1))
-    tsgen.write(tmp_path, {s.id: compiled}, fresh=True)
+    typescript.write(tmp_path, {s.id: compiled}, fresh=True)
     run = subprocess.run(
-        ["node", str(tsgen.CONFORM), str(tmp_path)], capture_output=True, text=True, check=False
+        ["node", str(typescript.CONFORM), str(tmp_path)],
+        capture_output=True,
+        text=True,
+        check=False,
     )
     assert run.returncode == 0, run.stdout + run.stderr
     assert "PASS  every (ts)" in run.stdout

@@ -1,0 +1,25 @@
+[project]
+name = "deals"
+version = "0.1.0"
+description = "The deal corpus: deals with their double-dummy tables, and their par scores"
+requires-python = ">=3.14"
+dependencies = ["playc", "score", "dds3"]
+
+[project.scripts]
+deals = "deals.cli.main:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/deals"]
+
+[tool.uv.sources]
+playc = { workspace = true }
+score = { workspace = true }
+bridgesim = { workspace = true }
+
+# The corpus test checks its tables against the simulator's double-dummy player.
+[dependency-groups]
+dev = ["bridgesim"]

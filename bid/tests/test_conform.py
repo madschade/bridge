@@ -8,8 +8,8 @@ from pathlib import Path
 import pytest
 
 from bidc.conform import Runner, load_cases, read_cases
-from bidc.lines import SourceError
-from bidc.sources import read_sources
+from bidc.core.lines import SourceError
+from bidc.core.sources import read_sources
 
 from .conftest import MINI
 

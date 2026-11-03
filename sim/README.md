@@ -58,9 +58,9 @@ JSON.
 ## From Python
 
 ```python
-from bridgesim.hand import bid_hand, play_hand, run_batch, run_hand
-from bridgesim.library import Lineup, Team
-from bridgesim.match import compare
+from bridgesim.core.hand import bid_hand, play_hand, run_batch, run_hand
+from bridgesim.core.library import Lineup, Team
+from bridgesim.core.match import compare
 
 sayc, two_over_one = Team("sayc", "basic"), Team("two-over-one", "basic")
 lineup = Lineup(ns=sayc, ew=two_over_one)
@@ -95,8 +95,9 @@ directory to read systems and strategies from. Every result has `to_json`.
 ### Boards and workers
 
 Each board is dealt from the seed and its own number alone
-(`board_deal(seed, board)`), so the same seed gives the same deals and the same
-play, and any board can be made without the ones before it. `run_batch`,
+(`playc.core.cards.board_deal(seed, board)`), so the same seed gives the same
+deals and the same play, and any board can be made without the ones before it.
+`run_batch`,
 `run_matches` and `compare` take `first`, the board to start from, and
 `workers`, the number of processes that share the boards (`None` is one per
 core). Results come back in board order whatever the number of workers, and
@@ -138,12 +139,6 @@ For each team, a `Report` gives:
 
 `report.boards` counts the boards, and `report.summary()` is the text the
 command line prints.
-
-## The corpus
-
-`bridgesim.corpus` builds and reads `data/deals.db`, the simulator's deals with
-their double-dummy tables (`just corpus 100000`); [`data/`](../data) describes
-it.
 
 ## Scoring
 

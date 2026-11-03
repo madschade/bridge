@@ -5,6 +5,7 @@ description = "Bidding models trained and measured on the deal corpus"
 requires-python = ">=3.14"
 dependencies = [
     "bridgesim",
+    "deals",
     "score",
     "dds3",
     "torch>=2.14.1",
@@ -12,7 +13,7 @@ dependencies = [
 ]
 
 [project.scripts]
-model = "model.cli:main"
+model = "model.cli.main:main"
 
 [build-system]
 requires = ["hatchling"]
@@ -23,4 +24,5 @@ packages = ["src/model"]
 
 [tool.uv.sources]
 bridgesim = { workspace = true }
+deals = { workspace = true }
 score = { workspace = true }

@@ -50,7 +50,7 @@ the passers could have made, and passing out earns it IMPs on half the deals.
 
 A run is set by a TOML config: the deals it trains on, the training settings,
 and its tables, each with a weight for how often it is played. The config's
-docstring in `src/model/config.py` lists every setting.
+docstring in `src/model/core/config.py` lists every setting.
 
 ```toml
 [start]                     # learners that start from saved weights

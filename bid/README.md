@@ -417,19 +417,19 @@ and beside them `systems.json`: one `{"id", "name", "summary"}` per system, so a
 consumer can list the systems without reading a graph. It is written only when
 every system exported, so it never names a system whose export failed.
 
-`--web` writes the format a website fetches instead of `bids.json`, `bids.db`
+`--web` writes the sharded format a website fetches instead of `bids.json`, `bids.db`
 and `graph.json`: `meanings.json`, each distinct row once; `nodes/<k>.json`, the
 tree in shards of 1,024 nodes, each node `[meaning, ...children]`; and
 `index.json`, the roots, node count, shard size and a `version` hashed from the
 content, for the pages to fetch the other files with `?v=<version>` so a browser
-never mixes two exports. `bidc/web.py` describes the layout.
+never mixes two exports. `bidc/export/shards.py` describes the layout.
 
 ### Bidding a hand
 
-`bidc.bidder` reads an export and bids dealt hands from it:
+`bidc.bidding.db` reads an export and bids dealt hands from it:
 
 ```python
-from bidc.bidder import Bidder
+from bidc.bidding.db import Bidder
 
 with Bidder("out/sayc") as sayc:  # the directory holding bids.db
     c = sayc.choose(

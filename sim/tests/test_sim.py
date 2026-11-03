@@ -4,15 +4,14 @@ from __future__ import annotations
 
 import pytest
 
-from bidc.cli import main as bidc
-from bridgesim import corpus
-from bridgesim.dd import declarer_tricks
-from bridgesim.hand import bid_hand, board_deal, contract_of, deals, play_hand, run_batch, run_hand
-from bridgesim.library import Library, Lineup, Team
-from bridgesim.match import compare, run_matches
-from playc.cards import DECK
-from playc.cli import main as playc
-from playc.engine import Contract
+from bidc.cli.main import main as bidc
+from bridgesim.core.dd import declarer_tricks
+from bridgesim.core.hand import bid_hand, contract_of, deals, play_hand, run_batch, run_hand
+from bridgesim.core.library import Library, Lineup, Team
+from bridgesim.core.match import compare, run_matches
+from playc.cli.main import main as playc
+from playc.core.cards import DECK, board_deal
+from playc.core.engine import Contract
 from score.duplicate import score
 
 TINY = """\
@@ -172,25 +171,3 @@ def test_a_team_plays_one_way(library):
 def test_compare_double_dummy(library):
     report = compare(4, DD, DD, 3, library)
     assert report.boards == 4 and report.a.imps == 0
-
-
-# --- the corpus ------------------------------------------------------------
-
-
-def test_corpus_builds_resumes_and_matches_the_solver(tmp_path):
-    path = tmp_path / "deals.db"
-    assert corpus.build(3, 5, path=path) == 3
-    assert corpus.build(5, 5, path=path) == 2
-    with corpus.Corpus(path) as c:
-        assert len(c) == 5
-        boards = list(c.boards(5))
-        assert [b.board for b in boards] == [1, 2, 3, 4, 5]
-        for b in boards:
-            assert b.deal == board_deal(5, b.board)[0]
-            for contract in (Contract(3, "N", "S"), Contract(4, "S", "E")):
-                assert b.declarer_tricks(contract) == declarer_tricks(b.deal, contract)
-        assert c.board(9, 5) is None
-        assert c.db.execute("SELECT dealer, vul FROM deals WHERE board = 2").fetchone() == (
-            "E",
-            "NS",
-        )

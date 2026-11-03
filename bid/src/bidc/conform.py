@@ -56,14 +56,14 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from . import honours
-from .calls import parse_path
-from .expand import Expander, Graph
-from .expr import Env, parse_constraint
-from .hands import shape_hcp_mask, witnesses
-from .lines import Loc, SourceError
-from .sources import read_sources
-from .state import Force, State, initial
+from bidc.core import honours
+from bidc.core.calls import parse_path
+from bidc.core.expand import Expander, Graph
+from bidc.core.expr import Env, parse_constraint
+from bidc.core.hands import shape_hcp_mask, witnesses
+from bidc.core.lines import Loc, SourceError
+from bidc.core.sources import read_sources
+from bidc.core.state import Force, State, initial
 
 FORCES = {
     # An ask (Stayman, Blackwood, a feature ask) obliges partner to answer: it

@@ -6,7 +6,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from bidc.cli import main
+from bidc.cli.main import main
 
 TINY = """\
 system {id}

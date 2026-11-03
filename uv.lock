@@ -11,6 +11,7 @@ members = [
     "bidc",
     "bridge",
     "bridgesim",
+    "deals",
     "model",
     "playc",
     "score",
@@ -43,6 +44,7 @@ source = { virtual = "." }
 dependencies = [
     { name = "bidc" },
     { name = "bridgesim" },
+    { name = "deals" },
     { name = "model" },
     { name = "playc" },
     { name = "score" },
@@ -60,6 +62,7 @@ dev = [
 requires-dist = [
     { name = "bidc", editable = "bid" },
     { name = "bridgesim", editable = "sim" },
+    { name = "deals", editable = "data" },
     { name = "model", editable = "model" },
     { name = "playc", editable = "play" },
     { name = "score", editable = "score" },
@@ -262,6 +265,31 @@ wheels = [
 ]
 
 [[package]]
+name = "deals"
+version = "0.1.0"
+source = { editable = "data" }
+dependencies = [
+    { name = "dds3" },
+    { name = "playc" },
+    { name = "score" },
+]
+
+[package.dev-dependencies]
+dev = [
+    { name = "bridgesim" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "dds3" },
+    { name = "playc", editable = "play" },
+    { name = "score", editable = "score" },
+]
+
+[package.metadata.requires-dev]
+dev = [{ name = "bridgesim", editable = "sim" }]
+
+[[package]]
 name = "filelock"
 version = "4.2.4"
 source = { registry = "https://pypi.org/simple" }
@@ -385,6 +413,7 @@ source = { editable = "model" }
 dependencies = [
     { name = "bridgesim" },
     { name = "dds3" },
+    { name = "deals" },
     { name = "numpy" },
     { name = "score" },
     { name = "torch" },
@@ -394,6 +423,7 @@ dependencies = [
 requires-dist = [
     { name = "bridgesim", editable = "sim" },
     { name = "dds3" },
+    { name = "deals", editable = "data" },
     { name = "numpy", specifier = ">=2.5.4" },
     { name = "score", editable = "score" },
     { name = "torch", specifier = ">=2.14.1" },
