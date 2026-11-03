@@ -47,3 +47,19 @@ lint:
 fmt:
     uv run ruff check --fix .
     uv run ruff format .
+
+# Test coverage of every package, combined into one report (and out/coverage/); `integration=yes` adds bid's real-system tests (minutes)
+cov integration="no":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    case "{{integration}}" in yes|no) ;; *) echo "integration is yes or no" >&2; exit 1 ;; esac
+    root="{{justfile_directory()}}"
+    export COVERAGE_FILE="$root/.coverage"
+    rm -f "$COVERAGE_FILE"
+    marker="not integration"
+    if [ "{{integration}}" = yes ]; then marker=""; fi
+    for p in bid play sim score model; do
+        (cd "$root/$p" && uv run pytest -q -m "$marker" --cov --cov-config="$root/pyproject.toml" --cov-append --cov-report=)
+    done
+    uv run coverage report --rcfile="$root/pyproject.toml"
+    uv run coverage html --rcfile="$root/pyproject.toml"

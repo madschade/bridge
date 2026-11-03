@@ -6,3 +6,4 @@ __pycache__/
 out/
 # Generated corpora (data/README.md says how to build them).
 data/*.db*
+.coverage
