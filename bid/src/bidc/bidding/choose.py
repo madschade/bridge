@@ -13,8 +13,9 @@ from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from typing import Any
 
-from bidc.core.calls import parse_call, parse_path
 from bidc.core.hands import SUITS, HandClass
+from bridgetypes.auction import parse_path
+from bridgetypes.calls import parse_call
 
 RANKS = "23456789TJQKA"
 _HCP = {"A": 4, "K": 3, "Q": 2, "J": 1}

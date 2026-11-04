@@ -3,7 +3,7 @@ name = "bidc"
 version = "0.1.0"
 description = "A compiler for bridge bidding systems"
 requires-python = ">=3.12"
-dependencies = []
+dependencies = ["bridgetypes"]
 
 [project.scripts]
 bidc = "bidc.cli.main:main"

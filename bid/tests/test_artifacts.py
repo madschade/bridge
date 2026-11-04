@@ -18,7 +18,6 @@ import sqlite3
 import pytest
 
 from bidc.cli.stats import path_totals
-from bidc.core.calls import Auction, parse_call, parse_path
 from bidc.core.constraints import Constraint, Range, Term
 from bidc.core.expand import OPPONENT, Expander, compile_program
 from bidc.core.parallel import compile_parallel
@@ -27,6 +26,8 @@ from bidc.export.db import write_db
 from bidc.export.graph import emit_graph
 from bidc.export.rows import emit_flat, parent_of, write_json_lines
 from bidc.export.write import write_all
+from bridgetypes.auction import Auction, parse_path
+from bridgetypes.calls import parse_call
 
 from .conftest import MINI
 

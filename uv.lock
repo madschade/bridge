@@ -11,6 +11,7 @@ members = [
     "bidc",
     "bridge",
     "bridgesim",
+    "bridgetypes",
     "deals",
     "model",
     "playc",
@@ -36,6 +37,12 @@ wheels = [
 name = "bidc"
 version = "0.1.0"
 source = { editable = "bid" }
+dependencies = [
+    { name = "bridgetypes" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "bridgetypes", editable = "types" }]
 
 [[package]]
 name = "bridge"
@@ -44,6 +51,7 @@ source = { virtual = "." }
 dependencies = [
     { name = "bidc" },
     { name = "bridgesim" },
+    { name = "bridgetypes" },
     { name = "deals" },
     { name = "model" },
     { name = "playc" },
@@ -62,6 +70,7 @@ dev = [
 requires-dist = [
     { name = "bidc", editable = "bid" },
     { name = "bridgesim", editable = "sim" },
+    { name = "bridgetypes", editable = "types" },
     { name = "deals", editable = "data" },
     { name = "model", editable = "model" },
     { name = "playc", editable = "play" },
@@ -94,6 +103,11 @@ requires-dist = [
     { name = "playc", editable = "play" },
     { name = "score", editable = "score" },
 ]
+
+[[package]]
+name = "bridgetypes"
+version = "0.1.0"
+source = { editable = "types" }
 
 [[package]]
 name = "colorama"

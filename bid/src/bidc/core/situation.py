@@ -10,7 +10,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from .calls import Call, Kind
+from bridgetypes.calls import DOUBLE, PASS, REDOUBLE, Bid, Call
+
 from .hands import SUITS
 from .introspect import match_keywords
 from .lines import Loc, SourceError
@@ -27,7 +28,7 @@ def _is_class(call: Call, name: str) -> bool:
     """Does `call` belong to the named class of bids?"""
     if name == "any":
         return True
-    if not call.is_bid:
+    if not isinstance(call, Bid):
         return False
     level, strain = call.level, call.strain
     match name:
@@ -176,10 +177,7 @@ class Matcher:
             # constructive structure written for an uncontested auction still
             # applies after one.
             case ["no-intervening-bid"]:
-                other = 1 - self.st.side
-                return not any(
-                    c.is_bid for i, c in enumerate(self.st.auction.calls) if i % 2 == other
-                )
+                return not self.st.auction.bids_by(side=1 - self.st.side)
             case ["contested"]:
                 return self.contested
 
@@ -208,12 +206,7 @@ class Matcher:
             # pass-out seat: passing here ends the auction, which is what makes
             # balancing a different decision from passing with the auction live.
             case ["trailing-passes", spec]:
-                n = 0
-                for c in reversed(self.st.auction.calls):
-                    if c.kind is not Kind.PASS:
-                        break
-                    n += 1
-                return _cmp(n, spec)
+                return _cmp(self.st.auction.trailing_passes(), spec)
             case ["undoubled"]:
                 return self.st.auction.doubled_state() == 0
             # Partner made the standing bid: the contract on the table is
@@ -274,15 +267,7 @@ class Matcher:
             case ["their-suit", "as", var]:
                 if not self.st.their_suits:
                     return False
-                other = 1 - self.st.seat % 2
-                last = next(
-                    (
-                        c
-                        for i, c in reversed(list(enumerate(self.st.auction.calls)))
-                        if i % 2 == other and c.is_bid
-                    ),
-                    None,
-                )
+                last = self._their_last_bid()
                 if last is not None and last.strain != "N":
                     return self._bind(var, last.strain)
                 return self._bind(var, self.st.their_suits[-1])
@@ -317,14 +302,10 @@ class Matcher:
             # chance to act over the opening, so `our-calls` cannot tell "coming
             # in over their opening" from "a later turn" for that seat. This can.
             case ["our-calls-since-opening", spec]:
-                opening = next((i for i, c in enumerate(self.st.auction.calls) if c.is_bid), None)
+                opening = self.st.auction.opening()
                 if opening is None:
                     return False
-                n = sum(
-                    1
-                    for i in range(opening + 1, len(self.st.auction.calls))
-                    if i % 4 == self.st.seat
-                )
+                n = len(self.st.auction.calls_by(seat=self.st.seat, after=opening[0]))
                 return _cmp(n, spec)
 
             # How many calls this seat has made since partner first came in — a
@@ -334,21 +315,10 @@ class Matcher:
             # from partner's first entry, not the latest, so the first answer is
             # not offered again each time partner bids on.
             case ["our-calls-since-partner-entered", spec]:
-                entered = next(
-                    (
-                        i
-                        for i, c in enumerate(self.st.auction.calls)
-                        if (c.is_bid or c.kind is Kind.DOUBLE) and i % 4 == self.st.partner_seat
-                    ),
-                    None,
-                )
-                if entered is None:
+                entered = self.st.auction.entries_by(seat=self.st.partner_seat)
+                if not entered:
                     return False
-                n = sum(
-                    1
-                    for i in range(entered + 1, len(self.st.auction.calls))
-                    if i % 4 == self.st.seat
-                )
+                n = len(self.st.auction.calls_by(seat=self.st.seat, after=entered[0][0]))
                 return _cmp(n, spec)
 
             # How many calls partner has made. Needed to tell "partner rebid a
@@ -401,20 +371,20 @@ class Matcher:
             # negative double is forcing, which makes answering it mandatory.
             # Partner's last call was a pass: partner has said nothing since.
             case ["partner-redoubled"]:
-                return self._last_call_by(self.st.partner_seat) == Kind.REDOUBLE
+                return self._last_call_by(self.st.partner_seat) == REDOUBLE
             # The standing contract has been doubled and redoubled.
             case ["doubled"]:
                 return self.st.auction.doubled_state() == 1
             case ["redoubled"]:
                 return self.st.auction.doubled_state() == 2
             case ["partner-passed"]:
-                return self._last_call_by(self.st.partner_seat) == Kind.PASS
+                return self._last_call_by(self.st.partner_seat) == PASS
             case ["partner-doubled"]:
-                return self._last_call_by(self.st.partner_seat) == Kind.DOUBLE
+                return self._last_call_by(self.st.partner_seat) == DOUBLE
             # Our own last call was a double: what to do after it stands, is
             # redoubled, is run from, or is taken out by partner.
             case ["we-doubled"]:
-                return self._last_call_by(self.st.seat) == Kind.DOUBLE
+                return self._last_call_by(self.st.seat) == DOUBLE
 
             # fit
             case ["fit", "as", var]:
@@ -461,15 +431,7 @@ class Matcher:
             case ["they-asking", "as", var]:
                 if self.st.askings[1 - self.st.seat % 2] is None:
                     return False
-                other = 1 - self.st.seat % 2
-                last = next(
-                    (
-                        c
-                        for i, c in reversed(list(enumerate(self.st.auction.calls)))
-                        if i % 2 == other and c.is_bid
-                    ),
-                    None,
-                )
+                last = self._their_last_bid()
                 return last is not None and last.strain != "N" and self._bind(var, last.strain)
             case ["asking", name]:
                 return self.st.asking == name
@@ -564,24 +526,18 @@ class Matcher:
         opener = self.st.opening_seat()
         if opener is None or opener % 2 != self.st.seat % 2:
             return False
-        for i in range(len(self.st.auction.calls) - 1, -1, -1):
-            call = self.st.auction.calls[i]
-            if i % 2 != self.st.seat % 2 and call.is_bid:
-                if call.strain == "N":
-                    return False
-                return self._bind(var, call.strain) if var else True
-        return False
+        call = self._their_last_bid()
+        if call is None or call.strain == "N":
+            return False
+        return self._bind(var, call.strain) if var else True
 
     def _they_overcalled_notrump(self) -> bool:
         """An opponent bid notrump after our side opened."""
         opener = self.st.opening_seat()
         if opener is None or opener % 2 != self.st.seat % 2:
             return False
-        for i in range(len(self.st.auction.calls) - 1, -1, -1):
-            call = self.st.auction.calls[i]
-            if i % 2 != self.st.seat % 2 and call.is_bid:
-                return call.strain == "N"
-        return False
+        call = self._their_last_bid()
+        return call is not None and call.strain == "N"
 
     def _other(self, var: str, pair: tuple[str, str]) -> bool:
         """Bind `var` to the one of `pair` not already bound."""
@@ -596,14 +552,15 @@ class Matcher:
 
     def _call_count(self, seat: int) -> int:
         """How many calls that seat has made, passes included."""
-        return sum(1 for i in range(len(self.st.auction.calls)) if i % 4 == seat)
+        return len(self.st.auction.calls_by(seat=seat))
 
     def _seat_acted(self) -> bool:
-        return any(
-            c.kind is not Kind.PASS
-            for i, c in enumerate(self.st.auction.calls)
-            if i % 4 == self.st.seat
-        )
+        return bool(self.st.auction.actions_by(seat=self.st.seat))
+
+    def _their_last_bid(self) -> Bid | None:
+        """The other side's most recent bid."""
+        bids = self.st.auction.bids_by(side=1 - self.st.seat % 2)
+        return bids[-1][1] if bids else None
 
     def _they_forcing(self) -> bool:
         other = 1 - self.st.seat % 2
@@ -612,12 +569,10 @@ class Matcher:
             or self.st.askings[other] is not None
         )
 
-    def _last_call_by(self, seat: int):
-        """The kind of that seat's most recent call, or None if it has not called."""
-        for i in range(len(self.st.auction.calls) - 1, -1, -1):
-            if i % 4 == seat:
-                return self.st.auction.calls[i].kind
-        return None
+    def _last_call_by(self, seat: int) -> Call | None:
+        """That seat's most recent call, or None if it has not called."""
+        mine = self.st.auction.calls_by(seat=seat)
+        return mine[-1][1] if mine else None
 
     @staticmethod
     def _check_class(cls: str) -> None:

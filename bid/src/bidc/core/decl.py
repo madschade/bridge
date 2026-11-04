@@ -9,7 +9,8 @@ from __future__ import annotations
 import difflib
 from dataclasses import dataclass, field
 
-from .calls import SUIT_NAME, SUIT_SYMBOL
+from bridgetypes.suits import Suit
+
 from .lines import Loc, Node, SourceError
 from .state import Force
 
@@ -226,9 +227,9 @@ def subst(text: str, bindings: dict[str, str]) -> str:
         return text
     out = text
     for k, v in bindings.items():
-        if v in SUIT_NAME:
-            out = out.replace("{" + k + ":name}", SUIT_NAME[v])
-            out = out.replace("{" + k + ":sym}", SUIT_SYMBOL[v])
+        if v in Suit:
+            out = out.replace("{" + k + ":name}", Suit(v).word)
+            out = out.replace("{" + k + ":sym}", Suit(v).symbol)
         out = out.replace("{" + k + "}", v)
     return out
 

@@ -10,7 +10,7 @@ import numpy as np
 import pytest
 import torch
 
-from bidc.core.calls import parse_path
+from bridgetypes.auction import parse_path
 from model.core.auction import AuctionState
 from model.core.bidding import Models, bid_boards
 from model.core.config import RunConfig

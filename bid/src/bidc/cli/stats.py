@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from bidc.core.calls import parse_path
 from bidc.core.expand import Graph
+from bridgetypes.auction import parse_path
 
 from .common import build, one_system
 

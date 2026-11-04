@@ -16,7 +16,7 @@ from collections.abc import Awaitable, Callable, Iterable, Sequence
 from pathlib import Path
 from typing import Any
 
-from bidc.core.calls import Call
+from bridgetypes.calls import Bid
 
 from .choose import Choice, Hand, Option, open_position, pick
 
@@ -35,7 +35,7 @@ def files(export_dir: Path | str) -> Load:
 
 def _segment(call: dict[str, Any]) -> str:
     if call["kind"] == "bid":
-        return Call.bid(call["level"], call["strain"]).segment
+        return Bid(call["level"], call["strain"]).segment
     return {"pass": "P", "double": "X", "redouble": "XX"}[call["kind"]]
 
 

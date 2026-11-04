@@ -1,3 +1,6 @@
+# The vocabulary of bridge as types, shared by every package: `just types <recipe>`, e.g. `just types test`
+mod types
+
 # Bidding-system language and compiler: `just bid <recipe>`, e.g. `just bid install`
 mod bid
 
@@ -61,7 +64,7 @@ cov integration="no":
     rm -f "$COVERAGE_FILE"
     marker="not integration"
     if [ "{{integration}}" = yes ]; then marker=""; fi
-    for p in bid play sim score model data; do
+    for p in types bid play sim score model data; do
         (cd "$root/$p" && uv run pytest -q -m "$marker" --cov --cov-config="$root/pyproject.toml" --cov-append --cov-report=)
     done
     uv run coverage report --rcfile="$root/pyproject.toml"

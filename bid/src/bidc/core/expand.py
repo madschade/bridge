@@ -44,8 +44,10 @@ import collections
 import hashlib
 from dataclasses import dataclass, field, replace
 
+from bridgetypes.calls import PASS, Bid, Call, parse_call
+from bridgetypes.suits import Strain
+
 from . import honours
-from .calls import PASS, STRAIN_RANK, STRAINS, Call, parse_call
 from .constraints import Constraint
 from .decl import CallRule, Invocation, Program, RuleSet
 from .expr import Env, parse_constraint
@@ -867,7 +869,7 @@ class Expander:
         constraint bounds the bid suit's length below at 4+ is natural. Checking
         the text would match the `H` in `hcp`.
         """
-        if not call.is_bid or call.strain == "N":
+        if not isinstance(call, Bid) or call.strain == "N":
             return None
         for term in promise.terms:
             for suit, rng in term.length:
@@ -1049,19 +1051,19 @@ class Expander:
         """
         carets = len(pat) - len(pat.lstrip("^"))
         strain = pat[carets:].strip().upper().replace("NT", "N")
-        if strain not in STRAIN_RANK:
+        if strain not in Strain:
             self.error(
                 f"not a strain in call pattern {pat!r}",
                 r.loc,
                 st.auction.path,
-                f"write ^ followed by one of: {', '.join(STRAINS)}",
+                f"write ^ followed by one of: {', '.join(Strain)}",
             )
             return None
         standing = st.auction.last_bid()
         floor = standing[0].rank if standing else -1
         steps = 0
         for level in range(1, 8):
-            call = Call.bid(level, strain)
+            call = Bid(level, strain)
             if call.rank > floor:
                 if steps == carets - 1:
                     return call
@@ -1095,11 +1097,9 @@ class Expander:
             # their meanings over a double, so rules split on this, not on
             # `contested`.
             case ["no-intervening-bid"]:
-                other = 1 - st.side
-                return not any(c.is_bid for i, c in enumerate(st.auction.calls) if i % 2 == other)
+                return not st.auction.bids_by(side=1 - st.side)
             case ["intervening-bid"]:
-                other = 1 - st.side
-                return any(c.is_bid for i, c in enumerate(st.auction.calls) if i % 2 == other)
+                return bool(st.auction.bids_by(side=1 - st.side))
             case ["fit"]:
                 return st.has_fit
             case ["fit", suit]:
@@ -1137,9 +1137,9 @@ class Expander:
             # not on which suit it is: a two-level new suit by opener is a
             # reverse exactly when it ranks above the suit opened.
             case [a, ("<" | ">" | "<=" | ">=") as op, b] if (
-                a.upper() in STRAIN_RANK and b.upper() in STRAIN_RANK
+                a.upper() in Strain and b.upper() in Strain
             ):
-                return self._cmp(STRAIN_RANK[a.upper()], op + str(STRAIN_RANK[b.upper()]))
+                return self._cmp(Strain(a.upper()).order, op + str(Strain(b.upper()).order))
             case _:
                 self.warn(
                     f"unknown guard {c!r} — treated as false",

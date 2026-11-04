@@ -26,7 +26,9 @@ import hashlib
 from dataclasses import dataclass, field, replace
 from enum import StrEnum
 
-from .calls import Auction, Call, Kind
+from bridgetypes.auction import Auction
+from bridgetypes.calls import Bid, Call, Double
+
 from .constraints import Constraint
 from .hands import SUITS, bounds, hcp_ceiling_mask, honour_ceiling_mask, min_hcp, min_honours
 
@@ -164,20 +166,14 @@ class State:
             # This side opened.
             return Role.OPENER if opened_by == self.seat else Role.RESPONDER
         # The other side opened; has this one come in yet?
-        mine = [
-            i
-            for i, c in enumerate(self.auction.calls)
-            if i % 2 == self.side and c.kind is not Kind.PASS
-        ]
-        if not mine:
+        ours = self.auction.actions_by(side=self.side)
+        if not ours:
             return Role.OVERCALLER
-        return Role.OVERCALLER if mine[0] % 4 == self.seat else Role.ADVANCER
+        return Role.OVERCALLER if ours[0][0] % 4 == self.seat else Role.ADVANCER
 
     def _opening_seat(self) -> int | None:
-        for i, c in enumerate(self.auction.calls):
-            if c.is_bid:
-                return i % 4
-        return None
+        opening = self.auction.opening()
+        return None if opening is None else opening[0] % 4
 
     # -- what has been bid, and by whom ------------------------------------
     # A situation guard asks questions like "did partner open a one-level
@@ -188,30 +184,23 @@ class State:
         """Seat of whoever made the first bid, or None if nobody has."""
         return self._opening_seat()
 
-    def opening_call(self) -> Call | None:
+    def opening_call(self) -> Bid | None:
         """The first bid of the auction."""
-        for c in self.auction.calls:
-            if c.is_bid:
-                return c
-        return None
+        opening = self.auction.opening()
+        return None if opening is None else opening[1]
 
-    def last_bid_by(self, seat: int) -> Call | None:
+    def last_bid_by(self, seat: int) -> Bid | None:
         """That seat's most recent bid, ignoring passes and doubles."""
-        for i in range(len(self.auction.calls) - 1, -1, -1):
-            if i % 4 == seat and self.auction.calls[i].is_bid:
-                return self.auction.calls[i]
-        return None
+        bids = self.auction.bids_by(seat=seat)
+        return bids[-1][1] if bids else None
 
-    def bids_by(self, seat: int) -> tuple[Call, ...]:
+    def bids_by(self, seat: int) -> tuple[Bid, ...]:
         """Every bid that seat has made, in order."""
-        return tuple(c for i, c in enumerate(self.auction.calls) if i % 4 == seat and c.is_bid)
+        return tuple(c for _, c in self.auction.bids_by(seat=seat))
 
     @property
     def contested(self) -> bool:
-        other = 1 - self.side
-        return any(
-            c.kind is not Kind.PASS for i, c in enumerate(self.auction.calls) if i % 2 == other
-        )
+        return bool(self.auction.actions_by(side=1 - self.side))
 
     # -- what partner / we have shown --------------------------------------
 
@@ -340,7 +329,11 @@ class State:
             # An ask — Blackwood, the Grand Slam Force — states its own
             # obligation, and is kept.
             force = Force.NONE
-        if force is Force.INVITATIONAL and call.is_bid and call.level == _GAME_LEVEL[call.strain]:
+        if (
+            force is Force.INVITATIONAL
+            and isinstance(call, Bid)
+            and call.level == _GAME_LEVEL[call.strain]
+        ):
             # A jump that an intervening bid has pushed onto game itself invites
             # nothing: it is the game. (Above game — a five-level slam try in a
             # major — the invitation stands.)
@@ -352,7 +345,7 @@ class State:
         # meaning — a forcing bid is still forcing, Stayman is still Stayman.
         # A game force survives even a bid: their interference does not lower
         # the values that made game certain.
-        if call.is_bid:
+        if isinstance(call, Bid):
             if forces[1 - side] is not Force.GAME_FORCING:
                 forces[1 - side] = Force.NONE
             askings[1 - side] = None
@@ -401,7 +394,7 @@ class State:
             standing[0].rank if standing else None,
             (standing[1] - self.seat) % 2 if standing else None,  # whose contract
             self.auction.doubled_state(),
-            self._trailing_passes(),
+            self.auction.trailing_passes(),
             standing is not None,  # has anyone bid? (settles the pass-out rule)
             tuple(intern_mask(self.shown[s].mask()) for s in rel),
             (self.fits[side], self.fits[other]),
@@ -414,63 +407,49 @@ class State:
 
     def competed(self, seat: int) -> int:
         """Non-pass calls by `seat` since the other side's first non-pass call."""
-        calls = self.auction.calls
-        entered = next(
-            (i for i, c in enumerate(calls) if c.kind is not Kind.PASS and i % 2 != seat % 2),
-            None,
-        )
-        if entered is None:
+        theirs = self.auction.actions_by(side=1 - seat % 2)
+        if not theirs:
             return 0
-        return sum(
-            1
-            for i in range(entered + 1, len(calls))
-            if i % 4 == seat and calls[i].kind is not Kind.PASS
-        )
+        return len(self.auction.actions_by(seat=seat, after=theirs[0][0]))
 
     def partner_acted_since(self, seat: int) -> bool:
         """Has `seat`'s partner bid or doubled since `seat` last did?"""
-        calls = self.auction.calls
-        mine = [i for i, c in enumerate(calls) if i % 4 == seat and c.kind is not Kind.PASS]
+        mine = self.auction.actions_by(seat=seat)
         if not mine:
             return False
-        partner = (seat + 2) % 4
-        return any(
-            calls[i].kind is not Kind.PASS
-            for i in range(mine[-1] + 1, len(calls))
-            if i % 4 == partner
-        )
+        return bool(self.auction.actions_by(seat=(seat + 2) % 4, after=mine[-1][0]))
 
     def partner_bid_since(self, seat: int) -> bool:
         """Has `seat`'s partner made a *bid* since `seat` last bid or doubled?"""
-        calls = self.auction.calls
-        mine = [i for i, c in enumerate(calls) if i % 4 == seat and c.kind is not Kind.PASS]
+        mine = self.auction.actions_by(seat=seat)
         if not mine:
             return False
-        partner = (seat + 2) % 4
-        return any(calls[i].is_bid for i in range(mine[-1] + 1, len(calls)) if i % 4 == partner)
+        return bool(self.auction.bids_by(seat=(seat + 2) % 4, after=mine[-1][0]))
 
     def partner_bid_since_call(self, seat: int) -> bool:
         """Has `seat`'s partner bid since `seat`'s last call of any kind — a pass
         included? A bid this seat has yet to answer."""
-        calls = self.auction.calls
-        mine = [i for i in range(len(calls)) if i % 4 == seat]
+        mine = self.auction.calls_by(seat=seat)
         if not mine:
             return False
-        partner = (seat + 2) % 4
-        return any(calls[i].is_bid for i in range(mine[-1] + 1, len(calls)) if i % 4 == partner)
+        return bool(self.auction.bids_by(seat=(seat + 2) % 4, after=mine[-1][0]))
 
     def ran_from_double(self, seat: int) -> bool:
         """Was `seat`'s most recent bid a run from a double: made when the last
         bid was its own side's and the opponents had doubled it?"""
-        calls = self.auction.calls
-        mine = [i for i in range(len(calls)) if i % 4 == seat and calls[i].is_bid]
+        mine = self.auction.bids_by(seat=seat)
         if not mine:
             return False
-        before = [(i, c) for i, c in enumerate(calls[: mine[-1]]) if c.kind is not Kind.PASS]
+        before = self.auction.actions_by(before=mine[-1][0])
         if len(before) < 2:
             return False
         (di, dbl), (bi, bid) = before[-1], before[-2]
-        return dbl.kind is Kind.DOUBLE and di % 2 != seat % 2 and bid.is_bid and bi % 2 == seat % 2
+        return (
+            isinstance(dbl, Double)
+            and di % 2 != seat % 2
+            and isinstance(bid, Bid)
+            and bi % 2 == seat % 2
+        )
 
     def dispatch_facts(self) -> tuple:
         """The auction facts situation guards read, relative to the seat to call.
@@ -480,26 +459,19 @@ class State:
         its most recent bid and which of its seats acted first. And who opened,
         with what. Nothing else about the path is observable to a guard.
         """
-        calls = self.auction.calls
-        opening = next((i for i, c in enumerate(calls) if c.is_bid), None)
-        # A seat's first entry — bid or double — as `our-calls-since-partner-entered`
-        # reads it. The two must agree, or the key would miss a fact a guard sees.
-        first_bid = {
-            s: next(
-                (
-                    i
-                    for i, c in enumerate(calls)
-                    if (c.is_bid or c.kind is Kind.DOUBLE) and i % 4 == s
-                ),
-                None,
-            )
-            for s in range(4)
-        }
+        # Plain data only — counts, indices, segments — since a node's id is a
+        # hash of this key's `repr`.
+        auction = self.auction
+        opening = auction.opening()
+
+        def last_bid(bids: list[tuple[int, Bid]]) -> str | None:
+            return bids[-1][1].segment if bids else None
 
         def seat_facts(s: int) -> tuple:
-            mine = [i for i in range(len(calls)) if i % 4 == s]
-            partner_in = first_bid[(s + 2) % 4]
-            last_bid = next((calls[i] for i in reversed(mine) if calls[i].is_bid), None)
+            mine = auction.calls_by(seat=s)
+            # Partner's first entry, as `our-calls-since-partner-entered` reads
+            # it. The two must agree, or the key would miss a fact a guard sees.
+            partner_in = auction.entries_by(seat=(s + 2) % 4)
             return (
                 len(mine),
                 self.competed(s),
@@ -507,31 +479,24 @@ class State:
                 self.partner_bid_since(s),
                 self.partner_bid_since_call(s),
                 self.ran_from_double(s),
-                sum(1 for i in mine if opening is not None and i > opening),
-                sum(1 for i in mine if partner_in is not None and i > partner_in),
-                last_bid,
-                calls[mine[-1]].kind if mine else None,
+                len(auction.calls_by(seat=s, after=opening[0])) if opening else 0,
+                len(auction.calls_by(seat=s, after=partner_in[0][0])) if partner_in else 0,
+                last_bid(auction.bids_by(seat=s)),
+                mine[-1][1].kind if mine else None,
             )
 
         def side_facts(side: int) -> tuple:
-            theirs = [i for i in range(len(calls)) if i % 2 == side]
-            last = next((calls[i] for i in reversed(theirs) if calls[i].is_bid), None)
-            first = next((i for i in theirs if calls[i].kind is not Kind.PASS), None)
-            return (last, None if first is None else (first - self.seat) % 4)
+            first = auction.actions_by(side=side)
+            return (
+                last_bid(auction.bids_by(side=side)),
+                None if not first else (first[0][0] - self.seat) % 4,
+            )
 
         return (
-            None if opening is None else ((opening - self.seat) % 4, calls[opening]),
+            None if opening is None else ((opening[0] - self.seat) % 4, opening[1].segment),
             tuple(seat_facts((self.seat + r) % 4) for r in range(4)),
             (side_facts(self.side), side_facts(1 - self.side)),
         )
-
-    def _trailing_passes(self) -> int:
-        n = 0
-        for c in reversed(self.auction.calls):
-            if c.kind is not Kind.PASS:
-                break
-            n += 1
-        return n
 
     def describe(self) -> str:
         bits = [f"{self.role.value}@{self.seat}", f"d{self.depth}"]
@@ -564,4 +529,4 @@ _GAME_LEVEL = {"N": 3, "H": 4, "S": 4, "C": 5, "D": 5}
 
 
 def _reaches_game(call: Call) -> bool:
-    return call.is_bid and call.level >= _GAME_LEVEL[call.strain]
+    return isinstance(call, Bid) and call.level >= _GAME_LEVEL[call.strain]

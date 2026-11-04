@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import pytest
 
-from bidc.core.calls import DOUBLE, PASS, REDOUBLE, Auction, Call, parse_path
 from bidc.core.constraints import Constraint, Range, Term
 from bidc.core.decl import CallRule, parse_program
 from bidc.core.expand import Expander, compile_program, if_vocabulary
@@ -19,6 +18,8 @@ from bidc.core.lines import SourceError, read_nodes
 from bidc.core.situation import _ROLES, Matcher, parse_guard, vocabulary
 from bidc.core.state import Force, State, initial
 from bidc.export.rows import emit_flat
+from bridgetypes.auction import Auction, parse_path
+from bridgetypes.calls import DOUBLE, PASS, REDOUBLE, Bid
 
 
 def compile_src(src: str):
@@ -300,8 +301,8 @@ open
 
 def test_a_bid_must_outrank_the_standing_bid():
     a = parse_path("1H")
-    assert not a.is_legal(Call.bid(1, "C"))
-    assert a.is_legal(Call.bid(1, "S"))
+    assert not a.is_legal(Bid(1, "C"))
+    assert a.is_legal(Bid(1, "S"))
 
 
 def test_double_only_acts_on_an_opponent_bid():
@@ -921,7 +922,7 @@ def _state_with_a_call():
     """A state one call deep, so conditions that read the auction have one."""
 
     st = initial()
-    return st.after(Call.bid(1, "H"), Constraint.any(), shows_suit="H")
+    return st.after(Bid(1, "H"), Constraint.any(), shows_suit="H")
 
 
 # --- `^` : the cheapest bid in a strain ------------------------------------
@@ -1059,9 +1060,9 @@ def test_a_fit_belongs_to_the_side_that_agreed_it():
     """N-S agreeing spades says nothing about E-W: `fit` is read per side, like
     forcing obligations and shown suits."""
 
-    st = initial().after(Call.bid(1, "S"), Constraint.any())
+    st = initial().after(Bid(1, "S"), Constraint.any())
     st = st.after(PASS, Constraint.any())
-    st = st.after(Call.bid(2, "S"), Constraint.any(), agreed_trump="S")
+    st = st.after(Bid(2, "S"), Constraint.any(), agreed_trump="S")
     assert not st.has_fit  # West, a defender, is to call
     st = st.after(PASS, Constraint.any())
     assert st.has_fit and st.agreed_trump == "S"  # North, the opener
@@ -1093,10 +1094,10 @@ def test_positions_a_guard_can_tell_apart_never_share_a_subtree():
     to get the same key — so the subtree compiled for "their suit is clubs" was
     reused under a 2S opening, takeout double of clubs and all."""
 
-    weak_two = initial().after(Call.bid(2, "S"), Constraint.any(), shows_suit="S")
-    strong = initial().after(Call.bid(2, "C"), Constraint.any())
+    weak_two = initial().after(Bid(2, "S"), Constraint.any(), shows_suit="S")
+    strong = initial().after(Bid(2, "C"), Constraint.any())
     strong = strong.after(PASS, Constraint.any())
-    strong = strong.after(Call.bid(2, "S"), Constraint.any(), shows_suit="S")
+    strong = strong.after(Bid(2, "S"), Constraint.any(), shows_suit="S")
     assert weak_two.role == strong.role
     assert weak_two.key() != strong.key()
 
@@ -1127,14 +1128,14 @@ def test_a_fallback_situation_applies_only_where_nothing_specific_does():
 
 def test_partner_range_and_undoubled_read_the_state():
 
-    narrow = initial().after(Call.bid(1, "N"), parse_constraint("hcp 15-17", Env(defs={})))
+    narrow = initial().after(Bid(1, "N"), parse_constraint("hcp 15-17", Env(defs={})))
     narrow = narrow.after(PASS, Constraint.any())
     assert Matcher(narrow).match(parse_guard("partner-range <=7")) is not None
     assert Matcher(narrow).match(parse_guard("undoubled")) is not None
-    wide = initial().after(Call.bid(1, "S"), parse_constraint("hcp 11-21", Env(defs={})))
+    wide = initial().after(Bid(1, "S"), parse_constraint("hcp 11-21", Env(defs={})))
     wide = wide.after(PASS, Constraint.any())
     assert Matcher(wide).match(parse_guard("partner-range <=7")) is None
-    doubled = initial().after(Call.bid(1, "N"), Constraint.any()).after(DOUBLE, Constraint.any())
+    doubled = initial().after(Bid(1, "N"), Constraint.any()).after(DOUBLE, Constraint.any())
     assert Matcher(doubled).match(parse_guard("undoubled")) is None
 
 
@@ -1246,15 +1247,15 @@ def test_a_game_force_lasts_until_game():
     their bid; reaching game does."""
 
     any_ = Constraint.any()
-    st = initial().after(Call.bid(1, "C"), any_)
+    st = initial().after(Bid(1, "C"), any_)
     st = st.after(PASS, any_)
-    st = st.after(Call.bid(2, "D"), any_, force=Force.GAME_FORCING)  # responder
-    st = st.after(Call.bid(2, "S"), any_)  # their overcall
+    st = st.after(Bid(2, "D"), any_, force=Force.GAME_FORCING)  # responder
+    st = st.after(Bid(2, "S"), any_)  # their overcall
     assert st.forces[st.seat % 2] is Force.GAME_FORCING
-    st = st.after(Call.bid(3, "D"), any_)  # opener's raise, no force of its own
+    st = st.after(Bid(3, "D"), any_)  # opener's raise, no force of its own
     assert st.forces[0] is Force.GAME_FORCING
     st = st.after(PASS, any_)
-    st = st.after(Call.bid(5, "D"), any_)  # game
+    st = st.after(Bid(5, "D"), any_)  # game
     assert st.forces[0] is Force.NONE
 
 
@@ -1275,14 +1276,12 @@ def test_a_bid_at_game_carries_no_force_or_invitation_below_it():
     nothing; a slam try above game keeps its invitation, and an ask its force."""
 
     any_ = Constraint.any()
-    st = initial().after(Call.bid(1, "H"), any_).after(PASS, any_)
-    assert st.after(Call.bid(4, "D"), any_, force=Force.FORCING).forces[0] is Force.FORCING
-    assert st.after(Call.bid(5, "D"), any_, force=Force.FORCING).forces[0] is Force.NONE
-    assert st.after(Call.bid(4, "H"), any_, force=Force.INVITATIONAL).forces[0] is Force.NONE
-    assert (
-        st.after(Call.bid(5, "H"), any_, force=Force.INVITATIONAL).forces[0] is Force.INVITATIONAL
-    )
-    asked = st.after(Call.bid(5, "N"), any_, force=Force.FORCING, asking="gsf")
+    st = initial().after(Bid(1, "H"), any_).after(PASS, any_)
+    assert st.after(Bid(4, "D"), any_, force=Force.FORCING).forces[0] is Force.FORCING
+    assert st.after(Bid(5, "D"), any_, force=Force.FORCING).forces[0] is Force.NONE
+    assert st.after(Bid(4, "H"), any_, force=Force.INVITATIONAL).forces[0] is Force.NONE
+    assert st.after(Bid(5, "H"), any_, force=Force.INVITATIONAL).forces[0] is Force.INVITATIONAL
+    asked = st.after(Bid(5, "N"), any_, force=Force.FORCING, asking="gsf")
     assert asked.forces[0] is Force.FORCING and asked.askings[0] == "gsf"
 
 
