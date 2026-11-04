@@ -16,6 +16,7 @@ from typing import Any
 from bidc.core.hands import SUITS, HandClass
 from bridgetypes.auction import parse_path
 from bridgetypes.calls import parse_call
+from bridgetypes.when import KEYS, Limits, LongerThan, When
 
 RANKS = "23456789TJQKA"
 _HCP = {"A": 4, "K": 3, "Q": 2, "J": 1}
@@ -70,62 +71,54 @@ class Hand:
         return sum(self.ak(s) for s in SUITS if s != trump)
 
 
-def _within(rng: dict[str, Any], value: int) -> bool:
+def _within(rng: Limits, value: int) -> bool:
     lo, hi = rng.get("min"), rng.get("max")
     return (lo is None or value >= lo) and (hi is None or value <= hi)
 
 
-def holds(when: dict[str, Any], hand: Hand, klass: HandClass | None = None) -> bool:
+def _longer(lg: LongerThan, hc: HandClass) -> bool:
+    a, b = hc.length(lg["longer"]), hc.length(lg["shorter"])
+    return a >= b if lg.get("orEqual") else a > b
+
+
+def holds(when: When, hand: Hand, klass: HandClass | None = None) -> bool:
     """Does `hand` satisfy an exported `when`?
 
     Top-level keys are ANDed, with the `anyOf` and with each group in `allOf`;
     `notes` are text and never evaluated; `{}` matches every hand.
     """
+    if unknown := when.keys() - KEYS:
+        raise ValueError(f"unknown `when` key(s) {sorted(unknown)}")
     hc = klass or hand.klass
-    for key, v in when.items():
-        match key:
-            case "hcp":
-                ok = _within(v, hc.hcp)
-            case "totalPoints":
-                ok = _within(v, hc.total_points())
-            case "supportPoints":
-                ok = _within(v, hc.support_points(v["trump"]))
-            case "ruleOf20":
-                ok = _within(v, hc.rule_of_20())
-            case "length":
-                ok = all(_within(r, hc.length(s)) for s, r in v.items())
-            case "shortness":
-                ok = _within(v, hc.shortest)
-            case "doubletons":
-                ok = _within(v, hc.doubletons)
-            case "aces":
-                ok = _within(v, hc.aces)
-            case "kings":
-                ok = _within(v, hc.kings)
-            case "top":
-                ok = all(_within(r, hand.top(s)) for s, r in v.items())
-            case "ak":
-                ok = all(_within(r, hand.ak(s)) for s, r in v.items())
-            case "sideAk":
-                ok = _within(v, hand.side_ak(v["trump"]))
-            case "longer":
-                ok = all(
-                    hc.length(lg["longer"]) >= hc.length(lg["shorter"])
-                    if lg.get("orEqual")
-                    else hc.length(lg["longer"]) > hc.length(lg["shorter"])
-                    for lg in v
-                )
-            case "anyOf":
-                ok = any(holds(w, hand, hc) for w in v)
-            case "allOf":
-                ok = all(holds(w, hand, hc) for w in v)
-            case "notes":
-                ok = True
-            case _:
-                raise ValueError(f"unknown `when` key {key!r}")
-        if not ok:
-            return False
-    return True
+    if "hcp" in when and not _within(when["hcp"], hc.hcp):
+        return False
+    if "totalPoints" in when and not _within(when["totalPoints"], hc.total_points()):
+        return False
+    if (sp := when.get("supportPoints")) and not _within(sp, hc.support_points(sp["trump"])):
+        return False
+    if "ruleOf20" in when and not _within(when["ruleOf20"], hc.rule_of_20()):
+        return False
+    if not all(_within(r, hc.length(s)) for s, r in when.get("length", {}).items()):
+        return False
+    if "shortness" in when and not _within(when["shortness"], hc.shortest):
+        return False
+    if "doubletons" in when and not _within(when["doubletons"], hc.doubletons):
+        return False
+    if "aces" in when and not _within(when["aces"], hc.aces):
+        return False
+    if "kings" in when and not _within(when["kings"], hc.kings):
+        return False
+    if not all(_within(r, hand.top(s)) for s, r in when.get("top", {}).items()):
+        return False
+    if not all(_within(r, hand.ak(s)) for s, r in when.get("ak", {}).items()):
+        return False
+    if (side := when.get("sideAk")) and not _within(side, hand.side_ak(side["trump"])):
+        return False
+    if not all(_longer(lg, hc) for lg in when.get("longer", [])):
+        return False
+    if "anyOf" in when and not any(holds(w, hand, hc) for w in when["anyOf"]):
+        return False
+    return all(holds(w, hand, hc) for w in when.get("allOf", []))
 
 
 def position(auction: Sequence[str]) -> str:
@@ -146,7 +139,7 @@ class Option:
 
     call: str
     priority: int
-    when: dict[str, Any]
+    when: When
     why: str
     promises: tuple[str, ...]
     convention: str | None

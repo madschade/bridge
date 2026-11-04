@@ -76,7 +76,7 @@ def _read_imports(forests: list[list[Node]], src_dir: Path) -> list[tuple[Path, 
                 if name in found:
                     continue
                 path = root / f"{name}.bid" if root else None
-                if path is None or not path.is_file():
+                if root is None or path is None or not path.is_file():
                     have = sorted(p.stem for p in root.glob("*.bid")) if root else []
                     raise node.error(
                         f"no module named {name!r}",

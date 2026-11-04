@@ -23,11 +23,76 @@ used for a proof.
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass, field, replace
+from enum import Enum, StrEnum, auto
 from functools import cache
+from typing import Any, Final, Literal
+
+from bridgetypes.when import Limits, LongerThan, TrumpLimits, When
 
 from .hands import SUITS, HandClass, full_mask, mask_where, metric_bytes, metric_mask
 from .honours import Local
+
+# --- Metrics ----------------------------------------------------------------
+
+
+class _Key(StrEnum):
+    """A metric, indistinguishable from its key in every output, `repr`
+    included: factoring for export orders a term's quantities by `repr`."""
+
+    def __repr__(self) -> str:
+        return repr(self.value)
+
+
+class Metric(_Key):
+    """A whole-hand quantity a `Range` bounds. The value is its key among the
+    hand-class metrics (`metric_mask`) and among a term's atoms."""
+
+    HCP = "hcp"
+    TOTAL_POINTS = "tp"
+    RULE_OF_20 = "r20"
+    SHORTNESS = "short"
+    DOUBLETONS = "dbl"
+    ACES = "aces"
+    KINGS = "kings"
+
+    @property
+    def field(self) -> str:
+        """The `Term` field that holds this metric's range."""
+        return _FIELD[self]
+
+
+class SuitMetric(_Key):
+    """A quantity bounded suit by suit: a `Range` for each suit it names. For
+    support points and `side-ak` the suit is the trump suit."""
+
+    LENGTH = "len"
+    SUPPORT_POINTS = "sp"
+    TOP = "top"
+    AK = "ak"
+    SIDE_AK = "sideak"
+
+    @property
+    def field(self) -> str:
+        """The `Term` field that holds this metric's ranges."""
+        return _FIELD[self]
+
+
+_FIELD: dict[Metric | SuitMetric, str] = {
+    Metric.HCP: "hcp",
+    Metric.TOTAL_POINTS: "total_points",
+    Metric.RULE_OF_20: "rule_of_20",
+    Metric.SHORTNESS: "shortness",
+    Metric.DOUBLETONS: "doubletons",
+    Metric.ACES: "aces",
+    Metric.KINGS: "kings",
+    SuitMetric.LENGTH: "length",
+    SuitMetric.SUPPORT_POINTS: "support_points",
+    SuitMetric.TOP: "top",
+    SuitMetric.AK: "ak",
+    SuitMetric.SIDE_AK: "side_ak",
+}
 
 # --- Atoms ----------------------------------------------------------------
 
@@ -59,8 +124,8 @@ class Range:
         hi = None if self.max is None else self.max + d
         return Range(lo, hi)
 
-    def to_json(self) -> dict[str, int]:
-        out: dict[str, int] = {}
+    def to_json(self) -> Limits:
+        out: Limits = {}
         if self.min is not None:
             out["min"] = self.min
         if self.max is not None:
@@ -97,11 +162,21 @@ class Longer:
         a, b = hc.length(self.longer), hc.length(self.shorter)
         return a >= b if self.or_equal else a > b
 
+    def to_json(self) -> LongerThan:
+        out: LongerThan = {"longer": self.longer, "shorter": self.shorter}
+        if self.or_equal:
+            out["orEqual"] = True
+        return out
+
     def __str__(self) -> str:
         return f"{self.longer}{'>=' if self.or_equal else '>'}{self.shorter}"
 
 
 # --- Terms ----------------------------------------------------------------
+
+
+#: Ranges by suit, in suit order: `(("H", Range(4, None)),)`.
+Suited = tuple[tuple[str, Range], ...]
 
 
 @dataclass(frozen=True, slots=True)
@@ -129,6 +204,24 @@ class Term:
     side_ak: tuple[tuple[str, Range], ...] = ()
     longer: tuple[Longer, ...] = ()
     notes: tuple[str, ...] = ()
+
+    @staticmethod
+    def of(
+        ranges: Mapping[Metric, Range] | None = None,
+        suited: Mapping[SuitMetric, Suited] | None = None,
+        longer: tuple[Longer, ...] = (),
+        notes: tuple[str, ...] = (),
+    ) -> Term:
+        """The term bounding each metric given, and nothing else."""
+        fields: dict[str, Any] = {m.field: r for m, r in (ranges or {}).items()}
+        fields |= {m.field: pairs for m, pairs in (suited or {}).items()}
+        return Term(**fields, longer=longer, notes=notes)
+
+    def range(self, m: Metric) -> Range | None:
+        return getattr(self, m.field)
+
+    def suited(self, m: SuitMetric) -> Suited:
+        return getattr(self, m.field)
 
     def has_honours(self) -> bool:
         """Does this term say which suit an honour is in?"""
@@ -218,12 +311,11 @@ class Term:
             else:
                 lens[suit] = rng
 
-        honours = {}
-        for name in ("top", "ak", "side_ak"):
-            merged_suits = _merge_by_suit(getattr(self, name), getattr(other, name))
-            if merged_suits is None:
-                return None
-            honours[name] = merged_suits
+        top = _merge_by_suit(self.top, other.top)
+        ak = _merge_by_suit(self.ak, other.ak)
+        side_ak = _merge_by_suit(self.side_ak, other.side_ak)
+        if top is None or ak is None or side_ak is None:
+            return None
 
         return Term(
             hcp=hcp,
@@ -235,15 +327,17 @@ class Term:
             doubletons=dbl,
             aces=aces,
             kings=kings,
-            **honours,
+            top=top,
+            ak=ak,
+            side_ak=side_ak,
             longer=_dedup(self.longer + other.longer),
             notes=_dedup(self.notes + other.notes),
         )
 
     # -- export --
 
-    def to_json(self) -> dict:
-        out: dict = {}
+    def to_json(self) -> When:
+        out: When = {}
         if self.hcp:
             out["hcp"] = self.hcp.to_json()
         if self.total_points:
@@ -254,7 +348,7 @@ class Term:
             # never exported.
             raise ValueError(f"a term with support points in two suits: {self}")
         for trump, rng in self.support_points:
-            out["supportPoints"] = {"trump": trump, **rng.to_json()}
+            out["supportPoints"] = _trump_limits(trump, rng)
         if self.rule_of_20:
             out["ruleOf20"] = self.rule_of_20.to_json()
         if self.length:
@@ -274,13 +368,9 @@ class Term:
         if len(self.side_ak) > 1:
             raise ValueError(f"a term with side honours for two trump suits: {self}")
         for trump, rng in self.side_ak:
-            out["sideAk"] = {"trump": trump, **rng.to_json()}
+            out["sideAk"] = _trump_limits(trump, rng)
         if self.longer:
-            out["longer"] = [
-                {"longer": lg.longer, "shorter": lg.shorter}
-                | ({"orEqual": True} if lg.or_equal else {})
-                for lg in self.longer
-            ]
+            out["longer"] = [lg.to_json() for lg in self.longer]
         if self.notes:
             out["notes"] = list(_dedup(self.notes))
         return out
@@ -313,16 +403,26 @@ class Term:
         return ", ".join(parts) if parts else "any"
 
 
-_EMPTY = object()
+class _Empty(Enum):
+    """The intersection of two ranges that share no value."""
+
+    EMPTY = auto()
 
 
-def _isect(a: Range | None, b: Range | None):
+_EMPTY: Final = _Empty.EMPTY
+
+
+def _isect(a: Range | None, b: Range | None) -> Range | Literal[_Empty.EMPTY] | None:
     if a is None:
         return b
     if b is None:
         return a
     r = a.intersect(b)
     return _EMPTY if r is None else r
+
+
+def _trump_limits(trump: str, rng: Range) -> TrumpLimits:
+    return TrumpLimits(trump=trump, **rng.to_json())
 
 
 def _merge_by_suit(
@@ -474,7 +574,7 @@ class Constraint:
 
     # -- export --
 
-    def to_json(self) -> dict:
+    def to_json(self) -> When:
         """Emit as `when`, factored: what every case shares at the top level,
         then one `anyOf` per independent choice. 1D's "13-21, or 11-12 with the
         Rule of 20" and its "four diamonds, or three with short clubs" are two
@@ -516,24 +616,14 @@ def _longer_mask(lg: Longer) -> int:
 @cache
 def _term_mask(t: Term) -> int:
     bits = full_mask()
-    if t.hcp:
-        bits &= _range_mask("hcp", t.hcp)
-    if t.total_points:
-        bits &= _range_mask("tp", t.total_points)
-    for trump, rng in t.support_points:
-        bits &= _range_mask("sp", rng, trump)
-    if t.rule_of_20:
-        bits &= _range_mask("r20", t.rule_of_20)
-    for suit, rng in t.length:
-        bits &= _range_mask("len", rng, suit)
-    if t.shortness:
-        bits &= _range_mask("short", t.shortness)
-    if t.doubletons:
-        bits &= _range_mask("dbl", t.doubletons)
-    if t.aces:
-        bits &= _range_mask("aces", t.aces)
-    if t.kings:
-        bits &= _range_mask("kings", t.kings)
+    for m in Metric:
+        if (rng := t.range(m)) is not None:
+            bits &= _range_mask(m, rng)
+    # Of the suited metrics, only length and support points are facts of a
+    # coarse class: `top`, `ak` and `side_ak` need the refined universe.
+    for m in (SuitMetric.LENGTH, SuitMetric.SUPPORT_POINTS):
+        for suit, rng in t.suited(m):
+            bits &= _range_mask(m, rng, suit)
     for lg in t.longer:
         bits &= _longer_mask(lg)
     # `notes` are transparent, exactly as in `Term.holds`.
@@ -554,27 +644,8 @@ Atom = tuple[tuple, object]
 
 
 def _atoms(t: Term) -> frozenset[Atom]:
-    out: list[Atom] = []
-    for name, key in (
-        ("hcp", "hcp"),
-        ("total_points", "tp"),
-        ("rule_of_20", "r20"),
-        ("shortness", "short"),
-        ("doubletons", "dbl"),
-        ("aces", "aces"),
-        ("kings", "kings"),
-    ):
-        v = getattr(t, name)
-        if v is not None:
-            out.append(((key,), v))
-    for key, pairs in (
-        ("len", t.length),
-        ("sp", t.support_points),
-        ("top", t.top),
-        ("ak", t.ak),
-        ("sideak", t.side_ak),
-    ):
-        out += [((key, suit), rng) for suit, rng in pairs]
+    out: list[Atom] = [((m,), rng) for m in Metric if (rng := t.range(m)) is not None]
+    out += [((m, suit), rng) for m in SuitMetric for suit, rng in t.suited(m)]
     out += [(("longer", lg), True) for lg in t.longer]
     out += [(("note", n), True) for n in t.notes]
     return frozenset(out)
@@ -582,40 +653,27 @@ def _atoms(t: Term) -> frozenset[Atom]:
 
 def _term(atoms: frozenset[Atom] | set[Atom]) -> Term:
     """The term holding exactly these atoms."""
-    fields: dict[str, object] = {}
-    per_suit: dict[str, dict[str, Range]] = {}
+    ranges: dict[Metric, Range] = {}
+    per_suit: dict[SuitMetric, dict[str, Range]] = {}
     longer: list[Longer] = []
     notes: list[str] = []
-    names = {
-        "hcp": "hcp",
-        "tp": "total_points",
-        "r20": "rule_of_20",
-        "short": "shortness",
-        "dbl": "doubletons",
-        "aces": "aces",
-        "kings": "kings",
-    }
     for quantity, bound in atoms:
         kind = quantity[0]
-        if kind in names:
-            fields[names[kind]] = bound
-        elif kind == "longer":
+        if kind == "longer":
             longer.append(quantity[1])
         elif kind == "note":
             notes.append(quantity[1])
         else:
-            per_suit.setdefault(kind, {})[quantity[1]] = bound
-    for kind, name in (
-        ("len", "length"),
-        ("sp", "support_points"),
-        ("top", "top"),
-        ("ak", "ak"),
-        ("sideak", "side_ak"),
-    ):
-        if kind in per_suit:
-            fields[name] = tuple((s, per_suit[kind][s]) for s in SUITS if s in per_suit[kind])
+            assert isinstance(bound, Range)
+            if kind in Metric:
+                ranges[Metric(kind)] = bound
+            else:
+                per_suit.setdefault(SuitMetric(kind), {})[quantity[1]] = bound
+    suited = {
+        m: tuple((s, by_suit[s]) for s in SUITS if s in by_suit) for m, by_suit in per_suit.items()
+    }
     longer.sort(key=str)
-    return Term(**fields, longer=tuple(longer), notes=tuple(sorted(notes)))
+    return Term.of(ranges, suited, tuple(longer), tuple(sorted(notes)))
 
 
 def _project(term: frozenset[Atom], keys: frozenset[tuple]) -> frozenset[Atom]:
@@ -692,7 +750,7 @@ def _drop_covered(terms: list[frozenset[Atom]]) -> list[frozenset[Atom]]:
     return kept
 
 
-def _factored(terms: list[frozenset[Atom]]) -> dict:
+def _factored(terms: list[frozenset[Atom]]) -> When:
     """`when` for a disjunction of terms, each a set of atoms."""
     terms = _drop_covered(list(dict.fromkeys(terms)))
     distinct = set(terms)
@@ -700,14 +758,14 @@ def _factored(terms: list[frozenset[Atom]]) -> dict:
     # In the order the rule states its cases, for reading.
     rest = list(dict.fromkeys(t - shared for t in terms))
     out = _term(shared).to_json()
-    choices = []
+    choices: list[list[When]] = []
     for g in _groups(set(rest)) if len(rest) > 1 else []:
         cases = list(dict.fromkeys(_project(t, g) for t in rest))
-        choices.append({"anyOf": [_term(c).to_json() for c in cases]})
+        choices.append([_term(c).to_json() for c in cases])
     if len(choices) == 1:
-        out["anyOf"] = choices[0]["anyOf"]
+        out["anyOf"] = choices[0]
     elif choices:
-        out["allOf"] = choices
+        out["allOf"] = [{"anyOf": cases} for cases in choices]
     return out
 
 

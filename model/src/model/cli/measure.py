@@ -19,7 +19,8 @@ def _progress(text: str) -> None:
 def _table(seats: list[str]) -> Table:
     """One system for all four seats, or each seat as `N=...`."""
     if len(seats) == 1 and "=" not in seats[0]:
-        return Table.parse(*[f"system:{seats[0]}"] * 4)
+        one = f"system:{seats[0]}"
+        return Table.parse(one, one, one, one)
     given = dict(s.split("=", 1) for s in seats if "=" in s)
     if len(seats) != 4 or sorted(given) != sorted("NESW"):
         raise ValueError("name one system, or every seat: N=... E=... S=... W=...")

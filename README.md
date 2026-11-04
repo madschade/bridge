@@ -15,16 +15,17 @@
 One environment for the whole repo: `pyproject.toml` at the top is a
 [uv workspace](https://docs.astral.sh/uv/concepts/projects/workspaces/), each
 directory above is a member package, and there is a single `.venv` and `uv.lock`
-here. pytest and ruff are pinned dev dependencies, so `uv run ruff` is the same
-version everywhere.
+here. pytest, ruff, ast-grep and pyright are pinned dev dependencies, so
+`uv run ruff` is the same version everywhere.
 
-`ruff.toml` extends the base config in the
-[dotfiles](https://github.com/madschade/dotfiles) repo, which must be checked
-out next to this one (`../dotfiles`).
+`ruff.toml`, `pyrightconfig.json` and `sgconfig.yml` extend the base configs in
+the [dotfiles](https://github.com/madschade/dotfiles) repo, and the Justfile
+imports its `lint` and `fmt`; dotfiles must be checked out next to this one
+(`../dotfiles`).
 
 ```sh
 just sync           # create / update .venv
-just lint           # ruff check + format check, every package
+just lint           # ruff, ast-grep and pyright type checks, every package
 just fmt            # apply ruff fixes and formatting
 just install        # `bidc` and `playc` on your PATH + .bid and .play highlighting in VS Code
 just install bid    # only one of them: `bid` or `play`

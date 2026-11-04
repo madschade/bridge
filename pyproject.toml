@@ -30,6 +30,7 @@ deals = { workspace = true }
 [dependency-groups]
 dev = [
     "ast-grep-cli>=0.51.0",
+    "pyright>=1.1.414",
     "pytest>=8",
     "pytest-cov>=7.1.0",
     "ruff>=0.6",

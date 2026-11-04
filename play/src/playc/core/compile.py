@@ -192,7 +192,9 @@ def applies(sit: Situation, cell: dict[str, object]) -> bool:
 
 def describe(cell: dict[str, object]) -> str:
     """A cell as the `on` clauses that name it exactly."""
-    position = ("leading", "second-hand", "third-hand", "fourth-hand")[int(cell["position"]) - 1]
+    position = cell["position"]
+    assert isinstance(position, int)
+    position = ("leading", "second-hand", "third-hand", "fourth-hand")[position - 1]
     if cell["opening"]:
         return f"opening-lead, {cell['denom']}"
     return f"{cell['role']}, {position}, {cell['denom']}"

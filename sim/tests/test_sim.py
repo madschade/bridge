@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterator
+
 import pytest
 
 from bidc.cli.main import main as bidc
@@ -35,7 +37,7 @@ LINEUP = Lineup(TEAM, TEAM)
 
 
 @pytest.fixture(scope="module")
-def library(tmp_path_factory) -> Library:
+def library(tmp_path_factory) -> Iterator[Library]:
     root = tmp_path_factory.mktemp("sim")
     (root / "src" / "tiny").mkdir(parents=True)
     (root / "src" / "tiny" / "tiny.bid").write_text(TINY)

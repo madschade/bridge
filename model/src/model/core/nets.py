@@ -106,6 +106,7 @@ class Policy(nn.Module):
         self.head = _mlp(52 + 2 + 3 * 16 + hidden, hidden, len(CALLS))
         # The network starts out adding nothing to the lean.
         last = self.head[-1]
+        assert isinstance(last, nn.Linear)
         nn.init.zeros_(last.weight)
         nn.init.zeros_(last.bias)
 

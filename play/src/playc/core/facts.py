@@ -89,7 +89,7 @@ def voids(view: View) -> dict[str, set[str]]:
     out: dict[str, set[str]] = {s: set() for s in SEATS}
     for t in (*view.tricks, view.current):
         for i, c in enumerate(t.cards[1:], start=1):
-            if suit(c) != t.led:
+            if t.led is not None and suit(c) != t.led:
                 out[t.seat_of(i)].add(t.led)
     return out
 
@@ -293,11 +293,11 @@ def _winner_seat(view: View) -> str | None:
 CONDITIONS: dict[str, Callable[[View], bool]] = {
     "partner-winning": lambda v: _winner_seat(v) == partner(v.to_play),
     "opponents-winning": lambda v: (
-        _winner_seat(v) is not None and side(_winner_seat(v)) != side(v.to_play)
+        (w := _winner_seat(v)) is not None and side(w) != side(v.to_play)
     ),
 }
 
-COMPARISONS: dict[str, Callable[[int, int], bool]] = {
+COMPARISONS: dict[str, Callable[[float, float], bool]] = {
     "=": lambda a, b: a == b,
     "!=": lambda a, b: a != b,
     "<": lambda a, b: a < b,

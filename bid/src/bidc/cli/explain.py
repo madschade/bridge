@@ -29,7 +29,7 @@ def cmd_explain(args) -> int:
     graph = ex.graph
 
     level = graph.roots
-    trail: list[int] = []
+    trail: list[str] = []
     if want:
         for call in want.calls:
             match = next((i for i in level if graph.nodes[i].call == call), None)

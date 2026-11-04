@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -34,7 +35,7 @@ class Fixture:
 
 
 @pytest.fixture(scope="session")
-def setup(tmp_path_factory) -> Fixture:
+def setup(tmp_path_factory) -> Iterator[Fixture]:
     root = tmp_path_factory.mktemp("model")
     (root / "src" / "tiny").mkdir(parents=True)
     (root / "src" / "tiny" / "tiny.bid").write_text(TINY)

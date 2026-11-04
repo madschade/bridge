@@ -136,7 +136,7 @@ class OutNode:
     instruction: str = ""
     priority: int | None = None
     kind: str = SYSTEM
-    children: list[int] = field(default_factory=list)
+    children: list[str] = field(default_factory=list)
     #: The first path on which this node was compiled, for diagnostics.
     sample_path: str = ""
     #: Where it came from: the rule, and the situation that chose its rule set.
@@ -147,12 +147,12 @@ class OutNode:
 
 @dataclass(slots=True)
 class Graph:
-    nodes: dict[int, OutNode] = field(default_factory=dict)
-    roots: list[int] = field(default_factory=list)
+    nodes: dict[str, OutNode] = field(default_factory=dict)
+    roots: list[str] = field(default_factory=list)
     diagnostics: list[Diagnostic] = field(default_factory=list)
     reused: int = 0
 
-    def add(self, node: OutNode) -> int:
+    def add(self, node: OutNode) -> str:
         self.nodes[node.id] = node
         return node.id
 
@@ -191,11 +191,11 @@ class Expander:
     def __init__(self, program: Program) -> None:
         self.p = program
         self.graph = Graph()
-        self._memo: dict[tuple, list[int]] = {}
+        self._memo: dict[tuple, list[str]] = {}
         self._guard_cache: list[tuple[Guard, RuleSet]] | None = None
         #: Guards that can match, by (role, answer awaited): see `_candidates`.
         self._candidate_cache: dict[tuple[object, str | None], list[tuple[Guard, RuleSet]]] = {}
-        self._cache: dict[tuple[str, str | None], Constraint] = {}
+        self._cache: dict[tuple[str, str | None, Bounds | None], Constraint] = {}
         self._defs = self._resolve_defs()
         #: Positions no situation describes: (signature, sample path). The
         #: signature is what an `on` guard would have to say to cover it, which
@@ -227,6 +227,10 @@ class Expander:
         self._gap_positions: set[str] = set()
         self.depth_capped: list[str] = []
         self._seen_diag: set[tuple] = set()
+        #: Set by `compile_parallel` on the expander it merges into: how many
+        #: jobs ran, and how many nodes two jobs built differently.
+        self.jobs_run = 0
+        self.merge_conflicts = 0
 
     # -- setup ------------------------------------------------------------
 
@@ -301,7 +305,7 @@ class Expander:
         self.expand_root()
         return self.finish()
 
-    def expand_root(self) -> list[int]:
+    def expand_root(self) -> list[str]:
         """Compile from the root, without the end-of-run reports."""
         if self.p.root is None:
             raise SourceError(None, "no `open` declaration: nothing to compile")
@@ -538,7 +542,7 @@ class Expander:
             (active.name, active.domain, active.trump) if active else None,
         )
 
-    def _expand(self, st: State, active: RuleSet | None) -> list[int]:
+    def _expand(self, st: State, active: RuleSet | None) -> list[str]:
         """Compile the children of `st`, sharing an already-compiled subtree."""
         if st.auction.finished or st.auction.only_passes:
             # `only_passes` is not a gap: nobody has opened, so the next seat is
@@ -625,7 +629,7 @@ class Expander:
         """Which of this seat's turns this is (1 = its first call)."""
         return sum(1 for i in range(len(st.auction.calls)) if i % 4 == st.seat) + 1
 
-    def _expand_seat(self, st: State, active: RuleSet | None) -> list[int]:
+    def _expand_seat(self, st: State, active: RuleSet | None) -> list[str]:
         """Compile one seat's calls — either side's.
 
         Both partnerships play the same system, so the same situations apply at
@@ -1063,7 +1067,7 @@ class Expander:
         floor = standing[0].rank if standing else -1
         steps = 0
         for level in range(1, 8):
-            call = Bid(level, strain)
+            call = Bid(level, Strain(strain))
             if call.rank > floor:
                 if steps == carets - 1:
                     return call

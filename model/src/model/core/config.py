@@ -102,8 +102,8 @@ class RunConfig:
         data = Data(
             Path(data.corpus),
             data.seed,
-            tuple(data.train),
-            tuple(data.holdout),  # type: ignore[arg-type]
+            _span(data.train, "train"),
+            _span(data.holdout, "holdout"),
         )
         training = _section(Training, raw.get("train", {}), "[train]")
         if training.reward not in ("par", "best"):
@@ -134,3 +134,11 @@ def _known(raw: dict[str, Any], keys: set[str], where: str) -> None:
 def _section[T](cls: type[T], raw: dict[str, Any], where: str) -> T:
     _known(raw, {f.name for f in fields(cls)}, where)  # type: ignore[arg-type]
     return cls(**raw)
+
+
+def _span(value: object, name: str) -> tuple[int, int]:
+    """A `[first, last]` pair of board numbers, as TOML gives it."""
+    match value:
+        case [int(first), int(last)] | (int(first), int(last)):
+            return first, last
+    raise ValueError(f"[data] {name} is [first, last], given {value!r}")

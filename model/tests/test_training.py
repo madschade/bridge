@@ -102,7 +102,7 @@ def test_config_refuses_mistakes(raw):
 
 def test_a_system_table_bids_as_the_system(setup):
     boards = list(setup.corpus.boards())
-    table = Table.parse(*["system:tiny"] * 4)
+    table = Table.parse("system:tiny", "system:tiny", "system:tiny", "system:tiny")
     biddings, kept = bid_boards(boards, [table] * len(boards), Models(setup.library))
     assert [b.auction for b in biddings] == [
         system_bid("tiny", setup.library)(b).auction for b in boards
@@ -183,7 +183,7 @@ def test_training_runs_saves_and_resumes(setup, tmp_path):
 
 def test_an_untrained_policy_bids_cheaply(setup):
     board = next(setup.corpus.boards())
-    table = Table.parse(*["learner:a"] * 4)
+    table = Table.parse("learner:a", "learner:a", "learner:a", "learner:a")
     policy = Policy()
     _, kept = bid_boards([board], [table], Models(setup.library, {"a": policy}), greedy=True)
     x = kept["a"].players[0]

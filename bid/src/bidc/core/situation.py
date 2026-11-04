@@ -575,11 +575,11 @@ class Matcher:
         return mine[-1][1] if mine else None
 
     @staticmethod
-    def _check_class(cls: str) -> None:
-        if cls not in CALL_CLASSES:
+    def _check_class(name: str) -> None:
+        if name not in CALL_CLASSES:
             raise SourceError(
                 None,
-                f"unknown call class {cls!r}",
+                f"unknown call class {name!r}",
                 f"one of: {', '.join(sorted(CALL_CLASSES))}",
             )
 

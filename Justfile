@@ -19,6 +19,9 @@ mod model
 # The deal corpus, data/deals.db: `just data <recipe>`, e.g. `just data build 100000`
 mod data
 
+# `lint` and `fmt`, the same in every Python repo
+import '../dotfiles/python.just'
+
 # List every recipe, including each module's
 default:
     @just --list --list-submodules
@@ -43,16 +46,6 @@ uninstall which="all" editor="vscode":
 sync:
     uv sync
 
-# Lint and format-check every package (config: ruff.toml, extending ../dotfiles/ruff.toml)
-lint:
-    uv run ruff check .
-    uv run ruff format --check .
-    uv run ast-grep scan
-
-# Apply ruff's fixes and formatting
-fmt:
-    uv run ruff check --fix .
-    uv run ruff format .
 
 # Test coverage of every package, combined into one report (and out/coverage/); `integration=yes` adds bid's real-system tests (minutes)
 cov integration="no":

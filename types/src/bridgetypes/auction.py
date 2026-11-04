@@ -206,7 +206,7 @@ class Auction:
         """Every legal call, in canonical order: Pass, X, XX, then bids."""
         if self.finished:
             return []
-        out = [PASS]
+        out: list[Call] = [PASS]
         for c in (DOUBLE, REDOUBLE):
             if self.is_legal(c):
                 out.append(c)

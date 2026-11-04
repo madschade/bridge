@@ -119,6 +119,7 @@ replace open
     assert program.blocks["openings"].rules[0].when == "opening, S 6+"
     assert len(program.situations) == 1
     assert program.situations[0].rules[0].when == "hcp <=5"
+    assert program.root is not None
     assert [r.pattern for r in program.root.rules] == ["2C"]
 
 

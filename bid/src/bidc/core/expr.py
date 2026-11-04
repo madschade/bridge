@@ -7,22 +7,23 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
-from .constraints import Constraint, Longer, Range, Term
+from .constraints import Constraint, Longer, Metric, Range, SuitMetric, Term
 from .hands import SUITS, Bounds
 from .lines import Loc, SourceError
 
 #: Metrics that take a range.
+#: The words a constraint may bound a whole-hand metric with.
 RANGE_METRICS = {
-    "hcp": "hcp",
-    "tp": "total_points",
-    "totalpoints": "total_points",
-    "r20": "rule_of_20",
-    "ruleof20": "rule_of_20",
-    "short": "shortness",
-    "shortness": "shortness",
-    "doubletons": "doubletons",
-    "aces": "aces",
-    "kings": "kings",
+    "hcp": Metric.HCP,
+    "tp": Metric.TOTAL_POINTS,
+    "totalpoints": Metric.TOTAL_POINTS,
+    "r20": Metric.RULE_OF_20,
+    "ruleof20": Metric.RULE_OF_20,
+    "short": Metric.SHORTNESS,
+    "shortness": Metric.SHORTNESS,
+    "doubletons": Metric.DOUBLETONS,
+    "aces": Metric.ACES,
+    "kings": Metric.KINGS,
 }
 
 TOKEN = re.compile(
@@ -61,6 +62,7 @@ def tokenize(text: str, loc: Loc | None) -> list[tuple[str, str]]:
         if not m:
             raise SourceError(loc, f"unexpected character {text[i]!r} in constraint")
         kind = m.lastgroup
+        assert kind is not None  # every alternative of TOKEN is a named group
         toks.append((kind, m.group()))
         i = m.end()
     return toks
@@ -99,8 +101,8 @@ class _Parser:
 
     def parse(self) -> Constraint:
         c = self.disjunction()
-        if not self.at_end():
-            raise SourceError(self.loc, f"trailing {self.peek()[1]!r} in constraint")
+        if (tok := self.peek()) is not None:
+            raise SourceError(self.loc, f"trailing {tok[1]!r} in constraint")
         return c
 
     def disjunction(self) -> Constraint:
@@ -162,7 +164,7 @@ class _Parser:
             return Constraint.of(Term(support_points=((trump, self.range()),)))
 
         if low in RANGE_METRICS:
-            return Constraint.of(Term(**{RANGE_METRICS[low]: self.range()}))
+            return Constraint.of(Term.of({RANGE_METRICS[low]: self.range()}))
 
         # Where the honours are. `top S 2+`: two or more of the spade ace, king
         # and queen. `ak H 1+`: the heart ace or king (a control, a feature).
@@ -172,7 +174,7 @@ class _Parser:
             suit = t[1].upper()
             if suit not in SUITS:
                 raise SourceError(self.loc, f"{t[1]!r} is not a suit", f"write {low} S 2+")
-            return Constraint.of(Term(**{low: ((suit, self.range()),)}))
+            return Constraint.of(Term.of(suited={SuitMetric(low): ((suit, self.range()),)}))
         if low == "side-ak":
             trump = self.env.trump
             if trump is None:
@@ -202,7 +204,7 @@ class _Parser:
         # appears only where the deck decides it, as for the asker with no ace.
         if low in ("team-aces", "team-kings"):
             partner = self._partner(value)
-            which = "aces" if low == "team-aces" else "kings"
+            which = Metric.ACES if low == "team-aces" else Metric.KINGS
             return _team_count(partner, which, self.range())
 
         # Partnership totals. Resolved here,        # Partnership totals. Resolved here, against what partner has shown at
@@ -230,10 +232,10 @@ class _Parser:
                         f"unknown partnership total {value!r}",
                         "team-hcp, team-sp, with -max or -mid; or team <suit>",
                     )
+                trump = self.env.trump
                 if base == "hcp":
                     lo, hi, mid = partner.min_hcp, partner.max_hcp, partner.mid_hcp
                 else:
-                    trump = self.env.trump
                     if trump is None:
                         raise SourceError(
                             self.loc,
@@ -250,11 +252,11 @@ class _Parser:
                         lo, hi, mid = partner.min_hcp, partner.max_hcp, partner.mid_hcp
                 known = {"": lo, "max": hi, "mid": mid}[which]
                 rng = self.range().shift(-known)
-                term = (
-                    Term(hcp=rng)
-                    if base == "hcp"
-                    else Term(support_points=((self.env.trump, rng),))
-                )
+                if base == "hcp":
+                    term = Term(hcp=rng)
+                else:
+                    assert trump is not None  # refused above when missing
+                    term = Term(support_points=((trump, rng),))
             # Partner may already have the total covered: then this is no bound
             # at all, and an empty one must not reach the export.
             if rng.min is None and rng.max is None:
@@ -336,14 +338,14 @@ class _Parser:
 
 
 def _verdict(
-    aces: int, kings: int, qj: int, partner: Bounds, which: str, want: Range
+    aces: int, kings: int, qj: int, partner: Bounds, which: Metric, want: Range
 ) -> bool | None:
     """Does the partnership's count of `which` land in `want`, whichever holding
     partner can have opposite this hand — `aces`, `kings`, and `qj` HCP of
     queens and jacks? None when partner can hold nothing opposite it: the deck
     has four aces, four kings, and 12 HCP of queens and jacks."""
     totals = {
-        (aces + pa) if which == "aces" else (kings + pk)
+        (aces + pa) if which is Metric.ACES else (kings + pk)
         for (pa, pk), floor in partner.qj_floors
         if aces + pa <= 4 and kings + pk <= 4 and qj + floor <= 12
     }
@@ -352,13 +354,13 @@ def _verdict(
     return all(want.contains(t) for t in totals)
 
 
-def _team_count(partner: Bounds, which: str, want: Range) -> Constraint:
+def _team_count(partner: Bounds, which: Metric, want: Range) -> Constraint:
     """`team-aces` / `team-kings` as a bound on this hand: per count of its own,
     the count alone where that decides it, else the HCP range that does."""
-    other = "kings" if which == "aces" else "aces"
+    other = Metric.KINGS if which is Metric.ACES else Metric.ACES
 
     def hcp(own: int, oth: int, qj: int) -> int:
-        aces, kings = (own, oth) if which == "aces" else (oth, own)
+        aces, kings = (own, oth) if which is Metric.ACES else (oth, own)
         return 4 * aces + 3 * kings + qj
 
     pure: list[int] = []  # own counts that qualify whatever the rest of the hand
@@ -367,7 +369,7 @@ def _team_count(partner: Bounds, which: str, want: Range) -> Constraint:
     for own in range(5):
         cells: dict[tuple[int, int], bool | None] = {}
         for oth in range(5):
-            aces, kings = (own, oth) if which == "aces" else (oth, own)
+            aces, kings = (own, oth) if which is Metric.ACES else (oth, own)
             for qj in range(13):
                 cells[(oth, qj)] = _verdict(aces, kings, qj, partner, which, want)
         yes = [c for c, v in cells.items() if v]
@@ -384,7 +386,7 @@ def _team_count(partner: Bounds, which: str, want: Range) -> Constraint:
         lo = min(hcp(own, *c) for c in yes)
         hi = max(hcp(own, *c) for c in yes)
         if not any(lo <= hcp(own, *c) <= hi for c in no):
-            split.append(Term(hcp=_open(lo, hi), **{which: Range(own, own)}))
+            split.append(Term.of({Metric.HCP: _open(lo, hi), which: Range(own, own)}))
             continue
         # Else one HCP bound per count of the other honour, consecutive counts
         # with the same bound merged: `aces 1+, kings 0`, not four terms.
@@ -400,12 +402,15 @@ def _team_count(partner: Bounds, which: str, want: Range) -> Constraint:
                 by_hcp.setdefault(_open(min(y), max(y)), []).append(oth)
             else:
                 split += [
-                    Term(hcp=Range(h, h), **{which: Range(own, own), other: Range(oth, oth)})
+                    Term.of(
+                        {Metric.HCP: Range(h, h), which: Range(own, own), other: Range(oth, oth)}
+                    )
                     for h in y
                 ]
         for rng, others in by_hcp.items():
             for run in _runs(others):
-                split.append(Term(hcp=rng, **{which: Range(own, own), other: run}))
+                bounds = {which: Range(own, own), other: run}
+                split.append(Term.of(bounds if rng is None else {Metric.HCP: rng, **bounds}))
     # A count no deal has here is only joined to a neighbouring run, where it
     # shortens the bound ("3+" rather than "3"); on its own it is left out.
     joined = set(pure)
@@ -415,10 +420,10 @@ def _team_count(partner: Bounds, which: str, want: Range) -> Constraint:
     for n in sorted(never, reverse=True):
         if n + 1 in joined:
             joined.add(n)
-    terms = [Term(**{which: r}) for r in _runs(sorted(joined))] + split
+    terms = [Term.of({which: r}) for r in _runs(sorted(joined))] + split
     if not terms:
         return Constraint.never()
-    if terms == [Term(**{which: Range(0, 4)})]:
+    if terms == [Term.of({which: Range(0, 4)})]:
         return Constraint.any()
     return Constraint(tuple(terms))
 

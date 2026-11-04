@@ -290,7 +290,9 @@ class Table:
         self.plays.append(card)
         self.current = Trick(self.current.leader, (*self.current.cards, card))
         if self.current.complete:
-            winner = self.current.winner(self.contract.trump)[0]
+            won = self.current.winner(self.contract.trump)
+            assert won is not None  # a complete trick has cards
+            winner = won[0]
             self.tricks.append(self.current)
             self.winners.append(winner)
             self.declarer_won += side(winner) == side(self.contract.declarer)

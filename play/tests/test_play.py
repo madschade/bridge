@@ -257,6 +257,7 @@ on any
 """)
     rule = s.situations[0].rules[0]
     assert rule.cards["pick"] == "lowest"
+    assert rule.when is not None
     assert rule.when["cmp"] == ">=" and rule.when["args"][0] == {
         "count": {"filter": "masters", "of": {"set": "ours"}}
     }
@@ -528,7 +529,8 @@ def test_chance_follows_a_rule_that_share_of_the_time():
 def _minimax(t: Table, us: str) -> int:
     """Tricks `us` (a side) ends with when both sides play perfectly from here."""
     if t.done:
-        return sum(1 for tr in t.tricks if side_of(tr.winner(t.contract.trump)[0]) == us)
+        winners = [tr.winner(t.contract.trump) for tr in t.tricks]
+        return sum(1 for w in winners if w is not None and side_of(w[0]) == us)
     results = []
     for c in t.legal():
         t.apply(c)

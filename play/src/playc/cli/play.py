@@ -37,7 +37,7 @@ def cmd_play(args) -> int:
             seat = seats[table.player]
             to_play = table.to_play
             card = seat.choose(table.view(table.player, seat.visibility))
-            if args.show:
+            if args.show and seat.last is not None:
                 _show_decision(table, to_play, seat.last)
             table.apply(card)
         tricks = table.won_by("declarer")

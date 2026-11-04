@@ -23,7 +23,7 @@ def vulnerability(board: int) -> Vulnerability:
     return _VUL[(board - 1) % 16]
 
 
-def vulnerable(board: int, seat: Seat) -> bool:
+def vulnerable(board: int, seat: Seat | str) -> bool:
     return vulnerability(board).covers(Seat(seat))
 
 
@@ -53,10 +53,11 @@ def penalty(doubled: Doubled, vul: bool, down: int) -> int:
     return doubled_penalty * doubled  # redoubled is twice doubled
 
 
-def score(level: int, denom: Denom, doubled: Doubled, vul: bool, tricks: int) -> int:
+def score(level: int, denom: Denom | str, doubled: Doubled | int, vul: bool, tricks: int) -> int:
     """The declaring side's score: positive when the contract makes.
 
-    `tricks` is declarer's total, 0 to 13.
+    `tricks` is declarer's total, 0 to 13. `denom` and `doubled` may be given
+    as their letter and number: `"S"`, `0`.
     """
     denom, doubled = Denom(denom), Doubled(doubled)
     need = level + 6

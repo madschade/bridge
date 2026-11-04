@@ -129,7 +129,8 @@ class Local:
         self.coarse = _bits_of(coarse, n_classes())
         per = [_class_patterns(c) for c in self.coarse]
         self.counts = [p[0] for p in per]
-        self.patterns = tuple(b"".join(p[1 + s] for p in per) for s in range(4))
+        suits = [p[1:] for p in per]
+        self.patterns = tuple(b"".join(q[s] for q in suits) for s in range(4))
         self.size = len(self.patterns[0])
         self._cache: dict[object, int] = {}
 

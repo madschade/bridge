@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
@@ -29,7 +30,7 @@ STRONG = ("SA", "SK", "SQ", "S3", "S2", "HA", "HK", "H2", "D4", "D3", "D2", "C3"
 
 
 @pytest.fixture(scope="module")
-def bidder(tmp_path_factory) -> Bidder:
+def bidder(tmp_path_factory) -> Iterator[Bidder]:
     root = tmp_path_factory.mktemp("bidder")
     (root / "systems" / "tiny").mkdir(parents=True)
     (root / "systems" / "tiny" / "tiny.bid").write_text(TINY)

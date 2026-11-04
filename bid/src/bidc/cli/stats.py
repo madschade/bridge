@@ -23,11 +23,11 @@ def path_totals(graph: Graph) -> dict[str, int]:
     """
 
     nodes = graph.nodes
-    seen_nodes: dict[int, int] = {}
-    seen_leaves: dict[int, int] = {}
-    seen_done: dict[int, int] = {}
+    seen_nodes: dict[str, int] = {}
+    seen_leaves: dict[str, int] = {}
+    seen_done: dict[str, int] = {}
 
-    def walk(i: int) -> tuple[int, int, int]:
+    def walk(i: str) -> tuple[int, int, int]:
         """(nodes, leaves, finished leaves) in the subtree rooted here."""
         if i in seen_nodes:
             return seen_nodes[i], seen_leaves[i], seen_done[i]

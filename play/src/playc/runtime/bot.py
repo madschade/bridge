@@ -27,6 +27,7 @@ process. `play_out` asks the seats in turn until the hand is over.
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Any, Protocol
 
@@ -243,7 +244,7 @@ class BotSeat:
         return self.last.card
 
 
-def play_out(table: Table, seats: dict[str, Seat]) -> Table:
+def play_out(table: Table, seats: Mapping[str, Seat]) -> Table:
     """Ask the seat whose turn it is for a card until all 13 tricks are played.
 
     `seats` is keyed by the seat that chooses; dummy's cards are chosen by

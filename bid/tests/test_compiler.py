@@ -5,6 +5,10 @@ they should. A compiler whose `cover` check silently passes is worse than no
 check, because it converts an unproven system into a trusted one.
 """
 
+# The tests read keys of exported `when`s directly: a missing one is a KeyError,
+# which fails the test.
+# pyright: reportTypedDictNotRequiredAccess=false
+
 from __future__ import annotations
 
 import pytest
@@ -14,12 +18,13 @@ from bidc.core.decl import CallRule, parse_program
 from bidc.core.expand import Expander, compile_program, if_vocabulary
 from bidc.core.expr import Env, parse_constraint
 from bidc.core.hands import Bounds, HandClass, bounds, class_index, n_classes, n_shapes, universe
-from bidc.core.lines import SourceError, read_nodes
+from bidc.core.lines import Loc, SourceError, read_nodes
 from bidc.core.situation import _ROLES, Matcher, parse_guard, vocabulary
 from bidc.core.state import Force, State, initial
 from bidc.export.rows import emit_flat
 from bridgetypes.auction import Auction, parse_path
-from bridgetypes.calls import DOUBLE, PASS, REDOUBLE, Bid
+from bridgetypes.calls import DOUBLE, PASS, REDOUBLE, parse_call
+from bridgetypes.when import Limits, When
 
 
 def compile_src(src: str):
@@ -301,8 +306,8 @@ open
 
 def test_a_bid_must_outrank_the_standing_bid():
     a = parse_path("1H")
-    assert not a.is_legal(Bid(1, "C"))
-    assert a.is_legal(Bid(1, "S"))
+    assert not a.is_legal(parse_call("1C"))
+    assert a.is_legal(parse_call("1S"))
 
 
 def test_double_only_acts_on_an_opponent_bid():
@@ -818,7 +823,7 @@ on advancer
 
 
 def test_an_unknown_metric_names_the_alternatives():
-    with pytest.raises(Exception) as e:
+    with pytest.raises(SourceError) as e:
         parse_constraint("hpc 15+", Env(defs={}))
     assert "hpc" in str(e.value)
     # The hint has to name the real metrics, or the error is a dead end.
@@ -922,7 +927,7 @@ def _state_with_a_call():
     """A state one call deep, so conditions that read the auction have one."""
 
     st = initial()
-    return st.after(Bid(1, "H"), Constraint.any(), shows_suit="H")
+    return st.after(parse_call("1H"), Constraint.any(), shows_suit="H")
 
 
 # --- `^` : the cheapest bid in a strain ------------------------------------
@@ -940,7 +945,9 @@ def test_the_cheapest_bid_in_a_strain_depends_on_rank_not_level():
 
     def resolve(path: str, pattern: str) -> str | None:
         st = State(auction=parse_path(path)) if path else State(auction=Auction())
-        call = ex._cheapest_in_strain(CallRule(pattern=pattern, when="", loc=None), pattern, st)
+        call = ex._cheapest_in_strain(
+            CallRule(pattern=pattern, when="", loc=Loc("test.bid", 1)), pattern, st
+        )
         return call.segment if call else None
 
     assert resolve("", "^H") == "1H"
@@ -961,7 +968,7 @@ def test_an_unknown_strain_after_a_caret_is_an_error():
 
     ex = Expander(parse_program([]))
     st = State(auction=Auction())
-    call = ex._cheapest_in_strain(CallRule(pattern="^Z", when="", loc=None), "^Z", st)
+    call = ex._cheapest_in_strain(CallRule(pattern="^Z", when="", loc=Loc("test.bid", 1)), "^Z", st)
     assert call is None
     assert any("not a strain" in d.message for d in ex.graph.errors)
 
@@ -1060,9 +1067,9 @@ def test_a_fit_belongs_to_the_side_that_agreed_it():
     """N-S agreeing spades says nothing about E-W: `fit` is read per side, like
     forcing obligations and shown suits."""
 
-    st = initial().after(Bid(1, "S"), Constraint.any())
+    st = initial().after(parse_call("1S"), Constraint.any())
     st = st.after(PASS, Constraint.any())
-    st = st.after(Bid(2, "S"), Constraint.any(), agreed_trump="S")
+    st = st.after(parse_call("2S"), Constraint.any(), agreed_trump="S")
     assert not st.has_fit  # West, a defender, is to call
     st = st.after(PASS, Constraint.any())
     assert st.has_fit and st.agreed_trump == "S"  # North, the opener
@@ -1094,10 +1101,10 @@ def test_positions_a_guard_can_tell_apart_never_share_a_subtree():
     to get the same key — so the subtree compiled for "their suit is clubs" was
     reused under a 2S opening, takeout double of clubs and all."""
 
-    weak_two = initial().after(Bid(2, "S"), Constraint.any(), shows_suit="S")
-    strong = initial().after(Bid(2, "C"), Constraint.any())
+    weak_two = initial().after(parse_call("2S"), Constraint.any(), shows_suit="S")
+    strong = initial().after(parse_call("2C"), Constraint.any())
     strong = strong.after(PASS, Constraint.any())
-    strong = strong.after(Bid(2, "S"), Constraint.any(), shows_suit="S")
+    strong = strong.after(parse_call("2S"), Constraint.any(), shows_suit="S")
     assert weak_two.role == strong.role
     assert weak_two.key() != strong.key()
 
@@ -1128,14 +1135,14 @@ def test_a_fallback_situation_applies_only_where_nothing_specific_does():
 
 def test_partner_range_and_undoubled_read_the_state():
 
-    narrow = initial().after(Bid(1, "N"), parse_constraint("hcp 15-17", Env(defs={})))
+    narrow = initial().after(parse_call("1N"), parse_constraint("hcp 15-17", Env(defs={})))
     narrow = narrow.after(PASS, Constraint.any())
     assert Matcher(narrow).match(parse_guard("partner-range <=7")) is not None
     assert Matcher(narrow).match(parse_guard("undoubled")) is not None
-    wide = initial().after(Bid(1, "S"), parse_constraint("hcp 11-21", Env(defs={})))
+    wide = initial().after(parse_call("1S"), parse_constraint("hcp 11-21", Env(defs={})))
     wide = wide.after(PASS, Constraint.any())
     assert Matcher(wide).match(parse_guard("partner-range <=7")) is None
-    doubled = initial().after(Bid(1, "N"), Constraint.any()).after(DOUBLE, Constraint.any())
+    doubled = initial().after(parse_call("1N"), Constraint.any()).after(DOUBLE, Constraint.any())
     assert Matcher(doubled).match(parse_guard("undoubled")) is None
 
 
@@ -1247,15 +1254,15 @@ def test_a_game_force_lasts_until_game():
     their bid; reaching game does."""
 
     any_ = Constraint.any()
-    st = initial().after(Bid(1, "C"), any_)
+    st = initial().after(parse_call("1C"), any_)
     st = st.after(PASS, any_)
-    st = st.after(Bid(2, "D"), any_, force=Force.GAME_FORCING)  # responder
-    st = st.after(Bid(2, "S"), any_)  # their overcall
+    st = st.after(parse_call("2D"), any_, force=Force.GAME_FORCING)  # responder
+    st = st.after(parse_call("2S"), any_)  # their overcall
     assert st.forces[st.seat % 2] is Force.GAME_FORCING
-    st = st.after(Bid(3, "D"), any_)  # opener's raise, no force of its own
+    st = st.after(parse_call("3D"), any_)  # opener's raise, no force of its own
     assert st.forces[0] is Force.GAME_FORCING
     st = st.after(PASS, any_)
-    st = st.after(Bid(5, "D"), any_)  # game
+    st = st.after(parse_call("5D"), any_)  # game
     assert st.forces[0] is Force.NONE
 
 
@@ -1276,12 +1283,14 @@ def test_a_bid_at_game_carries_no_force_or_invitation_below_it():
     nothing; a slam try above game keeps its invitation, and an ask its force."""
 
     any_ = Constraint.any()
-    st = initial().after(Bid(1, "H"), any_).after(PASS, any_)
-    assert st.after(Bid(4, "D"), any_, force=Force.FORCING).forces[0] is Force.FORCING
-    assert st.after(Bid(5, "D"), any_, force=Force.FORCING).forces[0] is Force.NONE
-    assert st.after(Bid(4, "H"), any_, force=Force.INVITATIONAL).forces[0] is Force.NONE
-    assert st.after(Bid(5, "H"), any_, force=Force.INVITATIONAL).forces[0] is Force.INVITATIONAL
-    asked = st.after(Bid(5, "N"), any_, force=Force.FORCING, asking="gsf")
+    st = initial().after(parse_call("1H"), any_).after(PASS, any_)
+    assert st.after(parse_call("4D"), any_, force=Force.FORCING).forces[0] is Force.FORCING
+    assert st.after(parse_call("5D"), any_, force=Force.FORCING).forces[0] is Force.NONE
+    assert st.after(parse_call("4H"), any_, force=Force.INVITATIONAL).forces[0] is Force.NONE
+    assert (
+        st.after(parse_call("5H"), any_, force=Force.INVITATIONAL).forces[0] is Force.INVITATIONAL
+    )
+    asked = st.after(parse_call("5N"), any_, force=Force.FORCING, asking="gsf")
     assert asked.forces[0] is Force.FORCING and asked.askings[0] == "gsf"
 
 
@@ -1299,11 +1308,11 @@ def test_dummy_points_scale_with_trump_length():
     assert HandClass((4, 0, 3, 6), 5).support_points("H") == 5 + 3  # a void, three trumps
 
 
-def _when_holds(when: dict, hc: HandClass) -> bool:
+def _when_holds(when: When, hc: HandClass) -> bool:
     """Evaluate an exported `when` the way a consumer does: top-level keys ANDed
     with each other, with the `anyOf` and with every `allOf` group."""
 
-    def within(r: dict, v: int) -> bool:
+    def within(r: Limits, v: int) -> bool:
         return ("min" not in r or v >= r["min"]) and ("max" not in r or v <= r["max"])
 
     metrics = {

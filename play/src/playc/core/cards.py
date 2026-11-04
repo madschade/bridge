@@ -7,7 +7,7 @@ JSON as-is, and a runtime in another language needs no conversion layer.
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Iterator
+from collections.abc import Iterable, Iterator, Mapping
 
 from .rng import Rng
 
@@ -80,7 +80,7 @@ def parse_hand(pbn: str) -> tuple[str, ...]:
     return tuple(ordered(cards))
 
 
-def deal_pbn(hands: dict[str, Iterable[str]]) -> str:
+def deal_pbn(hands: Mapping[str, Iterable[str]]) -> str:
     return "N:" + " ".join(hand_pbn(hands[s]) for s in SEATS)
 
 
