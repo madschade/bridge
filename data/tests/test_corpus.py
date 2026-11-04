@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 from bridgesim.core.dd import declarer_tricks
+from bridgetypes.seats import Seat
+from bridgetypes.suits import Strain
 from deals.core import corpus
 from playc.core.cards import board_deal
 from playc.core.engine import Contract
@@ -18,7 +20,10 @@ def test_corpus_builds_resumes_and_matches_the_solver(tmp_path):
         assert [b.board for b in boards] == [1, 2, 3, 4, 5]
         for b in boards:
             assert b.deal == board_deal(5, b.board)[0]
-            for contract in (Contract(3, "N", "S"), Contract(4, "S", "E")):
+            for contract in (
+                Contract(3, Strain.NOTRUMP, Seat.SOUTH),
+                Contract(4, Strain.SPADES, Seat.EAST),
+            ):
                 assert b.declarer_tricks(contract) == declarer_tricks(b.deal, contract)
         assert c.board(9, 5) is None
         assert c.db.execute("SELECT dealer, vul FROM deals WHERE board = 2").fetchone() == (

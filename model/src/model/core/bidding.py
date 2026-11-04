@@ -17,13 +17,14 @@ import torch
 from bidc.bidding.choose import Choice
 from bridgesim.core.hand import Bidding, Call, contract_of
 from bridgesim.core.library import Library
+from bridgetypes.seats import Seat, Side
 from deals.core.corpus import Board
 from score.duplicate import dealer, vulnerable
 
 from .auction import AuctionState
 from .encode import CALLS, auction_vector, hand_vector, hands_vector, vul_vector
 from .nets import CriticInputs, PlayerInputs, Policy
-from .seats import POSITIONS, Seat, Table, identities
+from .seats import Caller, Table, identities
 
 #: Where training runs are written; frozen seats are read from here.
 RUNS = Path(__file__).resolve().parents[3] / "out" / "runs"
@@ -44,15 +45,15 @@ class Models:
         self.runs = runs
         self._frozen: dict[str, Policy] = {}
 
-    def policy(self, seat: Seat) -> Policy:
-        if seat.kind == "learner":
-            return self.learners[seat.name]
-        if seat.name not in self._frozen:
-            path = frozen_path(seat.name, self.runs)
+    def policy(self, caller: Caller) -> Policy:
+        if caller.kind == "learner":
+            return self.learners[caller.name]
+        if caller.name not in self._frozen:
+            path = frozen_path(caller.name, self.runs)
             if not path.is_file():
                 raise FileNotFoundError(f"no saved model at {path}")
-            self._frozen[seat.name] = Policy.load(path)
-        return self._frozen[seat.name]
+            self._frozen[caller.name] = Policy.load(path)
+        return self._frozen[caller.name]
 
 
 def frozen_path(name: str, runs: Path = RUNS) -> Path:
@@ -94,25 +95,24 @@ def bid_boards(
     n = len(boards)
     states = [AuctionState() for _ in range(n)]
     choices: list[list[Choice]] = [[] for _ in range(n)]
-    first = [POSITIONS.index(dealer(b.board)) for b in boards]
+    first = [Seat(dealer(b.board)) for b in boards]
     kept: dict[str, LearnerCalls] = {}
 
-    def position(i: int) -> str:
-        return POSITIONS[(first[i] + states[i].to_call) % 4]
+    def position(i: int) -> Seat:
+        return first[i].after(states[i].to_call)
 
     def add(i: int, choice: Choice) -> None:
         states[i].add(choice.call)
         choices[i].append(choice)
 
-    def model_calls(seat: Seat, rows: list[int]) -> None:
-        """One batched call for every auction in `rows`, all waiting on `seat`."""
-        policy = models.policy(seat)
+    def model_calls(caller: Caller, rows: list[int]) -> None:
+        """One batched call for every auction in `rows`, all waiting on `caller`."""
+        policy = models.policy(caller)
         positions = [position(i) for i in rows]
         hand, vul, calls, length, who, legal, hands = [], [], [], [], [], [], []
         for i, pos in zip(rows, positions, strict=True):
             b, state = boards[i], states[i]
-            k = POSITIONS.index(pos)
-            order = [POSITIONS[(k + j) % 4] for j in range(4)]
+            order = [pos.after(j) for j in range(len(Seat))]
             auction, count = auction_vector(state.calls)
             hand.append(hand_vector(b.deal[pos]))
             vul.append(vul_vector(vulnerable(b.board, pos), vulnerable(b.board, order[1])))
@@ -120,7 +120,7 @@ def bid_boards(
             length.append(count)
             who.append(identities(tables[i], pos, policy.systems))
             legal.append(state.legal())
-            if seat.kind == "learner":
+            if caller.kind == "learner":
                 hands.append(hands_vector([b.deal[p] for p in order]))
         x = PlayerInputs(
             hand=np.stack(hand),
@@ -136,41 +136,39 @@ def bid_boards(
             actions = logp.argmax(dim=-1)
         else:
             actions = torch.multinomial(logp.exp(), 1, generator=generator)[:, 0]
-        if seat.kind == "learner":
-            k = kept.setdefault(seat.name, LearnerCalls())
+        if caller.kind == "learner":
+            k = kept.setdefault(caller.name, LearnerCalls())
             k.players.append(x)
             k.critics.append(CriticInputs(np.stack(hands), x.vul, x.calls, x.length))
             k.actions.append(actions.numpy())
             k.logps.append(logp.gather(1, actions[:, None])[:, 0].numpy())
             k.deals.append(np.array(rows))
-            k.north_south.append(np.array([p in "NS" for p in positions]))
+            k.north_south.append(np.array([p.side is Side.NS for p in positions]))
         for i, a in zip(rows, actions.tolist(), strict=True):
             add(i, Choice(CALLS[a], "/".join(states[i].calls), True))
 
     active = list(range(n))
     while active:
-        waiting: dict[Seat, list[int]] = {}
+        waiting: dict[Caller, list[int]] = {}
         for i in active:
             state, pos = states[i], position(i)
-            seat = tables[i].seat(pos)
-            if len(state.calls) >= MAX_AUCTION or seat.kind == "pass":
+            caller = tables[i].caller(pos)
+            if len(state.calls) >= MAX_AUCTION or caller.kind == "pass":
                 add(i, Choice("P", "/".join(state.calls), True))
-            elif seat.kind == "system":
-                bidder = models.library.bidder(seat.name)
+            elif caller.kind == "system":
+                bidder = models.library.bidder(caller.name)
                 add(i, bidder.choose(boards[i].deal[pos], state.calls))
             else:
-                waiting.setdefault(seat, []).append(i)
-        for seat, rows in waiting.items():
-            model_calls(seat, rows)
+                waiting.setdefault(caller, []).append(i)
+        for caller, rows in waiting.items():
+            model_calls(caller, rows)
         active = [i for i in active if not states[i].finished]
 
     biddings = []
-    for i, b in enumerate(boards):
-        seats = [POSITIONS[(first[i] + k) % 4] for k in range(len(choices[i]))]
+    for i in range(len(boards)):
+        seats = [first[i].after(k) for k in range(len(choices[i]))]
         calls = tuple(Call(s, c) for s, c in zip(seats, choices[i], strict=True))
-        biddings.append(
-            Bidding(dealer(b.board), calls, contract_of([(c.seat, c.call) for c in calls]))
-        )
+        biddings.append(Bidding(first[i], calls, contract_of([(c.seat, c.call) for c in calls])))
     return biddings, kept
 
 

@@ -65,6 +65,7 @@ from bidc.core.lang.lines import Loc, SourceError
 from bidc.core.lang.sources import read_sources
 from bidc.core.state import State, initial
 from bridgetypes.auction import parse_path
+from bridgetypes.by_suit import BySuit
 
 FORCES = {
     # An ask (Stayman, Blackwood, a feature ask) obliges partner to answer: it
@@ -336,7 +337,7 @@ class Runner:
             raise SourceError(None, "expected `hand S-H-D-C <hcp> -> <call>`") from None
         # Every class of that shape and HCP, whichever aces and kings make it up:
         # the case names no honours, so each of them must bid the call.
-        bits = shape_hcp_mask((c, d, h, s), hcp)
+        bits = shape_hcp_mask(BySuit(c, d, h, s), hcp)
         chosen = [seg for seg, m in effective.items() if m & bits]
         if not chosen:
             return "this hand cannot reach the position"
@@ -346,8 +347,8 @@ class Runner:
         after = self.position((*auction, call))
         if isinstance(after, str):
             return after
-        side = len(auction) % 2
-        force = after.state.forces[side]
+        side = after.state.auction.seat_of(len(auction)).side
+        force = after.state.forces.of(side)
         return "" if FORCES[what](force) else f"it leaves the force {force.value}"
 
 

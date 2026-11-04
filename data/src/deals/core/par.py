@@ -13,39 +13,40 @@ from functools import cache
 
 import dds3
 
+from bridgetypes.seats import Seat, Side
+from bridgetypes.suits import Strain
+from bridgetypes.vulnerability import Vulnerability
 from score.duplicate import dealer, vulnerability, vulnerable
 from score.expected import level_scores
 
-from .corpus import DECLARERS, STRAINS, Board
+from .corpus import DDS_STRAINS, Board, column
 
-#: DDS lists strains spades, hearts, diamonds, clubs, notrump.
-_DDS_STRAINS = ("s", "h", "d", "c", "nt")
-_DDS_VUL = {"-": 0, "all": 1, "NS": 2, "EW": 3}
+_DDS_VUL = {Vulnerability.NONE: 0, Vulnerability.ALL: 1, Vulnerability.NS: 2, Vulnerability.EW: 3}
 
 
 def par_score(board: Board) -> int:
     """North-South's par score; East-West's is its negative."""
-    table = [[board.tricks[f"{s}_{d}"] for d in DECLARERS] for s in _DDS_STRAINS]
+    table = [[board.tricks[column(s, d)] for d in Seat] for s in DDS_STRAINS]
     result = dds3.dealer_par(
         {"res_table": table},
-        "NESW".index(dealer(board.board)),
+        dealer(board.board).order,
         _DDS_VUL[vulnerability(board.board)],
     )
     return result["score"]
 
 
-def best_score(board: Board, side: str) -> int:
-    """The most `side` (`NS` or `EW`) scores in any contract one of them
-    declares, undoubled: the side's result when the opponents never bid. It is
-    0 when every contract goes down, since the side can pass."""
+def best_score(board: Board, side: Side) -> int:
+    """The most `side` scores in any contract one of them declares, undoubled:
+    the side's result when the opponents never bid. It is 0 when every contract
+    goes down, since the side can pass."""
     best = 0
-    for seat in side:
+    for seat in side.seats:
         vul = vulnerable(board.board, seat)
-        for strain, denom in zip(STRAINS, "CDHSN", strict=True):
-            best = max(best, max(_levels(denom, vul, board.tricks[f"{strain}_{seat.lower()}"])))
+        for strain in Strain:
+            best = max(best, max(_levels(strain, vul, board.tricks[column(strain, seat)])))
     return best
 
 
 @cache
-def _levels(denom: str, vul: bool, tricks: int) -> tuple[int, ...]:
+def _levels(denom: Strain, vul: bool, tricks: int) -> tuple[int, ...]:
     return level_scores(denom, 0, vul, tricks)

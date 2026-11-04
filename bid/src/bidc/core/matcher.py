@@ -14,6 +14,7 @@ from bidc.core.lang.lines import Loc, SourceError
 from bidc.core.lang.roles import ROLES, Role
 from bidc.core.lang.situation import CALL_CLASSES, MAJORS, MINORS, Guard, is_class
 from bridgetypes.calls import DOUBLE, PASS, REDOUBLE, Bid, Call
+from bridgetypes.seats import Seat
 
 from .state import State
 
@@ -82,7 +83,7 @@ class Matcher:
             # constructive structure written for an uncontested auction still
             # applies after one.
             case ["no-intervening-bid"]:
-                return not self.st.auction.bids_by(side=1 - self.st.side)
+                return not self.st.auction.bids_by(side=self.st.side.other)
             case ["contested"]:
                 return self.contested
 
@@ -118,11 +119,11 @@ class Matcher:
             # partner's, not ours or our side's in general.
             case ["partner-contract"]:
                 sb = self.st.auction.last_bid()
-                return sb is not None and sb[1] % 4 == self.st.partner_seat
+                return sb is not None and sb[1] is self.st.partner_seat
             # This seat made the standing bid.
             case ["my-contract"]:
                 sb = self.st.auction.last_bid()
-                return sb is not None and sb[1] % 4 == self.st.seat
+                return sb is not None and sb[1] is self.st.seat
             # The strain of the standing bid.
             case ["contract-suit"]:
                 sb = self.st.auction.last_bid()
@@ -237,7 +238,9 @@ class Matcher:
             # already passed has limited its hand, so a response structure that
             # promises 8+ cannot apply there.
             case ["our-first-turn"]:
-                return not any(i % 4 == self.st.seat for i in range(len(self.st.auction)))
+                return not any(
+                    self.st.auction.seat_of(i) is self.st.seat for i in range(len(self.st.auction))
+                )
             # This seat has made a call other than pass: bid, doubled or
             # redoubled. A seat that has only passed has declined its chance, and
             # in SAYC it stays out (balancing in the pass-out seat aside).
@@ -246,7 +249,9 @@ class Matcher:
             # The converse, for a seat that has had a turn: every call it has
             # made is a pass.
             case ["only-passed"]:
-                has_called = any(i % 4 == self.st.seat for i in range(len(self.st.auction)))
+                has_called = any(
+                    self.st.auction.seat_of(i) is self.st.seat for i in range(len(self.st.auction))
+                )
                 return has_called and not self._seat_acted()
             # Bids and doubles this seat has made since the other side first came
             # in (bid or doubled). For the opening side that is since the
@@ -332,9 +337,9 @@ class Matcher:
             # strain is not a suit they hold. `as` binds that strain: the suit a
             # lead-directing double names.
             case ["they-asking"]:
-                return self.st.askings[1 - self.st.seat % 2] is not None
+                return self.st.askings.of(self.st.side.other) is not None
             case ["they-asking", "as", var]:
-                if self.st.askings[1 - self.st.seat % 2] is None:
+                if self.st.askings.of(self.st.side.other) is None:
                     return False
                 last = self._their_last_bid()
                 return last is not None and last.strain != "N" and self._bind(var, last.strain)
@@ -415,7 +420,7 @@ class Matcher:
     def _they_opened(self, cls: str, var: str | None) -> bool:
         self._check_class(cls)
         seat = self.st.opening_seat()
-        if seat is None or seat % 2 == self.st.seat % 2:
+        if seat is None or seat.side is self.st.side:
             return False
         call = self.st.opening_call()
         if call is None or not is_class(call, cls):
@@ -429,7 +434,7 @@ class Matcher:
         bound to "N" would be substituted into a constraint as a metric named N.
         """
         opener = self.st.opening_seat()
-        if opener is None or opener % 2 != self.st.seat % 2:
+        if opener is None or opener.side is not self.st.side:
             return False
         call = self._their_last_bid()
         if call is None or call.strain == "N":
@@ -439,7 +444,7 @@ class Matcher:
     def _they_overcalled_notrump(self) -> bool:
         """An opponent bid notrump after our side opened."""
         opener = self.st.opening_seat()
-        if opener is None or opener % 2 != self.st.seat % 2:
+        if opener is None or opener.side is not self.st.side:
             return False
         call = self._their_last_bid()
         return call is not None and call.strain == "N"
@@ -455,7 +460,7 @@ class Matcher:
     def _our_call_count(self) -> int:
         return self._call_count(self.st.seat)
 
-    def _call_count(self, seat: int) -> int:
+    def _call_count(self, seat: Seat) -> int:
         """How many calls that seat has made, passes included."""
         return len(self.st.auction.calls_by(seat=seat))
 
@@ -464,17 +469,17 @@ class Matcher:
 
     def _their_last_bid(self) -> Bid | None:
         """The other side's most recent bid."""
-        bids = self.st.auction.bids_by(side=1 - self.st.seat % 2)
+        bids = self.st.auction.bids_by(side=self.st.side.other)
         return bids[-1][1] if bids else None
 
     def _they_forcing(self) -> bool:
-        other = 1 - self.st.seat % 2
+        other = self.st.side.other
         return (
-            self.st.forces[other] in (Force.FORCING, Force.GAME_FORCING)
-            or self.st.askings[other] is not None
+            self.st.forces.of(other) in (Force.FORCING, Force.GAME_FORCING)
+            or self.st.askings.of(other) is not None
         )
 
-    def _last_call_by(self, seat: int) -> Call | None:
+    def _last_call_by(self, seat: Seat) -> Call | None:
         """That seat's most recent call, or None if it has not called."""
         mine = self.st.auction.calls_by(seat=seat)
         return mine[-1][1] if mine else None

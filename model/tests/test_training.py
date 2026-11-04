@@ -11,6 +11,7 @@ import pytest
 import torch
 
 from bridgetypes.auction import parse_path
+from bridgetypes.seats import Seat
 from model.core.auction import AuctionState
 from model.core.bidding import Models, bid_boards
 from model.core.config import RunConfig
@@ -23,7 +24,7 @@ from model.core.seats import (
     OTHER_SYSTEM,
     PASSER,
     SAME,
-    Seat,
+    Caller,
     Table,
     identities,
 )
@@ -50,23 +51,23 @@ def test_auction_state_follows_the_laws():
 # --- seats and tables ------------------------------------------------------
 
 
-def test_seats_parse():
-    assert Seat.parse("learner:a") == Seat("learner", "a")
-    assert Seat.parse("pass") == Seat("pass")
-    assert str(Seat.parse("frozen:run/a/latest")) == "frozen:run/a/latest"
+def test_callers_parse():
+    assert Caller.parse("learner:a") == Caller("learner", "a")
+    assert Caller.parse("pass") == Caller("pass")
+    assert str(Caller.parse("frozen:run/a/latest")) == "frozen:run/a/latest"
     for bad in ("bot:a", "learner", "pass:x"):
         with pytest.raises(ValueError):
-            Seat.parse(bad)
+            Caller.parse(bad)
 
 
 def test_tables_swap_and_say_who_sits_where():
     t = Table.parse("learner:a", "system:sayc", "learner:a", "pass")
     assert str(t.swapped()) == "N=system:sayc  E=learner:a  S=pass  W=learner:a"
     # North sees: partner the same model, East a known system, West a passer.
-    assert identities(t, "N", ("sayc",)) == (SAME, NAMED_SYSTEM, PASSER)
-    assert identities(t, "N", ()) == (SAME, OTHER_SYSTEM, PASSER)
+    assert identities(t, Seat.NORTH, ("sayc",)) == (SAME, NAMED_SYSTEM, PASSER)
+    assert identities(t, Seat.NORTH, ()) == (SAME, OTHER_SYSTEM, PASSER)
     t = Table.parse("learner:a", "learner:b", "learner:a", "frozen:x/a/latest")
-    assert identities(t, "N", ()) == (SAME, OTHER_MODEL, OTHER_MODEL)
+    assert identities(t, Seat.NORTH, ()) == (SAME, OTHER_MODEL, OTHER_MODEL)
 
 
 # --- configs ---------------------------------------------------------------

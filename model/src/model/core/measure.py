@@ -16,6 +16,7 @@ from typing import Any
 
 from bridgesim.core.hand import Bidding, bid_hand
 from bridgesim.core.library import Library, Lineup, Team
+from bridgetypes.seats import Side
 from deals.core.corpus import Board, Corpus
 from deals.core.par import par_score
 from score.duplicate import dealer, imps, score, vulnerable
@@ -103,7 +104,7 @@ def result(board: Board, bidding: Bidding, par: int) -> BoardResult:
         vulnerable(board.board, contract.declarer),
         tricks,
     )
-    ns_score = declarer_score if contract.declarer in "NS" else -declarer_score
+    ns_score = declarer_score if contract.declarer.side is Side.NS else -declarer_score
     return BoardResult(board.board, bidding, tricks, ns_score, par)
 
 

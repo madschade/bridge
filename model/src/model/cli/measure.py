@@ -6,6 +6,7 @@ import json
 import sys
 
 from bridgesim.core.library import Library
+from bridgetypes.seats import Seat
 from deals.core.corpus import Corpus
 from model.core.bidding import Models, table_bid
 from model.core.measure import Summary, measure
@@ -22,10 +23,11 @@ def _table(seats: list[str]) -> Table:
         one = f"system:{seats[0]}"
         return Table.parse(one, one, one, one)
     given = dict(s.split("=", 1) for s in seats if "=" in s)
-    if len(seats) != 4 or sorted(given) != sorted("NESW"):
+    if len(seats) != len(Seat) or set(given) != set(Seat):
         raise ValueError("name one system, or every seat: N=... E=... S=... W=...")
-    table = Table.parse(given["N"], given["E"], given["S"], given["W"])
-    if any(s.kind == "learner" for s in table.seats):
+    n, e, s, w = (given[seat] for seat in Seat)
+    table = Table.parse(n, e, s, w)
+    if any(s.kind == "learner" for s in table.callers):
         raise ValueError(
             "a learner only plays while training; measure its saved weights with frozen:"
         )

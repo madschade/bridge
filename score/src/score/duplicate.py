@@ -4,7 +4,10 @@ from __future__ import annotations
 
 from bisect import bisect_right
 
-from .types import SEATS, Denom, Doubled, Seat, Vulnerability
+from bridgetypes.doubled import Doubled
+from bridgetypes.seats import Seat
+from bridgetypes.suits import Strain
+from bridgetypes.vulnerability import Vulnerability
 
 _V = Vulnerability
 #: Dealer and vulnerability repeat every 16 boards.
@@ -16,7 +19,7 @@ _VUL = (
 
 def dealer(board: int) -> Seat:
     """Board 1 is dealt by North, board 2 by East, and so on round the table."""
-    return SEATS[(board - 1) % 4]
+    return Seat.NORTH.after(board - 1)
 
 
 def vulnerability(board: int) -> Vulnerability:
@@ -27,15 +30,20 @@ def vulnerable(board: int, seat: Seat | str) -> bool:
     return vulnerability(board).covers(Seat(seat))
 
 
-def trick_score(level: int, denom: Denom, doubled: Doubled) -> int:
+def _per_trick(denom: Strain) -> int:
+    """What each trick bid and made is worth: 20 in a minor, 30 otherwise."""
+    return 20 if denom in (Strain.CLUBS, Strain.DIAMONDS) else 30
+
+
+def trick_score(level: int, denom: Strain, doubled: Doubled) -> int:
     """The contracted tricks' score, which counts towards game."""
-    return (denom.per_trick * level + (10 if denom is Denom.NOTRUMP else 0)) * 2**doubled
+    return (_per_trick(denom) * level + (10 if denom is Strain.NOTRUMP else 0)) * 2**doubled
 
 
-def overtrick_score(denom: Denom, doubled: Doubled, vul: bool, over: int) -> int:
+def overtrick_score(denom: Strain, doubled: Doubled, vul: bool, over: int) -> int:
     if doubled:
         return over * (200 if vul else 100) * doubled
-    return over * denom.per_trick
+    return over * _per_trick(denom)
 
 
 def slam_bonus(level: int, vul: bool) -> int:
@@ -53,13 +61,13 @@ def penalty(doubled: Doubled, vul: bool, down: int) -> int:
     return doubled_penalty * doubled  # redoubled is twice doubled
 
 
-def score(level: int, denom: Denom | str, doubled: Doubled | int, vul: bool, tricks: int) -> int:
+def score(level: int, denom: Strain | str, doubled: Doubled | int, vul: bool, tricks: int) -> int:
     """The declaring side's score: positive when the contract makes.
 
     `tricks` is declarer's total, 0 to 13. `denom` and `doubled` may be given
     as their letter and number: `"S"`, `0`.
     """
-    denom, doubled = Denom(denom), Doubled(doubled)
+    denom, doubled = Strain(denom), Doubled(doubled)
     need = level + 6
     if tricks < need:
         return -penalty(doubled, vul, need - tricks)

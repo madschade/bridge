@@ -4,12 +4,13 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from playc.core.cards import SEATS, hand_pbn, partner, random_deal
+from bridgetypes.seats import Seat, Side
+from playc.core.cards import hand_pbn, random_deal
 from playc.core.engine import Contract, Table
 from playc.core.lines import SourceError
 from playc.core.rng import Rng
 from playc.export.strategy import to_json
-from playc.runtime.bot import Bot, BotSeat, Decision
+from playc.runtime.bot import Bot, BotPlayer, Decision
 
 from .common import compile_reporting
 
@@ -30,7 +31,7 @@ def cmd_play(args) -> int:
     print(f"{contract}: NS {_team(ns)}, EW {_team(ew)}, {args.deals} deal(s), seed {args.seed}")
     for n in range(1, args.deals + 1):
         table = Table(random_deal(rng), contract)
-        seats = {s: BotSeat(ns if s in "NS" else ew, rng.fork()) for s in SEATS}
+        seats = {s: BotPlayer(ns if s.side is Side.NS else ew, rng.fork()) for s in Seat}
         if args.show:
             _show_hands(table)
         while not table.done:
@@ -75,8 +76,8 @@ def _result(tricks: int, contract: Contract) -> str:
 
 def _show_hands(table: Table) -> None:
     declarer = table.contract.declarer
-    for s in SEATS:
-        role = "declarer" if s == declarer else "dummy" if s == partner(declarer) else ""
+    for s in Seat:
+        role = "declarer" if s == declarer else "dummy" if s == declarer.partner else ""
         print(f"      {s} {hand_pbn(table.deal[s]):<20} {role}")
 
 

@@ -7,28 +7,39 @@ from functools import lru_cache
 
 import dds3
 
-from playc.core.cards import SEATS, deal_pbn
+from bridgetypes.cards import Card
+from bridgetypes.deck import HAND_SIZE
+from bridgetypes.ranks import Rank
+from bridgetypes.seats import Seat
+from bridgetypes.suits import Strain, Suit
+from playc.core.cards import Deal, deal_pbn
 from playc.core.engine import Contract, View, Visibility
 
-RANKS = "AKQJT98765432"
-#: DDS numbers strains spades, hearts, diamonds, clubs, notrump, and seats N E S W.
-_STRAIN = {"S": 0, "H": 1, "D": 2, "C": 3, "N": 4}
-_SUIT = "SHDC"
-#: DDS's rank of a card: 2 to 14.
-_RANK = {r: 14 - i for i, r in enumerate(RANKS)}
-_RANK_CHAR = {v: k for k, v in _RANK.items()}
+# DDS numbers suits spades first, strains spades to notrump, ranks 2 to 14, and
+# seats N E S W, the order of `Seat`.
+_SUITS = tuple(reversed(Suit))
+_STRAINS = (*_SUITS, Strain.NOTRUMP)
+_RANKS = tuple(Rank)
 
 
-def _solve(hands: str, denom: str, first: str, trick: tuple[str, ...] = ()) -> dict:
+def _dds_suit(card: Card) -> int:
+    return _SUITS.index(card.suit)
+
+
+def _dds_rank(card: Card) -> int:
+    return card.rank.order + 2
+
+
+def _solve(hands: str, denom: Strain, first: Seat, trick: tuple[Card, ...] = ()) -> dict:
     """The best card for the seat to play, and the tricks it takes for its side.
 
     `first` led to the current trick, whose cards so far are `trick`.
     """
-    played = [(_SUIT.index(c[0]), _RANK[c[1]]) for c in trick]
-    played += [(0, 0)] * (3 - len(played))
+    played = [(_dds_suit(c), _dds_rank(c)) for c in trick]
+    played += [(0, 0)] * (len(Seat) - 1 - len(played))
     args = {
-        "trump": _STRAIN[denom],
-        "first": SEATS.index(first),
+        "trump": _STRAINS.index(denom),
+        "first": first.order,
         "current_trick_suit": tuple(s for s, _ in played),
         "current_trick_rank": tuple(r for _, r in played),
     }
@@ -40,15 +51,15 @@ def _solve(hands: str, denom: str, first: str, trick: tuple[str, ...] = ()) -> d
     return result
 
 
-def declarer_tricks(deal: dict[str, tuple[str, ...]], contract: Contract) -> int:
+def declarer_tricks(deal: Deal, contract: Contract) -> int:
     """The tricks declarer takes in `contract` with perfect play all round."""
-    return 13 - _lead_tricks(deal_pbn(deal), contract.denom, contract.leader)
+    return HAND_SIZE - _lead_tricks(deal_pbn(deal), contract.denom, contract.leader)
 
 
 # Both tables of a board usually reach the same contract: the second asks the
 # same question of the same cards. Only recent boards are worth remembering.
 @lru_cache(maxsize=256)
-def _lead_tricks(deal: str, denom: str, leader: str) -> int:
+def _lead_tricks(deal: str, denom: Strain, leader: Seat) -> int:
     """The most the side on lead takes."""
     return _solve(deal, denom, leader)["score"][0]
 
@@ -62,10 +73,10 @@ class DoubleDummySeat:
 
     visibility = Visibility.ALL
 
-    def choose(self, view: View) -> str:
+    def choose(self, view: View) -> Card:
         trick = view.current
         result = _solve(deal_pbn(view.hands), view.contract.denom, trick.leader, trick.cards)
-        card = _SUIT[result["suit"][0]] + _RANK_CHAR[result["rank"][0]]
+        card = Card.of(_SUITS[result["suit"][0]], _RANKS[result["rank"][0] - 2])
         if card not in view.legal():
             raise AssertionError(f"DDS chose {card}, which {view.to_play} cannot play")
         return card

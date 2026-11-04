@@ -13,13 +13,14 @@ from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from typing import Any
 
-from bidc.core.hands.models import SUITS, HandClass
+from bidc.core.hands.models import HandClass, Shape
 from bridgetypes.auction import parse_path
+from bridgetypes.by_suit import BySuit
 from bridgetypes.calls import parse_call
+from bridgetypes.deck import HAND_SIZE
+from bridgetypes.ranks import Rank
+from bridgetypes.suits import Suit
 from bridgetypes.when import KEYS, Limits, LongerThan, When
-
-RANKS = "23456789TJQKA"
-_HCP = {"A": 4, "K": 3, "Q": 2, "J": 1}
 
 
 @dataclass(frozen=True, slots=True)
@@ -31,10 +32,10 @@ class Hand:
     @classmethod
     def of(cls, cards: Iterable[str]) -> Hand:
         cards = tuple(cards)
-        if len(cards) != 13 or len(set(cards)) != 13:
-            raise ValueError(f"a hand is 13 distinct cards, given {cards!r}")
+        if len(cards) != HAND_SIZE or len(set(cards)) != HAND_SIZE:
+            raise ValueError(f"a hand is {HAND_SIZE} distinct cards, given {cards!r}")
         for c in cards:
-            if len(c) != 2 or c[0] not in SUITS or c[1] not in RANKS:
+            if len(c) != 2 or c[0] not in Suit or c[1] not in Rank:
                 raise ValueError(f"not a card: {c!r}")
         return cls(cards)
 
@@ -43,19 +44,18 @@ class Hand:
         return "".join(c[1] for c in self.cards if c[0] == suit)
 
     @property
-    def shape(self) -> tuple[int, int, int, int]:
-        """Lengths in the order of `SUITS`: clubs first."""
-        return tuple(len(self.holding(s)) for s in SUITS)  # type: ignore[return-value]
+    def shape(self) -> Shape:
+        return BySuit.each(lambda s: len(self.holding(s)))
 
     @property
     def klass(self) -> HandClass:
         """The hand's class: the valuations the compiler proves the system over."""
-        ranks = [c[1] for c in self.cards]
+        ranks = [Rank(c[1]) for c in self.cards]
         return HandClass(
             self.shape,
-            sum(_HCP.get(r, 0) for r in ranks),
-            ranks.count("A"),
-            ranks.count("K"),
+            sum(r.hcp for r in ranks),
+            ranks.count(Rank.ACE),
+            ranks.count(Rank.KING),
         )
 
     def top(self, suit: str) -> int:
@@ -68,7 +68,7 @@ class Hand:
 
     def side_ak(self, trump: str) -> int:
         """Aces and kings outside `trump`."""
-        return sum(self.ak(s) for s in SUITS if s != trump)
+        return sum(self.ak(s) for s in Suit if s != trump)
 
 
 def _within(rng: Limits, value: int) -> bool:

@@ -7,7 +7,7 @@ import argparse
 import sys
 from pathlib import Path
 
-from playc.core.cards import SEATS
+from bridgetypes.seats import Seat
 from playc.core.lines import SourceError
 from playc.runtime.bot import LoadError
 
@@ -65,7 +65,7 @@ def main(argv: list[str] | None = None) -> int:
         "ew", nargs="?", help="strategy for East-West; the same as North-South when omitted"
     )
     p.add_argument("--contract", default="3N", help="e.g. 3N, 4S, 4SX")
-    p.add_argument("--declarer", default="S", choices=list(SEATS))
+    p.add_argument("--declarer", default="S", choices=list(Seat))
     p.add_argument("--deals", type=int, default=10)
     p.add_argument("--seed", type=int, default=1)
     p.add_argument("--show", action="store_true", help="print each deal and its tricks")

@@ -30,6 +30,7 @@ from torch import nn
 
 from bridgesim.core.hand import Bidding
 from bridgesim.core.library import Library
+from bridgetypes.seats import Side
 from deals.core.corpus import Board, Corpus
 from deals.core.par import best_score, par_score
 from score.duplicate import imps
@@ -117,8 +118,8 @@ def _boards(corpus: Corpus, seed: int, first: int, last: int) -> Deals:
     return Deals(
         boards,
         np.array([par_score(b) for b in boards]),
-        np.array([best_score(b, "NS") for b in boards]),
-        np.array([best_score(b, "EW") for b in boards]),
+        np.array([best_score(b, Side.NS) for b in boards]),
+        np.array([best_score(b, Side.EW) for b in boards]),
     )
 
 
@@ -239,7 +240,7 @@ def _playable(tables: Sequence[Table], runs: Path) -> list[Table]:
     ready = [
         t
         for t in tables
-        if all(s.kind != "frozen" or frozen_path(s.name, runs).is_file() for s in t.seats)
+        if all(s.kind != "frozen" or frozen_path(s.name, runs).is_file() for s in t.callers)
     ]
     if not ready:
         raise FileNotFoundError("every table has a frozen seat whose weights do not exist")

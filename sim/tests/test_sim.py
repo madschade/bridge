@@ -11,8 +11,12 @@ from bridgesim.core.dd import declarer_tricks
 from bridgesim.core.hand import bid_hand, contract_of, deals, play_hand, run_batch, run_hand
 from bridgesim.core.library import Library, Lineup, Team
 from bridgesim.core.match import compare, run_matches
+from bridgetypes.cards import DECK, Card
+from bridgetypes.ranks import Rank
+from bridgetypes.seats import Seat
+from bridgetypes.suits import Strain, Suit
 from playc.cli.main import main as playc
-from playc.core.cards import DECK, board_deal
+from playc.core.cards import board_deal
 from playc.core.engine import Contract
 from score.duplicate import score
 
@@ -28,9 +32,16 @@ open
 """
 
 # North: S AKQ32  H AK2  D 432  C 32, a 1S opening.
-NORTH = ("SA", "SK", "SQ", "S3", "S2", "HA", "HK", "H2", "D4", "D3", "D2", "C3", "C2")
+NORTH = tuple(
+    map(Card, ("SA", "SK", "SQ", "S3", "S2", "HA", "HK", "H2", "D4", "D3", "D2", "C3", "C2"))
+)
 REST = [c for c in DECK if c not in NORTH]
-DEAL = {"N": NORTH, "E": tuple(REST[0::3]), "S": tuple(REST[1::3]), "W": tuple(REST[2::3])}
+DEAL = {
+    Seat.NORTH: NORTH,
+    Seat.EAST: tuple(REST[0::3]),
+    Seat.SOUTH: tuple(REST[1::3]),
+    Seat.WEST: tuple(REST[2::3]),
+}
 
 TEAM = Team("tiny", "random")
 LINEUP = Lineup(TEAM, TEAM)
@@ -54,33 +65,34 @@ def library(tmp_path_factory) -> Iterator[Library]:
 
 
 def test_contract_of():
-    calls = list(zip("NESW" * 2, ["1H", "P", "2H", "P", "P", "P"], strict=False))
-    assert contract_of(calls) == Contract(2, "H", "N")
+    calls = list(zip([*Seat, *Seat], ["1H", "P", "2H", "P", "P", "P"], strict=False))
+    assert contract_of(calls) == Contract(2, Strain.HEARTS, Seat.NORTH)
     # South named hearts first, so South declares North's 2H.
-    calls = list(zip("NESWNESWN", ["1C", "P", "1H", "P", "2H", "X", "P", "P", "P"], strict=True))
-    assert contract_of(calls) == Contract(2, "H", "S", 1)
-    assert contract_of(list(zip("NESW", ["P"] * 4, strict=True))) is None
+    seats = [*Seat, *Seat, Seat.NORTH]
+    calls = list(zip(seats, ["1C", "P", "1H", "P", "2H", "X", "P", "P", "P"], strict=True))
+    assert contract_of(calls) == Contract(2, Strain.HEARTS, Seat.SOUTH, 1)
+    assert contract_of(list(zip(Seat, ["P"] * 4, strict=True))) is None
 
 
 def test_bid_hand(library):
-    b = bid_hand(DEAL, LINEUP, "N", library)
+    b = bid_hand(DEAL, LINEUP, Seat.NORTH, library)
     assert b.auction == ["1S", "P", "P", "P"]
-    assert b.contract == Contract(1, "S", "N")
+    assert b.contract == Contract(1, Strain.SPADES, Seat.NORTH)
     # The fixture says nothing after 1S, so the other three pass for want of a rule.
     assert b.unfound == 3
 
 
 def test_leading_passes_open_from_the_root(library):
-    assert bid_hand(DEAL, LINEUP, "W", library).auction == ["P", "1S", "P", "P", "P"]
+    assert bid_hand(DEAL, LINEUP, Seat.WEST, library).auction == ["P", "1S", "P", "P", "P"]
 
 
 # --- play and whole hands --------------------------------------------------
 
 
 def test_play_hand(library):
-    p = play_hand(DEAL, Contract(1, "S", "N"), LINEUP, 7, library)
+    p = play_hand(DEAL, Contract(1, Strain.SPADES, Seat.NORTH), LINEUP, 7, library)
     assert len(p.cards) == 52 and 0 <= p.tricks <= 13
-    assert p == play_hand(DEAL, Contract(1, "S", "N"), LINEUP, 7, library)
+    assert p == play_hand(DEAL, Contract(1, Strain.SPADES, Seat.NORTH), LINEUP, 7, library)
 
 
 def test_run_hand_scores_from_north_south(library):
@@ -129,15 +141,15 @@ def test_workers_give_the_same_boards_in_order(library):
 
 # Each player holds one whole suit.
 SUITED = {
-    seat: tuple(s + r for r in "23456789TJQKA") for seat, s in zip("NESW", "SHDC", strict=True)
+    seat: tuple(Card.of(s, r) for r in Rank) for seat, s in zip(Seat, reversed(Suit), strict=True)
 }
 
 
 def test_double_dummy_tricks():
     # North holds every trump: whatever East leads, North ruffs it.
-    assert declarer_tricks(SUITED, Contract(7, "S", "N")) == 13
+    assert declarer_tricks(SUITED, Contract(7, Strain.SPADES, Seat.NORTH)) == 13
     # In notrump East leads hearts and runs all thirteen.
-    assert declarer_tricks(SUITED, Contract(1, "N", "N")) == 0
+    assert declarer_tricks(SUITED, Contract(1, Strain.NOTRUMP, Seat.NORTH)) == 0
 
 
 DD = Team("tiny", double_dummy=True)
@@ -146,12 +158,12 @@ DD = Team("tiny", double_dummy=True)
 def test_two_double_dummy_teams_take_the_solvers_tricks(library):
     r = run_hand(DEAL, Lineup(DD, DD), 1, 7, library)
     assert r.play is not None and r.play.cards == ()
-    assert r.play.tricks == declarer_tricks(DEAL, Contract(1, "S", "N"))
+    assert r.play.tricks == declarer_tricks(DEAL, Contract(1, Strain.SPADES, Seat.NORTH))
     assert r.score == score(1, "S", 0, False, r.play.tricks)
 
 
 def test_double_dummy_plays_a_strategy_card_by_card(library):
-    contract = Contract(1, "S", "N")
+    contract = Contract(1, Strain.SPADES, Seat.NORTH)
     p = play_hand(DEAL, contract, Lineup(DD, TEAM), 7, library)
     assert len(p.cards) == 52
     # Perfect declarer play against any defence makes at least what perfect

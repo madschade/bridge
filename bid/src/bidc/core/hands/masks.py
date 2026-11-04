@@ -11,30 +11,37 @@ what it holds (`bounds`), example classes for an error message (`witnesses`).
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from functools import cache
 from itertools import combinations
 
+from bridgetypes.by_suit import BySuit
+from bridgetypes.deck import HAND_SIZE, PER_RANK
+from bridgetypes.ranks import POINT_RANKS, Rank
+from bridgetypes.suits import Suit
+
 from .metrics import ACES, HCP, KINGS, QUEENS_JACKS, Length, Metric, SupportPoints
-from .models import HCP_VALUES, SUITS, Bounds, HandClass
+from .models import HCP_VALUES, QJ_HCP, Bounds, HandClass, QjFloor, Shape, Spread, Strength
 
 
 @cache
-def shapes() -> tuple[tuple[int, int, int, int], ...]:
-    """Every ordered (C, D, H, S) length tuple summing to 13.
+def shapes() -> tuple[Shape, ...]:
+    """Every shape: four suit lengths that add up to a hand.
 
     Ordered, not sorted: (5,3,3,2) and (2,3,3,5) are different hands and a
     constraint like "5+ hearts" must distinguish them. 560 of them.
     """
-    out: list[tuple[int, int, int, int]] = []
-    for c in range(14):
-        for d in range(14 - c):
-            for h in range(14 - c - d):
-                out.append((c, d, h, 13 - c - d - h))
+    out: list[Shape] = []
+    n = HAND_SIZE
+    for c in range(n + 1):
+        for d in range(n + 1 - c):
+            for h in range(n + 1 - c - d):
+                out.append(BySuit(c, d, h, n - c - d - h))
     return tuple(out)
 
 
 @cache
-def shape_index() -> dict[tuple[int, int, int, int], int]:
+def shape_index() -> dict[Shape, int]:
     return {sh: i for i, sh in enumerate(shapes())}
 
 
@@ -46,34 +53,27 @@ def n_classes() -> int:
     return len(universe())
 
 
-#: Each honour: (HCP, is an ace, is a king).
-_HONOURS = {"A": (4, 1, 0), "K": (3, 0, 1), "Q": (2, 0, 0), "J": (1, 0, 0)}
-
-
 @cache
-def _suit_holdings(length: int) -> frozenset[tuple[int, int, int]]:
-    """The (hcp, aces, kings) a suit of `length` cards can hold: any set of its
-    honours that fits in it."""
-    out = set()
-    for n in range(min(length, 4) + 1):
-        for held in combinations("AKQJ", n):
-            out.add(
-                (
-                    sum(_HONOURS[h][0] for h in held),
-                    sum(_HONOURS[h][1] for h in held),
-                    sum(_HONOURS[h][2] for h in held),
-                )
-            )
-    return frozenset(out)
+def _suit_strengths(length: int) -> frozenset[Strength]:
+    """What a suit of `length` cards can hold: any set of its honours that fits."""
+    return frozenset(
+        honours_strength(held)
+        for n in range(min(length, len(POINT_RANKS)) + 1)
+        for held in combinations(POINT_RANKS, n)
+    )
 
 
-def _holdings(shape: tuple[int, int, int, int]) -> list[tuple[int, int, int]]:
-    """Every (hcp, aces, kings) some hand of this shape holds, sorted."""
-    states = {(0, 0, 0)}
+def honours_strength(held: Iterable[Rank]) -> Strength:
+    """What these honours come to."""
+    held = tuple(held)
+    return Strength(sum(r.hcp for r in held), held.count(Rank.ACE), held.count(Rank.KING))
+
+
+def _strengths(shape: Shape) -> list[Strength]:
+    """Every strength some hand of this shape holds, sorted."""
+    states = {Strength(0, 0, 0)}
     for length in shape:
-        states = {
-            (h + h2, a + a2, k + k2) for h, a, k in states for h2, a2, k2 in _suit_holdings(length)
-        }
+        states = {s.plus(t) for s in states for t in _suit_strengths(length)}
     return sorted(states)
 
 
@@ -83,7 +83,7 @@ def universe() -> tuple[HandClass, ...]:
     kings. Only the combinations a real hand of that shape can hold."""
     out: list[HandClass] = []
     for sh in shapes():
-        for hcp, aces, kings in _holdings(sh):
+        for hcp, aces, kings in _strengths(sh):
             out.append(HandClass(sh, hcp, aces, kings))
     return tuple(out)
 
@@ -99,15 +99,15 @@ def class_index(hc: HandClass) -> int:
 
 
 @cache
-def _shape_hcp_classes() -> dict[tuple[tuple[int, int, int, int], int], int]:
-    out: dict[tuple[tuple[int, int, int, int], int], int] = {}
+def _shape_hcp_classes() -> dict[tuple[Shape, int], int]:
+    out: dict[tuple[Shape, int], int] = {}
     for i, hc in enumerate(universe()):
         key = (hc.shape, hc.hcp)
         out[key] = out.get(key, 0) | (1 << i)
     return out
 
 
-def shape_hcp_mask(shape: tuple[int, int, int, int], hcp: int) -> int:
+def shape_hcp_mask(shape: Shape, hcp: int) -> int:
     """Every class of this shape and HCP, whatever its aces and kings."""
     return _shape_hcp_classes().get((shape, hcp), 0)
 
@@ -167,8 +167,8 @@ def min_honours(mask: int) -> tuple[int, int]:
     empty mask)."""
     if not mask:
         return 0, 0
-    aces = next(n for n in range(5) if mask & ace_value_mask(n))
-    kings = next(n for n in range(5) if mask & king_value_mask(n))
+    aces = next(n for n in range(PER_RANK + 1) if mask & ace_value_mask(n))
+    kings = next(n for n in range(PER_RANK + 1) if mask & king_value_mask(n))
     return aces, kings
 
 
@@ -217,8 +217,8 @@ def king_value_mask(n: int) -> int:
     return metric_mask(KINGS, n, n)
 
 
-#: Queens and jacks: 2 + 1 in each suit.
-QJ_VALUES = 13
+#: Every HCP the queens and jacks of a hand can come to, 0 up.
+QJ_VALUES = QJ_HCP + 1
 
 
 @cache
@@ -227,16 +227,17 @@ def qj_value_mask(v: int) -> int:
     return metric_mask(QUEENS_JACKS, v, v)
 
 
-def _qj_floors(mask: int) -> tuple[tuple[tuple[int, int], int], ...]:
+def _qj_floors(mask: int) -> tuple[QjFloor, ...]:
     out = []
-    for a in range(5):
+    for a in range(PER_RANK + 1):
         with_aces = mask & ace_value_mask(a)
         if not with_aces:
             continue
-        for k in range(5):
+        for k in range(PER_RANK + 1):
             held = with_aces & king_value_mask(k)
             if held:
-                out.append(((a, k), next(v for v in range(QJ_VALUES) if held & qj_value_mask(v))))
+                floor = next(v for v in range(QJ_VALUES) if held & qj_value_mask(v))
+                out.append(QjFloor(a, k, floor))
     return tuple(out)
 
 
@@ -247,19 +248,22 @@ def bounds(mask: int) -> Bounds:
         raise ValueError("bounds of an empty hand set")
     hcp_counts = [(mask & hcp_value_mask(v)).bit_count() for v in range(HCP_VALUES)]
     present = [v for v, n in enumerate(hcp_counts) if n]
-    lengths = tuple((s, next(n for n in range(14) if mask & length_mask(s, n))) for s in SUITS)
-    sp = []
-    for s in SUITS:
-        counts = [(mask & sp_value_mask(s, v)).bit_count() for v in range(SP_VALUES)]
+    lengths = BySuit.each(
+        lambda s: next(n for n in range(HAND_SIZE + 1) if mask & length_mask(s, n))
+    )
+
+    def spread(trump: Suit) -> Spread:
+        counts = [(mask & sp_value_mask(trump, v)).bit_count() for v in range(SP_VALUES)]
         values = [v for v, n in enumerate(counts) if n]
-        sp.append((s, values[0], values[-1], _median(counts)))
-    aces = tuple(n for n in range(5) if mask & ace_value_mask(n))
-    kings = tuple(n for n in range(5) if mask & king_value_mask(n))
+        return Spread(values[0], values[-1], _median(counts))
+
+    aces = tuple(n for n in range(PER_RANK + 1) if mask & ace_value_mask(n))
+    kings = tuple(n for n in range(PER_RANK + 1) if mask & king_value_mask(n))
     return Bounds(
         present[0],
         present[-1],
         lengths,
-        tuple(sp),
+        BySuit.each(spread),
         _median(hcp_counts),
         aces,
         kings,

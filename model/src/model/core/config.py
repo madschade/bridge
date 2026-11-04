@@ -28,6 +28,7 @@ from dataclasses import dataclass, fields
 from pathlib import Path
 from typing import Any
 
+from bridgetypes.seats import Seat
 from deals.core.corpus import DEFAULT_PATH
 
 from .seats import Table
@@ -84,12 +85,14 @@ class RunConfig:
 
     @property
     def learners(self) -> tuple[str, ...]:
-        return tuple(sorted({s.name for t in self.tables for s in t.seats if s.kind == "learner"}))
+        return tuple(
+            sorted({s.name for t in self.tables for s in t.callers if s.kind == "learner"})
+        )
 
     @property
     def systems(self) -> tuple[str, ...]:
         """The systems the tables name, which the learners know by name."""
-        return tuple(sorted({s.name for t in self.tables for s in t.seats if s.kind == "system"}))
+        return tuple(sorted({s.name for t in self.tables for s in t.callers if s.kind == "system"}))
 
     @classmethod
     def load(cls, path: Path) -> RunConfig:
@@ -110,11 +113,12 @@ class RunConfig:
             raise ValueError(f"[train] reward is par or best, given {training.reward!r}")
         tables = []
         for t in raw.get("table", []):
-            _known(t, {"weight", "N", "E", "S", "W"}, "a [[table]]")
-            missing = [p for p in "NESW" if p not in t]
+            _known(t, {"weight", *Seat}, "a [[table]]")
+            missing = [s for s in Seat if s not in t]
             if missing:
                 raise ValueError(f"a [[table]] has no seat for {', '.join(missing)}")
-            tables.append(Table.parse(t["N"], t["E"], t["S"], t["W"], float(t.get("weight", 1))))
+            n, e, s, w = (t[seat] for seat in Seat)
+            tables.append(Table.parse(n, e, s, w, float(t.get("weight", 1))))
         start = {str(k): str(v) for k, v in raw.get("start", {}).items()}
         config = cls(raw.get("name", default_name), data, training, tuple(tables), start)
         if not config.learners:

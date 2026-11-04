@@ -285,6 +285,7 @@ name = "deals"
 version = "0.1.0"
 source = { editable = "data" }
 dependencies = [
+    { name = "bridgetypes" },
     { name = "dds3" },
     { name = "playc" },
     { name = "score" },
@@ -297,6 +298,7 @@ dev = [
 
 [package.metadata]
 requires-dist = [
+    { name = "bridgetypes", editable = "types" },
     { name = "dds3" },
     { name = "playc", editable = "play" },
     { name = "score", editable = "score" },
@@ -688,6 +690,12 @@ wheels = [
 name = "playc"
 version = "0.1.0"
 source = { editable = "play" }
+dependencies = [
+    { name = "bridgetypes" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "bridgetypes", editable = "types" }]
 
 [[package]]
 name = "pluggy"
@@ -779,6 +787,12 @@ wheels = [
 name = "score"
 version = "0.1.0"
 source = { editable = "score" }
+dependencies = [
+    { name = "bridgetypes" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "bridgetypes", editable = "types" }]
 
 [[package]]
 name = "setuptools"

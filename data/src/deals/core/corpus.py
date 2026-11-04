@@ -24,6 +24,8 @@ from pathlib import Path
 
 import dds3
 
+from bridgetypes.seats import Seat
+from bridgetypes.suits import Strain, Suit
 from playc.core.cards import Deal, board_deal, deal_pbn, parse_deal
 from playc.core.engine import Contract
 from score import duplicate
@@ -31,12 +33,18 @@ from score import duplicate
 #: `data/deals.db`, beside this package's `src/`.
 DEFAULT_PATH = Path(__file__).resolve().parents[3] / "deals.db"
 
-STRAINS = ("c", "d", "h", "s", "nt")
-DECLARERS = ("n", "e", "s", "w")
-TRICK_COLUMNS = tuple(f"{s}_{d}" for s in STRAINS for d in DECLARERS)
+
+def column(strain: Strain, declarer: Seat) -> str:
+    """The column of declarer's tricks in `strain`: `s_n`, `nt_w`."""
+    name = "nt" if strain is Strain.NOTRUMP else strain.lower()
+    return f"{name}_{declarer.lower()}"
+
+
+TRICK_COLUMNS = tuple(column(s, d) for s in Strain for d in Seat)
 
 #: DDS lists strains spades, hearts, diamonds, clubs, notrump.
-_DDS_STRAIN = {"s": 0, "h": 1, "d": 2, "c": 3, "nt": 4}
+#: DDS lists strains spades first, notrump last.
+DDS_STRAINS = (*(s.strain for s in reversed(Suit)), Strain.NOTRUMP)
 #: Deals per call to DDS, which spreads each call over every core.
 _BATCH = 32
 
@@ -65,8 +73,7 @@ class Board:
 
     def declarer_tricks(self, contract: Contract) -> int:
         """The tricks declarer takes in `contract` with perfect play."""
-        strain = "nt" if contract.denom == "N" else contract.denom.lower()
-        return self.tricks[f"{strain}_{contract.declarer.lower()}"]
+        return self.tricks[column(contract.denom, contract.declarer)]
 
 
 def _tables(deals: list[Deal]) -> list[dict[str, int]]:
@@ -78,11 +85,7 @@ def _tables(deals: list[Deal]) -> list[dict[str, int]]:
         for table in result["tables"][: len(batch)]:
             res = table["res_table"]
             out.append(
-                {
-                    f"{s}_{d}": res[_DDS_STRAIN[s]][j]
-                    for s in STRAINS
-                    for j, d in enumerate(DECLARERS)
-                }
+                {column(s, d): res[DDS_STRAINS.index(s)][d.order] for s in Strain for d in Seat}
             )
     return out
 

@@ -16,6 +16,7 @@ from bidc.core.hands.masks import class_index, full_mask, universe
 from bidc.core.hands.metrics import HCP, Length, SupportPoints
 from bidc.core.hands.models import HandClass
 from bidc.core.lang.expr import Env, parse_constraint
+from bridgetypes.by_suit import BySuit
 
 # --- construction ------------------------------------------------------------
 
@@ -125,9 +126,9 @@ def test_doubletons_counts_suits_exactly_two_long():
     def holds(hc):
         return bool(c.mask() >> class_index(hc) & 1)
 
-    assert holds(HandClass((2, 3, 3, 5), 15, 1, 1))  # 5-3-3-2
-    assert holds(HandClass((3, 3, 4, 3), 15, 1, 1))  # 3-4-3-3
-    assert not holds(HandClass((2, 2, 4, 5), 15, 1, 1))  # 5-4-2-2
+    assert holds(HandClass(BySuit(2, 3, 3, 5), 15, 1, 1))  # 5-3-3-2
+    assert holds(HandClass(BySuit(3, 3, 4, 3), 15, 1, 1))  # 3-4-3-3
+    assert not holds(HandClass(BySuit(2, 2, 4, 5), 15, 1, 1))  # 5-4-2-2
     assert c.to_json()["doubletons"] == {"max": 1}
 
 

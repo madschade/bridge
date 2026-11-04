@@ -23,6 +23,11 @@ class Suit(Letter):
     SPADES = "S"
 
     @property
+    def order(self) -> int:
+        """Rank among the suits: clubs 0 to spades 3."""
+        return _SUIT_ORDER[self]
+
+    @property
     def symbol(self) -> str:
         """`♠`."""
         return _SYMBOL[self]
@@ -71,3 +76,4 @@ _WORD = {
     Suit.SPADES: "spades",
 }
 _ORDER = {s: i for i, s in enumerate(Strain)}
+_SUIT_ORDER = {s: i for i, s in enumerate(Suit)}

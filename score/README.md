@@ -2,22 +2,23 @@
 
 The score of a contract at duplicate, the IMP scale, the dealer and
 vulnerability of a board, and scores across contracts for a known or uncertain
-number of tricks. Pure Python, with no dependencies.
+number of tricks. Pure Python; its types are `bridgetypes`'.
 
 ```python
 from score.duplicate import imps, score
 from score.expected import expected_score, level_scores
-from score.types import Denom, Doubled
+from bridgetypes.doubled import Doubled
+from bridgetypes.suits import Strain
 
-S, X0 = Denom.SPADES, Doubled.UNDOUBLED
+S, X0 = Strain.SPADES, Doubled.UNDOUBLED
 score(4, S, X0, True, 10)  # 620: 4S making, vulnerable
 level_scores(S, X0, True, 10)  # (170, 170, 170, 620, -100, -200, -300): 1S to 7S
 expected_score(4, S, X0, True, chances)  # the mean score when chances[t] is the chance of t tricks
 imps(620 - 170)  # 10
 ```
 
-A contract is given as its level, a `Denom` and a `Doubled`; seats are `Seat`,
-sides `Side` and vulnerability `Vulnerability`, all in `score.types`.
+A contract is given as its level, a `Strain` and a `Doubled`; seats are `Seat`
+and vulnerability `Vulnerability`, all from `bridgetypes`.
 Scores are the declaring side's, positive when the contract makes.
 
 | function | returns |

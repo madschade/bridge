@@ -22,7 +22,7 @@ def test_an_obligation_belongs_to_a_side_not_to_the_next_seat():
     # Our side forces; LHO passes. Partner is still obliged.
     st = State(auction=parse_path("1C/P/1S"))
     after_force = st.after(parse_path("P").calls[0], Constraint.any(), force=Force.FORCING)
-    assert after_force.forces[1] is Force.FORCING
+    assert after_force.forces.ew is Force.FORCING
     after_pass = after_force.after(parse_path("P").calls[0], Constraint.any())
     assert after_pass.force is Force.FORCING, "a pass must not dissolve it"
 
@@ -66,12 +66,12 @@ def test_a_game_force_lasts_until_game():
     st = st.after(PASS, any_)
     st = st.after(parse_call("2D"), any_, force=Force.GAME_FORCING)  # responder
     st = st.after(parse_call("2S"), any_)  # their overcall
-    assert st.forces[st.seat % 2] is Force.GAME_FORCING
+    assert st.forces.of(st.side) is Force.GAME_FORCING
     st = st.after(parse_call("3D"), any_)  # opener's raise, no force of its own
-    assert st.forces[0] is Force.GAME_FORCING
+    assert st.forces.ns is Force.GAME_FORCING
     st = st.after(PASS, any_)
     st = st.after(parse_call("5D"), any_)  # game
-    assert st.forces[0] is Force.NONE
+    assert st.forces.ns is Force.NONE
 
 
 def test_a_bid_at_game_carries_no_force_or_invitation_below_it():
@@ -80,11 +80,11 @@ def test_a_bid_at_game_carries_no_force_or_invitation_below_it():
 
     any_ = Constraint.any()
     st = initial().after(parse_call("1H"), any_).after(PASS, any_)
-    assert st.after(parse_call("4D"), any_, force=Force.FORCING).forces[0] is Force.FORCING
-    assert st.after(parse_call("5D"), any_, force=Force.FORCING).forces[0] is Force.NONE
-    assert st.after(parse_call("4H"), any_, force=Force.INVITATIONAL).forces[0] is Force.NONE
+    assert st.after(parse_call("4D"), any_, force=Force.FORCING).forces.ns is Force.FORCING
+    assert st.after(parse_call("5D"), any_, force=Force.FORCING).forces.ns is Force.NONE
+    assert st.after(parse_call("4H"), any_, force=Force.INVITATIONAL).forces.ns is Force.NONE
     assert (
-        st.after(parse_call("5H"), any_, force=Force.INVITATIONAL).forces[0] is Force.INVITATIONAL
+        st.after(parse_call("5H"), any_, force=Force.INVITATIONAL).forces.ns is Force.INVITATIONAL
     )
     asked = st.after(parse_call("5N"), any_, force=Force.FORCING, asking="gsf")
-    assert asked.forces[0] is Force.FORCING and asked.askings[0] == "gsf"
+    assert asked.forces.ns is Force.FORCING and asked.askings.ns == "gsf"

@@ -4,11 +4,14 @@ from __future__ import annotations
 
 import pytest
 
+from bridgetypes.doubled import Doubled
+from bridgetypes.seats import Seat
+from bridgetypes.suits import Strain
+from bridgetypes.vulnerability import Vulnerability
 from score.duplicate import dealer, imps, score, vulnerability, vulnerable
 from score.expected import expected_score, level_scores
-from score.types import Denom, Doubled, Seat, Vulnerability
 
-C, D, H, S, NT = Denom
+C, D, H, S, NT = Strain
 X0, X1, X2 = Doubled
 
 
@@ -38,10 +41,10 @@ def test_imps():
 
 
 def test_board_rotation():
-    assert [dealer(b) for b in (1, 2, 5)] == [Seat.N, Seat.E, Seat.N]
+    assert [dealer(b) for b in (1, 2, 5)] == [Seat.NORTH, Seat.EAST, Seat.NORTH]
     V = Vulnerability
     assert [vulnerability(b) for b in (1, 2, 3, 4, 17)] == [V.NONE, V.NS, V.EW, V.ALL, V.NONE]
-    assert vulnerable(2, Seat.S) and not vulnerable(2, Seat.E)
+    assert vulnerable(2, Seat.SOUTH) and not vulnerable(2, Seat.EAST)
 
 
 def test_level_scores():

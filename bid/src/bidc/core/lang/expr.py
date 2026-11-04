@@ -26,7 +26,10 @@ from bidc.core.hands.metrics import (
     Metric,
     SupportPoints,
 )
-from bidc.core.hands.models import SUITS, Bounds
+from bidc.core.hands.models import QJ_HCP, Bounds
+from bridgetypes.deck import PER_RANK
+from bridgetypes.ranks import Rank
+from bridgetypes.suits import Suit
 
 from .lines import Loc, SourceError
 
@@ -169,7 +172,7 @@ class _Parser:
             if self.eat("("):
                 t = self.take()
                 trump = t[1].upper()
-                if trump not in SUITS:
+                if trump not in Suit:
                     raise SourceError(self.loc, f"{trump!r} is not a suit")
                 if not self.eat(")"):
                     raise SourceError(self.loc, "missing ')' after sp(")
@@ -190,7 +193,7 @@ class _Parser:
         if low in ("top", "ak"):
             t = self.take()
             suit = t[1].upper()
-            if suit not in SUITS:
+            if suit not in Suit:
                 raise SourceError(self.loc, f"{t[1]!r} is not a suit", f"write {low} S 2+")
             placed = Top(suit) if low == "top" else Ak(suit)
             return bounding(Bound(placed, self.range()))
@@ -239,9 +242,9 @@ class _Parser:
             partner = self._partner(value)
             if low == "team":
                 suit = self.take()[1].upper()
-                if suit not in SUITS:
+                if suit not in Suit:
                     raise SourceError(self.loc, f"{suit!r} is not a suit", "write team S 9+")
-                rng = self.range().shift(-partner.length(suit))
+                rng = self.range().shift(-partner.min_length.of(suit))
                 term = Term((Bound(Length(suit), rng),))
             else:
                 base, _, which = low.removeprefix("team-").partition("-")
@@ -265,8 +268,7 @@ class _Parser:
                     # a raise promised support points, a rebid promised HCP.
                     # Measured in the other unit, either looks unlimited — an
                     # 11-15 HCP raise spans past 20 once shortness counts.
-                    lo, hi = partner.sp_range(trump)
-                    mid = partner.sp_mid(trump)
+                    lo, hi, mid = partner.sp.of(trump)
                     if partner.max_hcp - partner.min_hcp < hi - lo:
                         lo, hi, mid = partner.min_hcp, partner.max_hcp, partner.mid_hcp
                 known = {"": lo, "max": hi, "mid": mid}[which]
@@ -285,13 +287,13 @@ class _Parser:
         # Suit length, or a suit comparison. `H>S` compares two suits;
         # `H>=5` is a length bound. Disambiguated by what follows the operator.
         suit = value.upper()
-        if suit in SUITS:
+        if suit in Suit:
             t = self.peek()
             nxt = self.toks[self.i + 1] if self.i + 1 < len(self.toks) else None
             if t and t[0] == "cmp" and nxt and nxt[0] == "word":
                 self.take()
                 other = self.take()[1].upper()
-                if other not in SUITS:
+                if other not in Suit:
                     raise SourceError(
                         self.loc,
                         f"{other!r} is not a suit",
@@ -365,8 +367,8 @@ def _verdict(
     has four aces, four kings, and 12 HCP of queens and jacks."""
     totals = {
         (aces + pa) if which == ACES else (kings + pk)
-        for (pa, pk), floor in partner.qj_floors
-        if aces + pa <= 4 and kings + pk <= 4 and qj + floor <= 12
+        for pa, pk, floor in partner.qj_floors
+        if aces + pa <= PER_RANK and kings + pk <= PER_RANK and qj + floor <= QJ_HCP
     }
     if not totals:
         return None
@@ -380,16 +382,16 @@ def _team_count(partner: Bounds, which: Metric, want: Range) -> Constraint:
 
     def hcp(own: int, oth: int, qj: int) -> int:
         aces, kings = (own, oth) if which == ACES else (oth, own)
-        return 4 * aces + 3 * kings + qj
+        return Rank.ACE.hcp * aces + Rank.KING.hcp * kings + qj
 
     pure: list[int] = []  # own counts that qualify whatever the rest of the hand
     never: list[int] = []  # own counts no deal has opposite partner here
     split: list[Term] = []
-    for own in range(5):
+    for own in range(PER_RANK + 1):
         cells: dict[tuple[int, int], bool | None] = {}
-        for oth in range(5):
+        for oth in range(PER_RANK + 1):
             aces, kings = (own, oth) if which == ACES else (oth, own)
-            for qj in range(13):
+            for qj in range(QJ_HCP + 1):
                 cells[(oth, qj)] = _verdict(aces, kings, qj, partner, which, want)
         yes = [c for c, v in cells.items() if v]
         no = [c for c, v in cells.items() if v is False]
@@ -410,9 +412,9 @@ def _team_count(partner: Bounds, which: Metric, want: Range) -> Constraint:
         # Else one HCP bound per count of the other honour, consecutive counts
         # with the same bound merged: `aces 1+, kings 0`, not four terms.
         by_hcp: dict[Range | None, list[int]] = {}
-        for oth in range(5):
-            y = [hcp(own, oth, qj) for qj in range(13) if cells[(oth, qj)]]
-            n = [hcp(own, oth, qj) for qj in range(13) if cells[(oth, qj)] is False]
+        for oth in range(PER_RANK + 1):
+            y = [hcp(own, oth, qj) for qj in range(QJ_HCP + 1) if cells[(oth, qj)]]
+            n = [hcp(own, oth, qj) for qj in range(QJ_HCP + 1) if cells[(oth, qj)] is False]
             if not y:
                 continue
             if not n:

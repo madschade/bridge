@@ -10,11 +10,18 @@ from collections.abc import Sequence
 
 import numpy as np
 
-_SUITS = "SHDC"
-_RANKS = "AKQJT98765432"
+from bridgetypes.calls import DOUBLE, PASS, REDOUBLE, all_bids
+from bridgetypes.cards import DECK, Card
+from bridgetypes.ranks import Rank
+from bridgetypes.suits import Suit
+
+# A hand's vector runs spades first and, within a suit, ace first: the order the
+# trained weights read it in.
+_SUITS = tuple(reversed(Suit))
+_RANKS = tuple(reversed(Rank))
 
 #: Every call, numbered from 1; 0 pads an auction.
-CALLS = ("P", "X", "XX", *(f"{level}{d}" for level in range(1, 8) for d in "CDHSN"))
+CALLS = tuple(c.segment for c in (PASS, DOUBLE, REDOUBLE, *all_bids()))
 CALL_ID = {c: i + 1 for i, c in enumerate(CALLS)}
 
 #: The longest auction before a call that a model reads; a longer one is cut
@@ -22,11 +29,11 @@ CALL_ID = {c: i + 1 for i, c in enumerate(CALLS)}
 MAX_CALLS = 32
 
 
-def hand_vector(cards: Sequence[str]) -> np.ndarray:
+def hand_vector(cards: Sequence[Card]) -> np.ndarray:
     """One entry per card of the deck, 1 for the cards held."""
-    v = np.zeros(52, dtype=np.uint8)
+    v = np.zeros(len(DECK), dtype=np.uint8)
     for c in cards:
-        v[_SUITS.index(c[0]) * 13 + _RANKS.index(c[1])] = 1
+        v[_SUITS.index(c.suit) * len(Rank) + _RANKS.index(c.rank)] = 1
     return v
 
 
@@ -42,6 +49,6 @@ def vul_vector(ours: bool, theirs: bool) -> np.ndarray:
     return np.array([ours, theirs], dtype=np.uint8)
 
 
-def hands_vector(hands: Sequence[Sequence[str]]) -> np.ndarray:
+def hands_vector(hands: Sequence[Sequence[Card]]) -> np.ndarray:
     """Several hands one after another: 52 entries each."""
     return np.concatenate([hand_vector(h) for h in hands])

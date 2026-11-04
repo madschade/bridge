@@ -13,6 +13,7 @@ from bidc.core.hands.honours import Ak, Top
 from bidc.core.hands.masks import universe
 from bidc.core.hands.metrics import HCP, Length, SupportPoints
 from bidc.core.hands.models import HandClass
+from bridgetypes.by_suit import BySuit
 
 HCP_12 = Bound(HCP, Range(12, None))
 SPADES_5 = Bound(Length("S"), Range(5, None))
@@ -50,7 +51,7 @@ def test_bounds_on_where_honours_are_are_set_apart():
 
 
 def test_holds_ignores_notes_and_where_honours_are():
-    hc = HandClass((3, 3, 2, 5), 12, 1, 1)  # five spades, two hearts
+    hc = HandClass(BySuit(3, 3, 2, 5), 12, 1, 1)  # five spades, two hearts
     assert Term((HCP_12, SPADES_5), notes=(Note("x"),)).holds(hc)
     assert Term((HCP_12, SPADE_CONTROL)).holds(hc)
     assert not Term((Bound(HCP, Range(13, None)),)).holds(hc)

@@ -5,10 +5,10 @@ from __future__ import annotations
 from bidc.core.hands.constraints.longer import Longer
 from bidc.core.hands.masks import universe
 from bidc.core.hands.models import HandClass
+from bridgetypes.by_suit import BySuit
 
-# Clubs, diamonds, hearts, spades.
-FIVE_FOUR = HandClass((2, 2, 4, 5), 12)
-FOUR_FOUR = HandClass((3, 2, 4, 4), 12)
+FIVE_FOUR = HandClass(BySuit(2, 2, 4, 5), 12)
+FOUR_FOUR = HandClass(BySuit(3, 2, 4, 4), 12)
 
 
 def test_longer_is_strict_unless_or_equal():

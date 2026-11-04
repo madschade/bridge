@@ -18,9 +18,11 @@ from dataclasses import dataclass
 from itertools import count
 from typing import ClassVar
 
+from bridgetypes.ranks import Rank
+from bridgetypes.suits import Suit
 from bridgetypes.when import Limits, TrumpLimits, When
 
-from .models import SUITS, HandClass
+from .models import HandClass
 
 _DEFINED = count()
 
@@ -47,7 +49,7 @@ class Metric:
 
     def sort_key(self) -> tuple[int, int]:
         """Its place in a term: by metric, then by suit."""
-        return (self.order, -1 if self.suit is None else SUITS.index(self.suit))
+        return (self.order, -1 if self.suit is None else Suit(self.suit).order)
 
     def measure(self, hc: HandClass) -> int:
         raise NotImplementedError(f"{self} is not measured on a hand class")
@@ -236,7 +238,7 @@ class QueensJacks(Metric):
     key = "qj"
 
     def measure(self, hc: HandClass) -> int:
-        return hc.hcp - 4 * hc.aces - 3 * hc.kings
+        return hc.hcp - Rank.ACE.hcp * hc.aces - Rank.KING.hcp * hc.kings
 
 
 HCP: Metric = Hcp()

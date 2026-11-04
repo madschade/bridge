@@ -6,13 +6,8 @@ whether the opponents are in. That is deliberate. Guarding on semantic state
 instead of on a path is what lets one rule serve every auction that arrives at
 the same situation, instead of one rule per path.
 
-Dealer is seat 0:
-
-    seat 0  You (dealer)      seat 2  Partner
-    seat 1  LHO               seat 3  RHO
-
-Seats 0 and 2 are *our* partnership; 1 and 3 are the opponents. "Our" here
-means the dealer's side, which is the side the graph is written from.
+The dealer is North. North-South is *our* partnership and East-West the
+opponents: "our" means the dealer's side, which the graph is written from.
 
 `shown[seat]` is the conjunction of every constraint that seat's own calls have
 promised so far. A hand does not change during an auction, so this conjunction
@@ -23,7 +18,7 @@ the compiler reports it as an error rather than emitting an unreachable node.
 from __future__ import annotations
 
 import hashlib
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, replace
 
 from bidc.core.hands.constraints.constraint import Constraint
 from bidc.core.hands.masks import (
@@ -36,7 +31,11 @@ from bidc.core.hands.masks import (
 from bidc.core.lang.forces import Force
 from bidc.core.lang.roles import Role
 from bridgetypes.auction import Auction
+from bridgetypes.by_seat import BySeat
+from bridgetypes.by_side import BySide
 from bridgetypes.calls import Bid, Call, Double
+from bridgetypes.deck import DECK_HCP, PER_RANK
+from bridgetypes.seats import Seat, Side
 
 #: Each distinct hand mask seen in a sharing key, by a short fingerprint. A mask
 #: is a 21,280-bit integer (2.7 KB); a key holding four of them per remembered
@@ -54,59 +53,62 @@ def intern_mask(mask: int) -> str:
     return n
 
 
+# The state before the first call.
+_NOTHING_SHOWN = BySeat(Constraint.any(), Constraint.any(), Constraint.any(), Constraint.any())
+_NEITHER: BySide[str | None] = BySide(None, None)
+_NO_SUITS: BySide[tuple[str, ...]] = BySide((), ())
+_UNFORCED = BySide(Force.NONE, Force.NONE)
+
+
 @dataclass(frozen=True, slots=True)
 class State:
     """Everything a rule may condition on."""
 
     auction: Auction
 
-    #: Accumulated promise per seat, index 0-3.
-    shown: tuple[Constraint, Constraint, Constraint, Constraint] = field(
-        default=(Constraint.any(), Constraint.any(), Constraint.any(), Constraint.any())
-    )
+    #: What each seat's calls have promised, ANDed.
+    shown: BySeat[Constraint] = _NOTHING_SHOWN
 
-    #: Suit each *side* has agreed as trump, if any, indexed by seat parity. Per
-    #: side for the same reason as `suits`: one partnership agreeing spades says
-    #: nothing about whether the other has a fit.
-    fits: tuple[str | None, str | None] = (None, None)
-    #: Suits each *side* has naturally shown length in, indexed by seat parity.
-    #: Stored per side rather than as "ours"/"theirs" because both partnerships
-    #: play the same system: what counts as our suit depends on which seat is to
-    #: call, so it cannot be baked into the field.
-    suits: tuple[tuple[str, ...], tuple[str, ...]] = ((), ())
-    #: Obligation each *side* is under, indexed by seat parity. Held per side
-    #: because a forcing bid binds the bidder's partner, not whoever happens to
-    #: call next: between the two of them sits an opponent, whose pass must not
-    #: dissolve the obligation and whose bid must.
-    forces: tuple[Force, Force] = (Force.NONE, Force.NONE)
+    #: Suit each side has agreed as trump, if any. Per side for the same reason
+    #: as `suits`: one partnership agreeing spades says nothing about whether the
+    #: other has a fit.
+    fits: BySide[str | None] = _NEITHER
+    #: Suits each side has naturally shown length in. Stored per side rather
+    #: than as "ours"/"theirs" because both partnerships play the same system:
+    #: what counts as our suit depends on which seat is to call.
+    suits: BySide[tuple[str, ...]] = _NO_SUITS
+    #: Obligation each side is under. Held per side because a forcing bid binds
+    #: the bidder's partner, not whoever happens to call next: between the two
+    #: of them sits an opponent, whose pass must not dissolve the obligation and
+    #: whose bid must.
+    forces: BySide[Force] = _UNFORCED
     #: Convention each side is awaiting an answer to, same reasoning.
-    askings: tuple[str | None, str | None] = (None, None)
+    askings: BySide[str | None] = _NEITHER
     #: Free-form flags a rule can test, set by rules (`sets fourth-suit`).
     flags: frozenset[str] = frozenset()
 
     # -- seat arithmetic ---------------------------------------------------
 
     @property
-    def seat(self) -> int:
+    def seat(self) -> Seat:
         return self.auction.seat
 
     @property
-    def partner_seat(self) -> int:
-        return (self.seat + 2) % 4
+    def partner_seat(self) -> Seat:
+        return self.seat.partner
 
     @property
     def force(self) -> Force:
         """The obligation on the seat to call, from its own partner's last call."""
-        return self.forces[self.seat % 2]
+        return self.forces.of(self.side)
 
     @property
     def asking(self) -> str | None:
-        return self.askings[self.seat % 2]
+        return self.askings.of(self.side)
 
     @property
-    def side(self) -> int:
-        """Seat parity: 0 for the dealer's partnership, 1 for the other."""
-        return self.seat % 2
+    def side(self) -> Side:
+        return self.seat.side
 
     @property
     def is_dealer_side(self) -> bool:
@@ -116,17 +118,17 @@ class State:
         partnerships bid the same system, and every role below is computed
         relative to whichever seat is to call.
         """
-        return self.side == 0
+        return self.side is self.auction.dealer.side
 
     @property
     def our_suits(self) -> tuple[str, ...]:
         """Suits the side to call has shown."""
-        return self.suits[self.side]
+        return self.suits.of(self.side)
 
     @property
     def their_suits(self) -> tuple[str, ...]:
         """Suits the other side has shown."""
-        return self.suits[1 - self.side]
+        return self.suits.of(self.side.other)
 
     @property
     def depth(self) -> int:
@@ -145,25 +147,25 @@ class State:
         opened_by = self._opening_seat()
         if opened_by is None:
             return Role.DEALER
-        if opened_by % 2 == self.side:
+        if opened_by.side is self.side:
             # This side opened.
-            return Role.OPENER if opened_by == self.seat else Role.RESPONDER
+            return Role.OPENER if opened_by is self.seat else Role.RESPONDER
         # The other side opened; has this one come in yet?
         ours = self.auction.actions_by(side=self.side)
         if not ours:
             return Role.OVERCALLER
-        return Role.OVERCALLER if ours[0][0] % 4 == self.seat else Role.ADVANCER
+        return Role.OVERCALLER if self.auction.seat_of(ours[0][0]) is self.seat else Role.ADVANCER
 
-    def _opening_seat(self) -> int | None:
+    def _opening_seat(self) -> Seat | None:
         opening = self.auction.opening()
-        return None if opening is None else opening[0] % 4
+        return None if opening is None else self.auction.seat_of(opening[0])
 
     # -- what has been bid, and by whom ------------------------------------
     # A situation guard asks questions like "did partner open a one-level
     # major?", so these are the primitives it needs. All derived from the
     # auction, never stored.
 
-    def opening_seat(self) -> int | None:
+    def opening_seat(self) -> Seat | None:
         """Seat of whoever made the first bid, or None if nobody has."""
         return self._opening_seat()
 
@@ -172,33 +174,33 @@ class State:
         opening = self.auction.opening()
         return None if opening is None else opening[1]
 
-    def last_bid_by(self, seat: int) -> Bid | None:
+    def last_bid_by(self, seat: Seat) -> Bid | None:
         """That seat's most recent bid, ignoring passes and doubles."""
         bids = self.auction.bids_by(seat=seat)
         return bids[-1][1] if bids else None
 
-    def bids_by(self, seat: int) -> tuple[Bid, ...]:
+    def bids_by(self, seat: Seat) -> tuple[Bid, ...]:
         """Every bid that seat has made, in order."""
         return tuple(c for _, c in self.auction.bids_by(seat=seat))
 
     @property
     def contested(self) -> bool:
-        return bool(self.auction.actions_by(side=1 - self.side))
+        return bool(self.auction.actions_by(side=self.side.other))
 
     # -- what partner / we have shown --------------------------------------
 
     @property
     def mine(self) -> Constraint:
-        return self.shown[self.seat]
+        return self.shown.of(self.seat)
 
     @property
     def partners(self) -> Constraint:
-        return self.shown[self.partner_seat]
+        return self.shown.of(self.partner_seat)
 
     @property
     def agreed_trump(self) -> str | None:
         """The suit the side to call has agreed, if any."""
-        return self.fits[self.side]
+        return self.fits.of(self.side)
 
     @property
     def has_fit(self) -> bool:
@@ -214,8 +216,8 @@ class State:
         b = bounds(self.partners.mask())
         width = b.max_hcp - b.min_hcp
         if self.agreed_trump:
-            lo, hi = b.sp_range(self.agreed_trump)
-            width = min(width, hi - lo)
+            sp = b.sp.of(self.agreed_trump)
+            width = min(width, sp.hi - sp.lo)
         return width
 
     @property
@@ -231,7 +233,7 @@ class State:
     @property
     def we_own_contract(self) -> bool:
         sb = self.auction.last_bid()
-        return sb is not None and sb[1] % 2 == self.seat % 2
+        return sb is not None and sb[1].side is self.side
 
     def dealable(self) -> int:
         """Hands this seat can actually hold, as a bitset.
@@ -245,15 +247,15 @@ class State:
         """
         # Each other seat's exact floor, read off its hands rather than its stated
         # range: what a seat has shown can imply more than any one call said.
-        others = [self.shown[s].mask() for s in range(4) if s != self.seat]
+        others = [shown.mask() for s, shown in self.shown.items() if s is not self.seat]
         hcp = sum(min_hcp(m) for m in others)
         floors = [min_honours(m) for m in others]
         aces = sum(a for a, _ in floors)
         kings = sum(k for _, k in floors)
         return (
             self.mine.mask()
-            & hcp_ceiling_mask(max(0, 40 - hcp))
-            & honour_ceiling_mask(max(0, 4 - aces), max(0, 4 - kings))
+            & hcp_ceiling_mask(max(0, DECK_HCP - hcp))
+            & honour_ceiling_mask(max(0, PER_RANK - aces), max(0, PER_RANK - kings))
         )
 
     # -- advancing ---------------------------------------------------------
@@ -270,34 +272,29 @@ class State:
         add_flags: frozenset[str] = frozenset(),
     ) -> State:
         """The state after `call` is made with the given promise."""
-        seat = self.seat
-        side = seat % 2
-        shown = list(self.shown)
+        seat, side, other = self.seat, self.side, self.side.other
         # The mask is taken from both sides rather than rebuilt from the joined
         # terms: a promise can be narrower than its terms spell — the hands a
         # higher-priority call takes are not shown by this one — and so can what
         # the seat has already shown.
-        joined = shown[seat].conjoin(promise)
-        shown[seat] = Constraint(joined.terms, shown[seat].mask() & promise.mask())
+        mine = self.shown.of(seat)
+        joined = mine.conjoin(promise)
+        shown = self.shown.replace(seat, Constraint(joined.terms, mine.mask() & promise.mask()))
 
-        sides = [list(self.suits[0]), list(self.suits[1])]
-        if shows_suit:
-            target = sides[side]
-            if shows_suit not in target:
-                target.append(shows_suit)
+        suits = self.suits
+        if shows_suit and shows_suit not in suits.of(side):
+            suits = suits.replace(side, (*suits.of(side), shows_suit))
 
         # This call places its obligation on *this* side — on partner, who speaks
         # next for it. A bid or a double by either seat of a side also disturbs the
         # other side's obligation; a pass leaves it standing, which is why
         # `1C P 1S P` still has opener facing a forcing bid.
-        forces = list(self.forces)
-        askings = list(self.askings)
         # A game force binds the partnership until game is bid: a later call
         # that sets a weaker obligation of its own — a natural rebid, a raise —
         # does not release it. A call that reaches game does, as does an asking
         # convention, which states its own obligation.
         if (
-            self.forces[side] is Force.GAME_FORCING
+            self.forces.of(side) is Force.GAME_FORCING
             and not _reaches_game(call)
             and asking is None
             and force in (Force.NONE, Force.INVITATIONAL, Force.FORCING)
@@ -321,29 +318,27 @@ class State:
             # nothing: it is the game. (Above game — a five-level slam try in a
             # major — the invitation stands.)
             force = Force.NONE
-        forces[side] = force
-        askings[side] = asking
+        forces = self.forces.replace(side, force)
+        askings = self.askings.replace(side, asking)
         # Only an intervening *bid* cancels the other side's obligation or the
         # convention it has in progress. SAYC: over a double, bids keep their
         # meaning — a forcing bid is still forcing, Stayman is still Stayman.
         # A game force survives even a bid: their interference does not lower
         # the values that made game certain.
         if isinstance(call, Bid):
-            if forces[1 - side] is not Force.GAME_FORCING:
-                forces[1 - side] = Force.NONE
-            askings[1 - side] = None
+            if forces.of(other) is not Force.GAME_FORCING:
+                forces = forces.replace(other, Force.NONE)
+            askings = askings.replace(other, None)
 
-        fits = list(self.fits)
-        if agreed_trump is not None:
-            fits[side] = agreed_trump
+        fits = self.fits if agreed_trump is None else self.fits.replace(side, agreed_trump)
 
         return State(
             auction=self.auction.then(call),
-            shown=(shown[0], shown[1], shown[2], shown[3]),
-            fits=(fits[0], fits[1]),
-            suits=(tuple(sides[0]), tuple(sides[1])),
-            forces=(forces[0], forces[1]),
-            askings=(askings[0], askings[1]),
+            shown=shown,
+            fits=fits,
+            suits=suits,
+            forces=forces,
+            askings=askings,
             flags=self.flags | add_flags,
         )
 
@@ -370,54 +365,54 @@ class State:
         means something different — a takeout double of clubs under a 2S opening.
         """
         standing = self.auction.last_bid()
-        rel = [(self.seat + r) % 4 for r in range(4)]
-        side, other = self.side, 1 - self.side
+        rel = [self.seat.after(r) for r in range(len(Seat))]
+        side, other = self.side, self.side.other
         return (
-            self.seat % 2,  # our side or theirs; absolute seat is irrelevant
+            side,  # our side or theirs; absolute seat is irrelevant
             standing[0].rank if standing else None,
-            (standing[1] - self.seat) % 2 if standing else None,  # whose contract
+            standing[1].side is side if standing else None,  # whose contract
             self.auction.doubled_state(),
             self.auction.trailing_passes(),
             standing is not None,  # has anyone bid? (settles the pass-out rule)
-            tuple(intern_mask(self.shown[s].mask()) for s in rel),
-            (self.fits[side], self.fits[other]),
-            (self.suits[side], self.suits[other]),
-            (self.forces[side].value, self.forces[other].value),
-            (self.askings[side], self.askings[other]),
+            tuple(intern_mask(self.shown.of(s).mask()) for s in rel),
+            (self.fits.of(side), self.fits.of(other)),
+            (self.suits.of(side), self.suits.of(other)),
+            (self.forces.of(side), self.forces.of(other)),
+            (self.askings.of(side), self.askings.of(other)),
             tuple(sorted(self.flags)),
             self.dispatch_facts(),
         )
 
-    def competed(self, seat: int) -> int:
+    def competed(self, seat: Seat) -> int:
         """Non-pass calls by `seat` since the other side's first non-pass call."""
-        theirs = self.auction.actions_by(side=1 - seat % 2)
+        theirs = self.auction.actions_by(side=seat.side.other)
         if not theirs:
             return 0
         return len(self.auction.actions_by(seat=seat, after=theirs[0][0]))
 
-    def partner_acted_since(self, seat: int) -> bool:
+    def partner_acted_since(self, seat: Seat) -> bool:
         """Has `seat`'s partner bid or doubled since `seat` last did?"""
         mine = self.auction.actions_by(seat=seat)
         if not mine:
             return False
-        return bool(self.auction.actions_by(seat=(seat + 2) % 4, after=mine[-1][0]))
+        return bool(self.auction.actions_by(seat=seat.partner, after=mine[-1][0]))
 
-    def partner_bid_since(self, seat: int) -> bool:
+    def partner_bid_since(self, seat: Seat) -> bool:
         """Has `seat`'s partner made a *bid* since `seat` last bid or doubled?"""
         mine = self.auction.actions_by(seat=seat)
         if not mine:
             return False
-        return bool(self.auction.bids_by(seat=(seat + 2) % 4, after=mine[-1][0]))
+        return bool(self.auction.bids_by(seat=seat.partner, after=mine[-1][0]))
 
-    def partner_bid_since_call(self, seat: int) -> bool:
+    def partner_bid_since_call(self, seat: Seat) -> bool:
         """Has `seat`'s partner bid since `seat`'s last call of any kind — a pass
         included? A bid this seat has yet to answer."""
         mine = self.auction.calls_by(seat=seat)
         if not mine:
             return False
-        return bool(self.auction.bids_by(seat=(seat + 2) % 4, after=mine[-1][0]))
+        return bool(self.auction.bids_by(seat=seat.partner, after=mine[-1][0]))
 
-    def ran_from_double(self, seat: int) -> bool:
+    def ran_from_double(self, seat: Seat) -> bool:
         """Was `seat`'s most recent bid a run from a double: made when the last
         bid was its own side's and the opponents had doubled it?"""
         mine = self.auction.bids_by(seat=seat)
@@ -429,9 +424,9 @@ class State:
         (di, dbl), (bi, bid) = before[-1], before[-2]
         return (
             isinstance(dbl, Double)
-            and di % 2 != seat % 2
+            and self.auction.seat_of(di).side is not seat.side
             and isinstance(bid, Bid)
-            and bi % 2 == seat % 2
+            and self.auction.seat_of(bi).side is seat.side
         )
 
     def dispatch_facts(self) -> tuple:
@@ -450,11 +445,11 @@ class State:
         def last_bid(bids: list[tuple[int, Bid]]) -> str | None:
             return bids[-1][1].segment if bids else None
 
-        def seat_facts(s: int) -> tuple:
+        def seat_facts(s: Seat) -> tuple:
             mine = auction.calls_by(seat=s)
             # Partner's first entry, as `our-calls-since-partner-entered` reads
             # it. The two must agree, or the key would miss a fact a guard sees.
-            partner_in = auction.entries_by(seat=(s + 2) % 4)
+            partner_in = auction.entries_by(seat=s.partner)
             return (
                 len(mine),
                 self.competed(s),
@@ -468,17 +463,21 @@ class State:
                 mine[-1][1].kind if mine else None,
             )
 
-        def side_facts(side: int) -> tuple:
+        def relative(i: int) -> int:
+            """Where the seat that made call `i` sits, clockwise from the seat to call."""
+            return self.seat.steps_to(auction.seat_of(i))
+
+        def side_facts(side: Side) -> tuple:
             first = auction.actions_by(side=side)
             return (
                 last_bid(auction.bids_by(side=side)),
-                None if not first else (first[0][0] - self.seat) % 4,
+                None if not first else relative(first[0][0]),
             )
 
         return (
-            None if opening is None else ((opening[0] - self.seat) % 4, opening[1].segment),
-            tuple(seat_facts((self.seat + r) % 4) for r in range(4)),
-            (side_facts(self.side), side_facts(1 - self.side)),
+            None if opening is None else (relative(opening[0]), opening[1].segment),
+            tuple(seat_facts(self.seat.after(r)) for r in range(len(Seat))),
+            (side_facts(self.side), side_facts(self.side.other)),
         )
 
     def describe(self) -> str:

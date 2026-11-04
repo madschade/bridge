@@ -1,10 +1,13 @@
+from bridgetypes.doubled import Doubled
+from bridgetypes.seats import Seat
+from bridgetypes.suits import Strain
+from bridgetypes.vulnerability import Vulnerability
 from score.chicago import Chicago
-from score.types import Denom, Doubled, Seat, Vulnerability
 
-C, D, H, S, NT = Denom
+C, D, H, S, NT = Strain
 X0, X1, X2 = Doubled
 N, E, _, W = Seat
-SOUTH = Seat.S
+SOUTH = Seat.SOUTH
 
 
 def play(*deals):

@@ -56,6 +56,7 @@ from bidc.core.lang.lines import Loc, SourceError
 from bidc.core.lang.roles import ROLES
 from bidc.core.lang.situation import Guard, parse_guard
 from bridgetypes.calls import PASS, Bid, Call, parse_call
+from bridgetypes.deck import DECK_HCP
 from bridgetypes.suits import Strain
 
 from .hands import honours
@@ -285,8 +286,8 @@ class Expander:
         Sound to share on: the sharing key holds all four seats' promises, so
         two positions with one key read the same deck.
         """
-        others = sum(min_hcp(st.shown[s].mask()) for s in range(4) if s != st.partner_seat)
-        mask = st.partners.mask() & hcp_ceiling_mask(max(0, 40 - others))
+        others = sum(min_hcp(c.mask()) for s, c in st.shown.items() if s is not st.partner_seat)
+        mask = st.partners.mask() & hcp_ceiling_mask(max(0, DECK_HCP - others))
         return bounds(mask or st.partners.mask())
 
     def _diag(self, level: str, msg: str, loc: Loc | None, path: str, hint: str) -> None:
@@ -632,7 +633,7 @@ class Expander:
     @staticmethod
     def _our_turn(st: State) -> int:
         """Which of this seat's turns this is (1 = its first call)."""
-        return sum(1 for i in range(len(st.auction.calls)) if i % 4 == st.seat) + 1
+        return sum(1 for i in range(len(st.auction.calls)) if st.auction.seat_of(i) is st.seat) + 1
 
     def _expand_seat(self, st: State, active: RuleSet | None) -> list[str]:
         """Compile one seat's calls — either side's.
@@ -1106,9 +1107,9 @@ class Expander:
             # their meanings over a double, so rules split on this, not on
             # `contested`.
             case ["no-intervening-bid"]:
-                return not st.auction.bids_by(side=1 - st.side)
+                return not st.auction.bids_by(side=st.side.other)
             case ["intervening-bid"]:
-                return bool(st.auction.bids_by(side=1 - st.side))
+                return bool(st.auction.bids_by(side=st.side.other))
             case ["fit"]:
                 return st.has_fit
             case ["fit", suit]:
@@ -1132,10 +1133,10 @@ class Expander:
                 return self._cmp(st.depth, spec)
             # How many suits the other side has naturally shown.
             case ["their-suits", spec]:
-                return self._cmp(len(st.suits[1 - st.side]), spec)
+                return self._cmp(len(st.suits.of(st.side.other)), spec)
             # Whether the other side has naturally shown this suit.
             case ["they-showed", suit]:
-                return suit.upper() in st.suits[1 - st.side]
+                return suit.upper() in st.suits.of(st.side.other)
             case ["role", name]:
                 return st.role.value == name
             case [a, "==", b]:

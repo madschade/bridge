@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from bidc.bidding.db import Bidder
+from bridgetypes.seats import Seat, Side
 from playc.runtime.bot import Bot
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -48,8 +49,8 @@ class Lineup:
     ns: Team
     ew: Team
 
-    def team(self, seat: str) -> Team:
-        return self.ns if seat in "NS" else self.ew
+    def team(self, seat: Seat) -> Team:
+        return self.ns if seat.side is Side.NS else self.ew
 
     def swapped(self) -> Lineup:
         """The same teams, sitting the other way round."""

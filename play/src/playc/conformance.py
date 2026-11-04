@@ -14,7 +14,10 @@ from __future__ import annotations
 
 from typing import Any
 
-from playc.core.cards import DENOMS, SEATS, deal_board, random_deal
+from bridgetypes.cards import DECK
+from bridgetypes.seats import Seat
+from bridgetypes.suits import Strain
+from playc.core.cards import deal_board, random_deal
 from playc.core.engine import Contract, Table, View
 from playc.core.rng import Rng
 from playc.export.strategy import FORMAT
@@ -29,9 +32,10 @@ def generate(bot: Bot, *, deals: int = 4, per_deal: int = 4, seed: int = 1) -> d
     rng = Rng(seed)
     cases: list[dict[str, Any]] = []
     for _ in range(deals):
-        contract = Contract(1 + rng.below(7), DENOMS[rng.below(5)], SEATS[rng.below(4)])
+        strain = tuple(Strain)[rng.below(len(Strain))]
+        contract = Contract(1 + rng.below(7), strain, tuple(Seat)[rng.below(len(Seat))])
         table = Table(random_deal(rng), contract)
-        for turn in sorted(rng.below(52) for _ in range(per_deal)):
+        for turn in sorted(rng.below(len(DECK)) for _ in range(per_deal)):
             while len(table.plays) < turn:
                 table.apply(rng.choice(table.legal()))
             view = table.view(table.player, bot.visibility)

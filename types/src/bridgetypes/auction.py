@@ -27,40 +27,46 @@ from .calls import (
     all_bids,
     parse_call,
 )
+from .doubled import Doubled
+from .seats import Seat, Side
 
 
 @dataclass(frozen=True, slots=True)
 class Auction:
-    """A sequence of calls from the dealer. Seat n is `n % 4`, dealer is 0."""
+    """A sequence of calls, the first by `dealer`, the rest going clockwise."""
 
     calls: tuple[Call, ...] = ()
+    dealer: Seat = Seat.NORTH
 
     def __len__(self) -> int:
         return len(self.calls)
 
+    def seat_of(self, i: int) -> Seat:
+        """Who made call `i`."""
+        return self.dealer.after(i)
+
     @property
-    def seat(self) -> int:
-        """Seat index (0=dealer) of whoever calls next."""
-        return len(self.calls) % 4
+    def seat(self) -> Seat:
+        """Who calls next."""
+        return self.seat_of(len(self.calls))
 
     def then(self, call: Call) -> Auction:
-        return Auction((*self.calls, call))
+        return Auction((*self.calls, call), self.dealer)
 
     @property
     def path(self) -> str:
         return "/".join(c.segment for c in self.calls)
 
     # -- who called what --
-    # Each query returns `(index, call)` pairs in auction order. A call's seat
-    # is `index % 4` and its side `index % 2`, both counted from the dealer.
-    # `seat` or `side` keeps one seat's or one side's calls; `after` and
-    # `before` keep the calls strictly between two indices.
+    # Each query returns `(index, call)` pairs in auction order; `seat_of(index)`
+    # made the call. `seat` or `side` keeps one seat's or one side's calls;
+    # `after` and `before` keep the calls strictly between two indices.
 
     def calls_by(
         self,
         *,
-        seat: int | None = None,
-        side: int | None = None,
+        seat: Seat | None = None,
+        side: Side | None = None,
         after: int = -1,
         before: int | None = None,
     ) -> list[tuple[int, Call]]:
@@ -68,14 +74,16 @@ class Auction:
         return [
             (i, c)
             for i, c in enumerate(self.calls[:end])
-            if i > after and (seat is None or i % 4 == seat) and (side is None or i % 2 == side)
+            if i > after
+            and (seat is None or self.seat_of(i) is seat)
+            and (side is None or self.seat_of(i).side is side)
         ]
 
     def bids_by(
         self,
         *,
-        seat: int | None = None,
-        side: int | None = None,
+        seat: Seat | None = None,
+        side: Side | None = None,
         after: int = -1,
         before: int | None = None,
     ) -> list[tuple[int, Bid]]:
@@ -86,8 +94,8 @@ class Auction:
     def actions_by(
         self,
         *,
-        seat: int | None = None,
-        side: int | None = None,
+        seat: Seat | None = None,
+        side: Side | None = None,
         after: int = -1,
         before: int | None = None,
     ) -> list[tuple[int, Call]]:
@@ -98,8 +106,8 @@ class Auction:
     def entries_by(
         self,
         *,
-        seat: int | None = None,
-        side: int | None = None,
+        seat: Seat | None = None,
+        side: Side | None = None,
         after: int = -1,
         before: int | None = None,
     ) -> list[tuple[int, Call]]:
@@ -123,38 +131,38 @@ class Auction:
 
     # -- standing state --
 
-    def last_bid(self) -> tuple[Bid, int] | None:
+    def last_bid(self) -> tuple[Bid, Seat] | None:
         """The standing bid and the seat that made it."""
         bids = self.bids_by()
         if not bids:
             return None
         i, bid = bids[-1]
-        return bid, i % 4
+        return bid, self.seat_of(i)
 
-    def doubled_state(self) -> int:
-        """0 undoubled, 1 doubled, 2 redoubled — relative to the standing bid."""
-        state = 0
+    def doubled_state(self) -> Doubled:
+        """Whether the standing bid is doubled or redoubled."""
+        state = Doubled.UNDOUBLED
         for c in self.calls:
             match c:
                 case Bid():
-                    state = 0
+                    state = Doubled.UNDOUBLED
                 case Double():
-                    state = 1
+                    state = Doubled.DOUBLED
                 case Redouble():
-                    state = 2
+                    state = Doubled.REDOUBLED
         return state
 
     @property
-    def declarer(self) -> int | None:
-        """Seat index (0=dealer) of declarer: the first of the side that made
-        the standing bid to name its strain. None before any bid."""
+    def declarer(self) -> Seat | None:
+        """The first of the side that made the standing bid to name its strain.
+        None before any bid."""
         last = self.last_bid()
         if last is None:
             return None
         bid, seat = last
-        for i, c in self.bids_by(side=seat % 2):
+        for i, c in self.bids_by(side=seat.side):
             if c.strain == bid.strain:
-                return i % 4
+                return self.seat_of(i)
         return seat
 
     @property
@@ -191,15 +199,15 @@ class Auction:
         if standing is None:
             return False  # nothing to double or redouble
         _, bidder_seat = standing
-        ours = (bidder_seat - self.seat) % 4 in (0, 2)
+        ours = bidder_seat.side is self.seat.side
         dbl = self.doubled_state()
         match call:
             case Double():
                 # Only an opponent's undoubled bid may be doubled.
-                return not ours and dbl == 0
+                return not ours and dbl is Doubled.UNDOUBLED
             case Redouble():
                 # Only an opponent's double of OUR bid may be redoubled.
-                return ours and dbl == 1
+                return ours and dbl is Doubled.DOUBLED
         assert_never(call)
 
     def legal_calls(self) -> list[Call]:
@@ -214,7 +222,8 @@ class Auction:
         return out
 
 
-def parse_path(path: str) -> Auction:
+def parse_path(path: str, dealer: Seat = Seat.NORTH) -> Auction:
+    """The auction a path names, `1C/P/1H`, dealt by `dealer`."""
     if not path:
-        return Auction()
-    return Auction(tuple(parse_call(s) for s in path.split("/")))
+        return Auction(dealer=dealer)
+    return Auction(tuple(parse_call(s) for s in path.split("/")), dealer)

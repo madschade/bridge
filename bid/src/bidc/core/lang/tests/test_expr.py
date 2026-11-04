@@ -6,9 +6,10 @@ from __future__ import annotations
 import pytest
 
 from bidc.core.hands.masks import bounds
-from bidc.core.hands.models import Bounds, HandClass
+from bidc.core.hands.models import Bounds, HandClass, Spread
 from bidc.core.lang.expr import Env, parse_constraint
 from bidc.core.lang.lines import SourceError
+from bridgetypes.by_suit import BySuit
 
 
 def test_aces_and_kings_are_conditions():
@@ -49,13 +50,13 @@ def test_team_aces_knows_what_the_deck_leaves():
         return any(t.holds(hc) for t in c.terms)
 
     # No ace and 12 HCP of queens and jacks: partner's 15 needs an ace, so has four.
-    assert fits(four, HandClass((3, 3, 3, 4), 12, 0, 0))
-    assert not fits(some, HandClass((3, 3, 3, 4), 12, 0, 0))
+    assert fits(four, HandClass(BySuit(3, 3, 3, 4), 12, 0, 0))
+    assert not fits(some, HandClass(BySuit(3, 3, 3, 4), 12, 0, 0))
     # No ace, two kings and a jack: partner may have none — neither rule is sure.
-    assert not fits(four, HandClass((3, 3, 3, 4), 7, 0, 2))
+    assert not fits(four, HandClass(BySuit(3, 3, 3, 4), 7, 0, 2))
     # One ace and no king: partner has none, so one in all.
-    assert fits(some, HandClass((3, 3, 3, 4), 10, 1, 0))
-    assert not fits(four, HandClass((3, 3, 3, 4), 10, 1, 0))
+    assert fits(some, HandClass(BySuit(3, 3, 3, 4), 10, 1, 0))
+    assert not fits(four, HandClass(BySuit(3, 3, 3, 4), 10, 1, 0))
 
 
 # --- diagnostics ----------------------------------------------------------
@@ -77,8 +78,8 @@ def test_team_sp_reads_partner_in_the_unit_they_limited():
     raise_ = Bounds(
         0,
         12,
-        (("C", 0), ("D", 0), ("H", 0), ("S", 3)),
-        (("C", 0, 30, 9), ("D", 0, 30, 9), ("H", 0, 30, 9), ("S", 10, 12, 11)),
+        BySuit(0, 0, 0, 3),
+        BySuit(Spread(0, 30, 9), Spread(0, 30, 9), Spread(0, 30, 9), Spread(10, 12, 11)),
         6,
     )
     env = Env(defs={}, trump="S", partner=raise_)
@@ -92,8 +93,8 @@ def test_team_sp_reads_partner_in_the_unit_they_limited():
     rebid = Bounds(
         13,
         15,
-        (("C", 0), ("D", 0), ("H", 0), ("S", 4)),
-        (("C", 13, 28, 16), ("D", 13, 28, 16), ("H", 13, 28, 16), ("S", 13, 28, 16)),
+        BySuit(0, 0, 0, 4),
+        BySuit(*[Spread(13, 28, 16)] * 4),
         14,
     )
     env = Env(defs={}, trump="S", partner=rebid)

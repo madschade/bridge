@@ -4,8 +4,12 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from bridgetypes.doubled import Doubled
+from bridgetypes.seats import Seat, Side
+from bridgetypes.suits import Strain
+from bridgetypes.vulnerability import Vulnerability
+
 from .duplicate import overtrick_score, penalty, slam_bonus, trick_score
-from .types import Denom, Doubled, Seat, Side, Vulnerability
 
 DEALS = 4
 
@@ -32,7 +36,7 @@ class Chicago:
 
     @property
     def dealer(self) -> Seat:
-        return Seat.N.left(self.deal - 1)
+        return Seat.NORTH.after(self.deal - 1)
 
     @property
     def vulnerability(self) -> Vulnerability:
@@ -56,10 +60,10 @@ class Chicago:
         return self
 
     def record(
-        self, level: int, denom: Denom, doubled: Doubled, declarer: Seat, tricks: int
+        self, level: int, denom: Strain, doubled: Doubled, declarer: Seat, tricks: int
     ) -> Chicago:
         """The game after declarer takes `tricks` in the contract."""
-        denom, doubled, declarer = Denom(denom), Doubled(doubled), Seat(declarer)
+        denom, doubled, declarer = Strain(denom), Doubled(doubled), Seat(declarer)
         side = declarer.side
         vul = self.vulnerability.covers(declarer)
         need = level + 6

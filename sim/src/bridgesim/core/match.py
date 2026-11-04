@@ -14,7 +14,8 @@ from collections.abc import Iterator
 from dataclasses import dataclass, field
 from typing import Any
 
-from playc.core.cards import board_deal, side
+from bridgetypes.seats import Side
+from playc.core.cards import board_deal
 from score import duplicate
 
 from .hand import HandResult, run_hand
@@ -138,18 +139,18 @@ class Report:
                 stats.won += 1
             else:
                 stats.lost += 1
-        for hand, a_side in ((m.first, "NS"), (m.second, "EW")):
+        for hand, a_side in ((m.first, Side.NS), (m.second, Side.EW)):
             self.passed_out += hand.contract is None
             self._tally(self.a, hand, a_side)
-            self._tally(self.b, hand, "EW" if a_side == "NS" else "NS")
+            self._tally(self.b, hand, a_side.other)
 
-    def _tally(self, stats: TeamStats, hand: HandResult, ours: str) -> None:
+    def _tally(self, stats: TeamStats, hand: HandResult, ours: Side) -> None:
         for c in hand.bidding.calls:
-            if side(c.seat) == ours:
+            if c.seat.side == ours:
                 stats.calls += 1
                 stats.unfound += not c.choice.found
         contract, play = hand.contract, hand.play
-        if contract is None or play is None or side(contract.declarer) != ours:
+        if contract is None or play is None or contract.declarer.side != ours:
             return
         stats.declared += 1
         stats.made += play.result >= 0

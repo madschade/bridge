@@ -5,14 +5,16 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 
+from bridgetypes.doubled import Doubled
+from bridgetypes.suits import Strain
+
 from .duplicate import score
-from .types import Denom, Doubled
 
 LEVELS = range(1, 8)
 
 
 def level_scores(
-    denom: Denom | str, doubled: Doubled | int, vul: bool, tricks: int
+    denom: Strain | str, doubled: Doubled | int, vul: bool, tricks: int
 ) -> tuple[int, ...]:
     """Declarer's score in `denom` at each level from 1 to 7, when declarer
     takes `tricks`: index 0 is the one level, index 6 the grand slam."""
@@ -20,7 +22,7 @@ def level_scores(
 
 
 def expected_score(
-    level: int, denom: Denom | str, doubled: Doubled | int, vul: bool, chances: Sequence[float]
+    level: int, denom: Strain | str, doubled: Doubled | int, vul: bool, chances: Sequence[float]
 ) -> float:
     """Declarer's expected score, where `chances[t]` is the chance that
     declarer takes `t` tricks, for `t` from 0 to 13."""

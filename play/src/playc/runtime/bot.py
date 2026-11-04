@@ -21,8 +21,8 @@ look-ahead's last trick, and the number is read from that position, from the
 judging player's side. Strategies chosen inside a look-ahead look no further
 than it does.
 
-A `Seat` is anything that chooses a card from a view: a bot, a person, another
-process. `play_out` asks the seats in turn until the hand is over.
+A `Player` is anything that chooses a card from a view: a bot, a person,
+another process. `play_out` asks the players in turn until the hand is over.
 """
 
 from __future__ import annotations
@@ -31,8 +31,10 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Any, Protocol
 
+from bridgetypes.cards import Card
+from bridgetypes.seats import Seat
+from bridgetypes.suits import Suit
 from playc.core import facts
-from playc.core.cards import card_key, rank, suit
 from playc.core.engine import Table, View, Visibility
 from playc.core.facts import sample_deal, situation
 from playc.core.rng import Rng
@@ -47,20 +49,20 @@ class LoadError(ValueError):
 
 @dataclass(frozen=True, slots=True)
 class Decision:
-    card: str
+    card: Card
     #: The rule that decided, as `file:line`, and its `why`.
     at: str
     why: str
     #: The legal cards the rule named.
-    candidates: tuple[str, ...]
+    candidates: tuple[Card, ...]
     #: Each candidate's number, when the rule judged them.
-    values: dict[str, float] = field(default_factory=dict)
+    values: dict[Card, float] = field(default_factory=dict)
 
 
 # --- expressions -------------------------------------------------------------
 
 
-def cards(e: Expr, view: View, it: set[str]) -> set[str]:
+def cards(e: Expr, view: View, it: set[Card]) -> set[Card]:
     if "set" in e:
         name = e["set"]
         if name == "it":
@@ -73,10 +75,10 @@ def cards(e: Expr, view: View, it: set[str]) -> set[str]:
         return facts.picked(view, of, e["pick"], e["n"])
     if "in" in e:
         s = suit_of(e["in"], view, it)
-        return {c for c in of if suit(c) == s}
+        return {c for c in of if c.suit == s}
     if "not-in" in e:
         s = suit_of(e["not-in"], view, it)
-        return {c for c in of if suit(c) != s}
+        return {c for c in of if c.suit != s}
     if "above" in e:
         return facts.above(of, cards(e["above"], view, it))
     if "below" in e:
@@ -90,14 +92,14 @@ def cards(e: Expr, view: View, it: set[str]) -> set[str]:
     raise LoadError(f"not a set of cards: {e}")
 
 
-def suit_of(e: Expr, view: View, it: set[str]) -> str | None:
+def suit_of(e: Expr, view: View, it: set[Card]) -> Suit | None:
     if "suit" in e:
         return facts.SUITS_NAMED[e["suit"]](view)
     found = cards(e["suit-of"], view, it)
-    return suit(max(found, key=card_key)) if found else None
+    return max(found, key=lambda c: c.order).suit if found else None
 
 
-def number(e: Expr, view: View, it: set[str]) -> float:
+def number(e: Expr, view: View, it: set[Card]) -> float:
     if "num" in e:
         return e["num"]
     if "count" in e:
@@ -105,14 +107,14 @@ def number(e: Expr, view: View, it: set[str]) -> float:
     if "rank" in e:
         found = cards(e["rank"], view, it)
         # 2 for a two up to 14 for an ace; 0 when there is no card.
-        return max(rank(c) + 2 for c in found) if found else 0
+        return max(c.rank.order + 2 for c in found) if found else 0
     if "number" in e:
         return facts.NUMBERS[e["number"]](view)
     a, b = (number(x, view, it) for x in e["args"])
     return {"+": a + b, "-": a - b, "*": a * b}[e["op"]]
 
 
-def test(e: Expr, view: View, it: set[str]) -> bool:
+def test(e: Expr, view: View, it: set[Card]) -> bool:
     if "and" in e:
         return all(test(x, view, it) for x in e["and"])
     if "not" in e:
@@ -165,10 +167,10 @@ class Bot:
                     continue
                 if "chance" in rule and rng.below(100) >= rule["chance"]:
                     continue
-                candidates = sorted(cards(rule["play"], view, set()) & legal, key=card_key)
+                candidates = sorted(cards(rule["play"], view, set()) & legal, key=lambda c: c.order)
                 if not candidates:
                     continue
-                values: dict[str, float] = {}
+                values: dict[Card, float] = {}
                 pool = candidates
                 direction = "maximizing" if "maximizing" in rule else "minimizing"
                 if direction in rule:
@@ -188,7 +190,7 @@ class Bot:
         rule: dict[str, Any],
         direction: str,
         view: View,
-        card: str,
+        card: Card,
         rng: Rng,
         horizon: int | None,
         table: Table | None,
@@ -223,14 +225,14 @@ class Bot:
 # --- seats -------------------------------------------------------------------
 
 
-class Seat(Protocol):
+class Player(Protocol):
     #: What this seat is shown when it is asked for a card.
     visibility: Visibility
 
-    def choose(self, view: View) -> str: ...
+    def choose(self, view: View) -> Card: ...
 
 
-class BotSeat:
+class BotPlayer:
     """A bot in a chair, drawing from its own generator."""
 
     def __init__(self, bot: Bot, rng: Rng) -> None:
@@ -239,18 +241,18 @@ class BotSeat:
         self.visibility = bot.visibility
         self.last: Decision | None = None
 
-    def choose(self, view: View) -> str:
+    def choose(self, view: View) -> Card:
         self.last = self.bot.choose(view, self.rng)
         return self.last.card
 
 
-def play_out(table: Table, seats: Mapping[str, Seat]) -> Table:
-    """Ask the seat whose turn it is for a card until all 13 tricks are played.
+def play_out(table: Table, players: Mapping[Seat, Player]) -> Table:
+    """Ask the player whose turn it is for a card until all 13 tricks are played.
 
-    `seats` is keyed by the seat that chooses; dummy's cards are chosen by
-    declarer's seat, so an entry for dummy is never asked.
+    `players` is keyed by the seat that chooses; dummy's cards are chosen by
+    declarer, so an entry for dummy is never asked.
     """
     while not table.done:
-        seat = seats[table.player]
-        table.apply(seat.choose(table.view(table.player, seat.visibility)))
+        player = players[table.player]
+        table.apply(player.choose(table.view(table.player, player.visibility)))
     return table

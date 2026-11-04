@@ -3,7 +3,7 @@ name = "score"
 version = "0.1.0"
 description = "Duplicate bridge scoring: the score of a contract, IMPs, and expected scores"
 requires-python = ">=3.12"
-dependencies = []
+dependencies = ["bridgetypes"]
 
 [build-system]
 requires = ["hatchling"]

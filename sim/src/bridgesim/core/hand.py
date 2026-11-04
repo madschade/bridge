@@ -12,10 +12,12 @@ from dataclasses import dataclass
 from typing import Any
 
 from bidc.bidding.choose import Choice
-from playc.core.cards import SEATS, Deal, board_deal, next_seat, partner
+from bridgetypes.seats import Seat, Side
+from bridgetypes.suits import Strain
+from playc.core.cards import Deal, board_deal
 from playc.core.engine import Contract, Table
 from playc.core.rng import Rng
-from playc.runtime.bot import BotSeat, Seat, play_out
+from playc.runtime.bot import BotPlayer, Player, play_out
 from score import duplicate
 
 from . import dd
@@ -29,7 +31,7 @@ MAX_CALLS = 120
 
 @dataclass(frozen=True, slots=True)
 class Call:
-    seat: str
+    seat: Seat
     choice: Choice
 
     @property
@@ -42,7 +44,7 @@ class Call:
 
 @dataclass(frozen=True, slots=True)
 class Bidding:
-    dealer: str
+    dealer: Seat
     calls: tuple[Call, ...]
     #: None when all four players passed.
     contract: Contract | None
@@ -113,7 +115,7 @@ class HandResult:
             "board": self.board,
             "dealer": self.bidding.dealer,
             "vulnerability": self.vulnerability,
-            "deal": {s: list(self.deal[s]) for s in SEATS},
+            "deal": {s: list(self.deal[s]) for s in Seat},
             "lineup": self.lineup.to_json(),
             "bidding": self.bidding.to_json(),
             "play": self.play.to_json() if self.play else None,
@@ -121,18 +123,18 @@ class HandResult:
         }
 
 
-def contract_of(calls: list[tuple[str, str]]) -> Contract | None:
+def contract_of(calls: list[tuple[Seat, str]]) -> Contract | None:
     """The final contract of a finished auction of `(seat, call)`: the last bid,
     doubled as it stands, declared by whichever partner named its strain first."""
     last = next((i for i in range(len(calls) - 1, -1, -1) if calls[i][1][0].isdigit()), None)
     if last is None:
         return None
     seat, bid = calls[last]
-    level, denom = int(bid[0]), bid[1]
+    level, denom = int(bid[0]), Strain(bid[1])
     doubled = 0
     for _, c in calls[last + 1 :]:
         doubled = {"X": 1, "XX": 2}.get(c, doubled)
-    side = {seat, partner(seat)}
+    side = {seat, seat.partner}
     declarer = next(s for s, c in calls if s in side and c[0].isdigit() and c[1] == denom)
     return Contract(level, denom, declarer, doubled)
 
@@ -144,7 +146,7 @@ def _finished(calls: list[str]) -> bool:
 
 
 def bid_hand(
-    deal: Deal, lineup: Lineup, dealer: str = "N", library: Library | None = None
+    deal: Deal, lineup: Lineup, dealer: Seat = Seat.NORTH, library: Library | None = None
 ) -> Bidding:
     """Bid `deal` from `dealer`: each seat calls by its team's system."""
     lib = library or default_library()
@@ -155,7 +157,7 @@ def bid_hand(
             raise RuntimeError(f"no end to the auction: {' '.join(c.call for c in calls)}")
         bidder = lib.bidder(lineup.team(seat).system)
         calls.append(Call(seat, bidder.choose(deal[seat], [c.call for c in calls])))
-        seat = next_seat(seat)
+        seat = seat.after()
     return Bidding(dealer, tuple(calls), contract_of([(c.seat, c.call) for c in calls]))
 
 
@@ -169,8 +171,8 @@ def play_hand(
     """Play `deal` in `contract`: each seat plays by its team's strategy."""
     lib = library or default_library()
     rng = Rng(seed)
-    seats: dict[str, Seat] = {}
-    for s in SEATS:
+    seats: dict[Seat, Player] = {}
+    for s in Seat:
         team = lineup.team(s)
         # Every seat draws a generator, so a seat's play does not depend on
         # how the others play.
@@ -178,7 +180,7 @@ def play_hand(
         if team.double_dummy:
             seats[s] = dd.DoubleDummySeat()
         elif team.strategy:
-            seats[s] = BotSeat(lib.bot(team.strategy), own)
+            seats[s] = BotPlayer(lib.bot(team.strategy), own)
         else:
             raise ValueError(f"{team} has no strategy and is not double dummy: it cannot play")
     table = play_out(Table(deal, contract), seats)
@@ -195,7 +197,7 @@ def run_hand(
     """Bid and play `deal` as board `board`, which sets the dealer and
     vulnerability, and score it. When both teams are double dummy, declarer's
     tricks come from the solver without playing the cards."""
-    bidding = bid_hand(deal, lineup, duplicate.dealer(board), library)
+    bidding = bid_hand(deal, lineup, Seat(duplicate.dealer(board)), library)
     contract = bidding.contract
     if contract is None:
         return HandResult(board, deal, lineup, bidding, None, 0)
@@ -210,7 +212,7 @@ def run_hand(
         duplicate.vulnerable(board, contract.declarer),
         play.tricks,
     )
-    score = declarer_score if contract.declarer in "NS" else -declarer_score
+    score = declarer_score if contract.declarer.side is Side.NS else -declarer_score
     return HandResult(board, deal, lineup, bidding, play, score)
 
 

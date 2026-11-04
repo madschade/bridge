@@ -15,6 +15,9 @@ from pathlib import Path
 
 import pytest
 
+from bridgetypes.cards import Card
+from bridgetypes.seats import Seat
+from bridgetypes.suits import Suit
 from playc.cli import editor
 from playc.cli.editor import GRAMMAR
 from playc.cli.main import main
@@ -23,7 +26,6 @@ from playc.core import facts
 from playc.core.cards import (
     BOARD_SEATS,
     DECK,
-    SEATS,
     board_seed,
     deal_board,
     parse_deal,
@@ -37,7 +39,7 @@ from playc.core.lines import SourceError, read_nodes
 from playc.core.rng import Rng
 from playc.export import typescript
 from playc.export.strategy import to_json
-from playc.runtime.bot import Bot, BotSeat, play_out
+from playc.runtime.bot import Bot, BotPlayer, play_out
 
 STRATEGIES = Path(__file__).resolve().parents[1] / "strategies"
 
@@ -69,9 +71,9 @@ def shipped(sid: str) -> Bot:
 
 def test_must_follow_suit():
     t = Table(DEAL, Contract.parse("3N", "S"))
-    t.apply("H5")  # West leads
+    t.apply(Card("H5"))  # West leads
     with pytest.raises(PlayError):
-        t.apply("SA")  # North holds hearts
+        t.apply(Card("SA"))  # North holds hearts
 
 
 def test_leader_is_left_of_declarer():
@@ -80,27 +82,27 @@ def test_leader_is_left_of_declarer():
 
 
 def test_trump_wins_and_winner_leads():
-    trick = Trick("N", ("HA", "S2", "HK", "HQ"))
-    assert trick.winner("S") == ("E", "S2")
+    trick = Trick(Seat.NORTH, (Card("HA"), Card("S2"), Card("HK"), Card("HQ")))
+    assert trick.winner(Suit.SPADES) == ("E", "S2")
     assert trick.winner(None) == ("N", "HA")
 
 
 def test_declarer_chooses_for_dummy():
     t = Table(DEAL, Contract.parse("3N", "S"))
-    t.apply("H5")  # West leads
+    t.apply(Card("H5"))  # West leads
     assert t.to_play == "N" and t.player == "S"
     with pytest.raises(PlayError):
-        t.view("N")
+        t.view(Seat.NORTH)
 
 
 def test_seat_view_hides_hands_and_shows_dummy_after_the_lead():
     t = Table(DEAL, Contract.parse("3N", "S"))
-    assert set(t.view("W").hands) == {"W"}
-    t.apply("H5")
-    v = t.view("S")
+    assert set(t.view(Seat.WEST).hands) == {"W"}
+    t.apply(Card("H5"))
+    v = t.view(Seat.SOUTH)
     assert set(v.hands) == {"N", "S"}
     assert v.to_play == "N"
-    assert set(t.view("S", Visibility.ALL).hands) == set(SEATS)
+    assert set(t.view(Seat.SOUTH, Visibility.ALL).hands) == set(Seat)
 
 
 def test_log_replays_to_the_same_table():
@@ -114,8 +116,8 @@ def test_log_replays_to_the_same_table():
 
 def test_view_round_trips_through_json():
     t = Table(DEAL, Contract.parse("3N", "S"))
-    t.apply("H5")
-    v = t.view("S")
+    t.apply(Card("H5"))
+    v = t.view(Seat.SOUTH)
     assert View.from_json(json.loads(json.dumps(v.to_json()))) == v
 
 
@@ -133,7 +135,7 @@ def test_rng_is_splitmix64():
 def view_after(*cards: str, contract: str = "3N", player_vis=Visibility.SEAT) -> View:
     t = Table(DEAL, Contract.parse(contract, "S"))
     for c in cards:
-        t.apply(c)
+        t.apply(Card(c))
     return t.view(t.player, player_vis)
 
 
@@ -143,16 +145,18 @@ def test_masters_are_the_highest_unplayed_of_their_suit():
 
 
 def test_heading_finds_runs():
-    assert facts.heading({"SK", "SQ", "SJ", "S2", "HQ", "HJ"}, 3) == {"SK"}
+    assert facts.heading(
+        {Card("SK"), Card("SQ"), Card("SJ"), Card("S2"), Card("HQ"), Card("HJ")}, 3
+    ) == {Card("SK")}
 
 
 def test_could_hold_respects_voids():
     # West leads clubs, North wins three rounds, and West shows out on the third.
     v = view_after("CJ", "CA", "C2", "C7", "CK", "C3", "C8", "C6", "CQ", "C4", "C9", "S5")
     assert v.player == "S" and v.to_play == "N"
-    assert not any(c[0] == "C" for c in facts.could_hold(v, "W"))
-    assert "C5" in facts.could_hold(v, "E")
-    assert facts.could_hold(v, "N") == set(v.hands["N"])
+    assert not any(c[0] == "C" for c in facts.could_hold(v, Seat.WEST))
+    assert "C5" in facts.could_hold(v, Seat.EAST)
+    assert facts.could_hold(v, Seat.NORTH) == set(v.hands[Seat.NORTH])
 
 
 # --- sampling ----------------------------------------------------------------
@@ -160,29 +164,29 @@ def test_could_hold_respects_voids():
 
 def test_samples_respect_shown_out_suits():
     t = Table(DEAL, Contract.parse("3N", "S"))
-    for card in ("H5", "HA", "H2", "H8", "CA", "C2", "C7", "CJ", "SA"):
+    for card in map(Card, ("H5", "HA", "H2", "H8", "CA", "C2", "C7", "CJ", "SA")):
         t.apply(card)
-    v = t.view("E")
+    v = t.view(Seat.EAST)
     for i in range(30):
         deal = sample_deal(v, Rng(i))
-        assert all(len(deal[s]) == len(t.remaining[s]) for s in SEATS)
-        assert deal["E"] == v.hands["E"]
+        assert all(len(deal[s]) == len(t.remaining[s]) for s in Seat)
+        assert deal[Seat.EAST] == v.hands[Seat.EAST]
         assert {c for h in deal.values() for c in h} == {c for h in t.remaining.values() for c in h}
 
 
 def test_voids_are_read_from_the_play():
     v = View(
         Contract.parse("4S", "S"),
-        "N",
-        "S",
+        Seat.NORTH,
+        Seat.SOUTH,
         Visibility.SEAT,
         {},
-        (Trick("W", ("HA", "C2", "H3", "H4")),),
-        Trick("W"),
+        (Trick(Seat.WEST, (Card("HA"), Card("C2"), Card("H3"), Card("H4"))),),
+        Trick(Seat.WEST),
         0,
         1,
     )
-    assert voids(v)["N"] == {"H"}
+    assert voids(v)[Seat.NORTH] == {"H"}
 
 
 def test_what_each_seat_has_played_led_and_discarded():
@@ -190,23 +194,25 @@ def test_what_each_seat_has_played_led_and_discarded():
     # discards a diamond.
     v = View(
         Contract.parse("4S", "S"),
-        "S",
-        "S",
+        Seat.SOUTH,
+        Seat.SOUTH,
         Visibility.SEAT,
         {},
-        (Trick("W", ("HA", "S2", "H3", "H4")),),
-        Trick("N", ("C5", "D9")),
+        (Trick(Seat.WEST, (Card("HA"), Card("S2"), Card("H3"), Card("H4"))),),
+        Trick(Seat.NORTH, (Card("C5"), Card("D9"))),
         1,
         0,
     )
     seat = facts.SEAT_SETS
-    assert seat["played-by"](v, "N") == {"S2", "C5"}
-    assert seat["led-by"](v, "W") == {"HA"} and seat["led-by"](v, "N") == {"C5"}
-    assert seat["discarded-by"](v, "N") == set()  # a ruff is not a discard
-    assert seat["discarded-by"](v, "E") == {"D9"}
-    assert facts.picked(v, {"C5", "HA", "H4"}, "earliest", 1) == {"HA"}
-    assert facts.picked(v, {"C5", "HA", "H4", "SA"}, "latest", 1) == {"C5"}
-    assert facts.picked(v, {"SA"}, "earliest", 1) == set()  # never played
+    assert seat["played-by"](v, Seat.NORTH) == {"S2", "C5"}
+    assert seat["led-by"](v, Seat.WEST) == {"HA"} and seat["led-by"](v, Seat.NORTH) == {"C5"}
+    assert seat["discarded-by"](v, Seat.NORTH) == set()  # a ruff is not a discard
+    assert seat["discarded-by"](v, Seat.EAST) == {"D9"}
+    assert facts.picked(v, {Card("C5"), Card("HA"), Card("H4")}, "earliest", 1) == {Card("HA")}
+    assert facts.picked(v, {Card("C5"), Card("HA"), Card("H4"), Card("SA")}, "latest", 1) == {
+        Card("C5")
+    }
+    assert facts.picked(v, {Card("SA")}, "earliest", 1) == set()  # never played
 
 
 # --- the language ------------------------------------------------------------
@@ -563,7 +569,7 @@ def test_double_dummy_looks_to_the_end_like_minimax(seed):
 
 def test_situation_of_the_opening_lead():
     t = Table(DEAL, Contract.parse("4H", "S"))
-    assert situation(t.view("W")) == {
+    assert situation(t.view(Seat.WEST)) == {
         "role": "defender",
         "position": 1,
         "denom": "trumps",
@@ -583,7 +589,7 @@ def test_shipped_strategies_compile_clean(sid):
 def test_shipped_strategies_play_whole_hands(sid):
     b = shipped(sid)
     for n in range(5):
-        seats = {s: BotSeat(b, Rng(n * 4 + i)) for i, s in enumerate(SEATS)}
+        seats = {s: BotPlayer(b, Rng(n * 4 + i)) for i, s in enumerate(Seat)}
         t = play_out(Table(random_deal(Rng(n)), Contract.parse("4S", "S")), seats)
         assert t.done and t.won_by("declarer") + t.won_by("defenders") == 13
 
@@ -622,8 +628,11 @@ def _python_hands(sid: str, n: int) -> list[list[str]]:
     hands = []
     for i in range(n):
         rng = Rng(i)
-        table = Table(random_deal(rng), Contract.parse(CONTRACTS[i % len(CONTRACTS)], SEATS[i % 4]))
-        seats = {s: BotSeat(b, rng.fork()) for s in SEATS}
+        table = Table(
+            random_deal(rng),
+            Contract.parse(CONTRACTS[i % len(CONTRACTS)], tuple(Seat)[i % len(Seat)]),
+        )
+        seats = {s: BotPlayer(b, rng.fork()) for s in Seat}
         hands.append(play_out(table, seats).plays)
     return hands
 
@@ -761,7 +770,7 @@ def test_build_skips_when_nothing_changed(tmp_path, capsys):
 def test_a_board_is_the_deal_and_dealer_the_website_gives_its_seed():
     dealer, hands = deal_board(42)
     assert dealer == "E"
-    assert hands["W"] == (
+    assert hands[Seat.WEST] == (
         "C4",
         "C8",
         "D2",

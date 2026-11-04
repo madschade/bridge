@@ -17,63 +17,91 @@ Also the metrics of where honours are, measured over a `Local` (`Placed`):
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
+from enum import IntFlag
 from functools import cache
 from itertools import combinations
+from typing import NamedTuple
 
+from bridgetypes.by_suit import BySuit
+from bridgetypes.ranks import POINT_RANKS, Rank
+from bridgetypes.suits import Suit
 from bridgetypes.when import Limits, When
 
-from .masks import n_classes, universe
+from .masks import honours_strength, n_classes, universe
 from .metrics import Metric, by_suit, one_trump
-from .models import SUITS, HandClass
+from .models import HandClass, Shape, Strength
 
-#: Bits of a suit's honour pattern: which of A, K, Q it holds.
-ACE, KING, QUEEN = 1, 2, 4
 
-_HCP = {"A": 4, "K": 3, "Q": 2, "J": 1}
-_BIT = {"A": ACE, "K": KING, "Q": QUEEN, "J": 0}
+class Held(IntFlag):
+    """Which of its ace, king and queen one suit holds."""
+
+    ACE = 1
+    KING = 2
+    QUEEN = 4
+
+
+_HELD = {Rank.ACE: Held.ACE, Rank.KING: Held.KING, Rank.QUEEN: Held.QUEEN}
+
+#: What each suit holds of its ace, king and queen. A refined class is a hand
+#: class and one placement.
+type Placement = BySuit[Held]
+
+
+class _SuitHonours(NamedTuple):
+    """One way a suit's honours can fall: what they come to, and which of the
+    ace, king and queen they are."""
+
+    strength: Strength
+    held: Held
 
 
 @cache
-def _suit_options(length: int) -> tuple[tuple[int, int, int, int], ...]:
-    """(hcp, aces, kings, pattern) for every set of honours a suit of `length` holds."""
-    out = set()
-    for n in range(min(length, 4) + 1):
-        for held in combinations("AKQJ", n):
-            out.add(
-                (
-                    sum(_HCP[h] for h in held),
-                    int("A" in held),
-                    int("K" in held),
-                    sum(_BIT[h] for h in held),
-                )
-            )
+def _suit_options(length: int) -> tuple[_SuitHonours, ...]:
+    """Every way the honours of a suit of `length` cards can fall."""
+    out = {
+        _SuitHonours(honours_strength(held), _held(held))
+        for n in range(min(length, len(POINT_RANKS)) + 1)
+        for held in combinations(POINT_RANKS, n)
+    }
     return tuple(sorted(out))
 
 
+def _held(ranks: Iterable[Rank]) -> Held:
+    out = Held(0)
+    for r in ranks:
+        out |= _HELD.get(r, Held(0))
+    return out
+
+
 @cache
-def _children_by_shape(
-    shape: tuple[int, int, int, int],
-) -> dict[tuple[int, int, int], tuple[tuple[int, int, int, int], ...]]:
-    """For one shape: the honour patterns (C, D, H, S) of every hand with each
-    (hcp, aces, kings). Built once per shape, the first time it is needed."""
-    states: list[tuple[int, int, int, tuple[int, ...]]] = [(0, 0, 0, ())]
+def _placements(shape: Shape) -> dict[Strength, tuple[Placement, ...]]:
+    """For one shape: the placements of every hand of each strength. Built once
+    per shape, the first time it is needed.
+
+    Built a suit at a time, kept grouped by strength: each strength so far is
+    added to each way the next suit's honours can fall, once, and its
+    placements are extended by that suit's."""
+    partial: dict[Strength, set[tuple[Held, ...]]] = {Strength(0, 0, 0): {()}}
     for length in shape:
-        states = [
-            (h + h2, a + a2, k + k2, (*ps, p))
-            for h, a, k, ps in states
-            for h2, a2, k2, p in _suit_options(length)
-        ]
-    out: dict[tuple[int, int, int], set[tuple[int, int, int, int]]] = {}
-    for h, a, k, ps in states:
-        out.setdefault((h, a, k), set()).add(ps)  # type: ignore[arg-type]
-    return {key: tuple(sorted(v)) for key, v in out.items()}
+        grown: dict[Strength, set[tuple[Held, ...]]] = {}
+        for strength, held in partial.items():
+            for suit in _suit_options(length):
+                into = grown.setdefault(strength.plus(suit.strength), set())
+                into.update((*h, suit.held) for h in held)
+        partial = grown
+    return {strength: tuple(sorted(map(_placement, held))) for strength, held in partial.items()}
 
 
-def children(hc: HandClass) -> tuple[tuple[int, int, int, int], ...]:
-    """The honour patterns, per suit (C, D, H, S), a hand of class `hc` can hold."""
-    return _children_by_shape(hc.shape)[(hc.hcp, hc.aces, hc.kings)]
+def _placement(held: tuple[Held, ...]) -> Placement:
+    c, d, h, s = held
+    return BySuit(c, d, h, s)
+
+
+def placements(hc: HandClass) -> tuple[Placement, ...]:
+    """Every placement a hand of class `hc` can have: its refined classes."""
+    return _placements(hc.shape)[hc.strength]
 
 
 def _bits_of(mask: int, n: int) -> list[int]:
@@ -83,12 +111,20 @@ def _bits_of(mask: int, n: int) -> list[int]:
     return [i for i, b in enumerate(_to_bits(mask, n)) if b == 49]
 
 
+class _Split(NamedTuple):
+    """A hand class split by placement: how many refined classes it makes, and
+    what each suit holds in each, one byte per refined class."""
+
+    classes: int
+    by_suit: BySuit[bytes]
+
+
 @cache
-def _class_patterns(c: int) -> tuple[int, bytes, bytes, bytes, bytes]:
-    """Coarse class `c`: how many refined classes it splits into, and their
-    honour patterns per suit (C, D, H, S), as bytes ready to join."""
-    kids = children(universe()[c])
-    return (len(kids), *(bytes(ps[s] for ps in kids) for s in range(4)))  # type: ignore[return-value]
+def _split(c: int) -> _Split:
+    """Hand class `c`, split by placement."""
+    kids = placements(universe()[c])
+    clubs, diamonds, hearts, spades = (bytes(suit) for suit in zip(*kids, strict=True))
+    return _Split(len(kids), BySuit(clubs, diamonds, hearts, spades))
 
 
 def _from_bits(bits: bytes) -> int:
@@ -101,16 +137,14 @@ def _to_bits(mask: int, n: int) -> bytes:
     return format(mask, f"0{n}b").encode()[::-1] if n else b""
 
 
-def _count(pattern: int, bits: int) -> int:
-    return bin(pattern & bits).count("1")
-
-
-def _matching(bits: int, lo: int | None, hi: int | None) -> frozenset[int]:
-    """Honour patterns holding between `lo` and `hi` of the honours in `bits`."""
+def _matching(of: Held, lo: int | None, hi: int | None) -> frozenset[Held]:
+    """What a suit can hold for it to hold between `lo` and `hi` of the honours
+    in `of`."""
+    every = (Held(p) for p in range((Held.ACE | Held.KING | Held.QUEEN) + 1))
     return frozenset(
-        p
-        for p in range(8)
-        if (lo is None or _count(p, bits) >= lo) and (hi is None or _count(p, bits) <= hi)
+        h
+        for h in every
+        if (lo is None or (h & of).bit_count() >= lo) and (hi is None or (h & of).bit_count() <= hi)
     )
 
 
@@ -121,11 +155,11 @@ class Local:
         #: The coarse classes refined here, ascending, and how many refined
         #: classes each splits into.
         self.coarse = _bits_of(coarse, n_classes())
-        per = [_class_patterns(c) for c in self.coarse]
-        self.counts = [p[0] for p in per]
-        suits = [p[1:] for p in per]
-        self.patterns = tuple(b"".join(q[s] for q in suits) for s in range(4))
-        self.size = len(self.patterns[0])
+        splits = [_split(c) for c in self.coarse]
+        self.counts = [sp.classes for sp in splits]
+        #: What each suit holds in each refined class here, one byte per class.
+        self.patterns = BySuit.each(lambda s: b"".join(sp.by_suit.of(s) for sp in splits))
+        self.size = len(self.patterns.clubs)
         self._cache: dict[object, int] = {}
 
     # -- moving between universes --
@@ -151,26 +185,26 @@ class Local:
 
     # -- the honour atoms --
 
-    def _pattern_mask(self, suit: str, values: frozenset[int]) -> int:
+    def _pattern_mask(self, suit: str, values: frozenset[Held]) -> int:
         key = (suit, values)
         hit = self._cache.get(key)
         if hit is None:
             table = bytes(49 if p in values else 48 for p in range(256))
-            hit = _from_bits(self.patterns[SUITS.index(suit)].translate(table))
+            hit = _from_bits(self.patterns.of(suit).translate(table))
             self._cache[key] = hit
         return hit
 
     def top(self, suit: str, lo: int | None, hi: int | None) -> int:
         """Holding between `lo` and `hi` of the A, K, Q of `suit`."""
-        return self._pattern_mask(suit, _matching(ACE | KING | QUEEN, lo, hi))
+        return self._pattern_mask(suit, _matching(Held.ACE | Held.KING | Held.QUEEN, lo, hi))
 
     def ak(self, suit: str, lo: int | None, hi: int | None) -> int:
         """Holding between `lo` and `hi` of the A, K of `suit`."""
-        return self._pattern_mask(suit, _matching(ACE | KING, lo, hi))
+        return self._pattern_mask(suit, _matching(Held.ACE | Held.KING, lo, hi))
 
     def side_ak(self, trump: str, lo: int | None, hi: int | None) -> int:
         """Holding between `lo` and `hi` aces and kings outside `trump`."""
-        others = [s for s in SUITS if s != trump]
+        others = [s for s in Suit if s != trump]
         out = 0
         for a in range(3):
             for b in range(3):
@@ -194,13 +228,13 @@ class Local:
             pos += self.counts[k]
             k += 1
         c = self.coarse[k]
-        held = []
-        for s in reversed(SUITS):  # spades first, like the shape
-            p = self.patterns[SUITS.index(s)][i]
-            honours = "".join(h for h, bit in (("A", ACE), ("K", KING), ("Q", QUEEN)) if p & bit)
+        suits = []
+        for s in reversed(Suit):  # spades first, like the shape
+            held = Held(self.patterns.of(s)[i])
+            honours = "".join(r for r, bit in _HELD.items() if held & bit)
             if honours:
-                held.append(f"{s}:{honours}")
-        return f"{universe()[c]} ({' '.join(held) or 'no A/K/Q'})"
+                suits.append(f"{s}:{honours}")
+        return f"{universe()[c]} ({' '.join(suits) or 'no A/K/Q'})"
 
     def witnesses(self, mask: int, limit: int = 3) -> list[str]:
         """Up to `limit` refined classes in `mask`, described."""

@@ -3,6 +3,7 @@ and a small corpus."""
 
 from __future__ import annotations
 
+from bridgetypes.cards import Card
 from deals.core.par import par_score
 from model.core.encode import CALL_ID, MAX_CALLS, auction_vector, hand_vector
 from model.core.measure import Summary, measure, system_bid
@@ -29,7 +30,7 @@ def test_measure_takes_a_range_of_boards(setup):
 
 
 def test_encoding():
-    hand = hand_vector(("SA", "C2"))
+    hand = hand_vector((Card("SA"), Card("C2")))
     assert hand.sum() == 2 and hand[0] == 1 and hand[51] == 1
     calls, length = auction_vector(["1S", "P"])
     assert length == 2 and list(calls[:3]) == [CALL_ID["1S"], CALL_ID["P"], 0]
