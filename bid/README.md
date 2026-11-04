@@ -532,6 +532,7 @@ Each case compiles only the path it needs, so a suite runs in seconds.
 ```
 bid/
 ├── README.md              this file
+├── ARCHITECTURE.md        how the compiler is built: the pipeline, the packages, the words the code uses
 ├── Justfile               install / check / build / test (`just bid <recipe>` from the repo root)
 ├── pyproject.toml         the `bidc` package (a member of the repo-root uv workspace)
 ├── systems/               ← the bidding systems: metadata, shorthands, imports

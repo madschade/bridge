@@ -1,0 +1,249 @@
+"""Metrics: the numbers measured on a hand that a constraint bounds — HCP, a
+suit's length, support points for a trump suit.
+
+One class per metric. Each says how to measure itself on a hand class
+(`measure`), how a rule writes it (`label`), its short name in masks (`key`), and
+how its bounds go into a `when` (`when`). A metric counted by suit holds its
+suit, `Length("S")`; the others have one instance each, `HCP`.
+
+The classes are defined in the order a term lists its bounds, which is the order
+a rule's text and its `when` show them in. The metrics of where honours are
+(`Top`, `Ak`, `SideAk`) come after these, in `honours.py`.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Sequence
+from dataclasses import dataclass
+from itertools import count
+from typing import ClassVar
+
+from bridgetypes.when import Limits, TrumpLimits, When
+
+from .models import SUITS, HandClass
+
+_DEFINED = count()
+
+
+@dataclass(frozen=True, slots=True)
+class Metric:
+    """A quantity of a hand that a `Range` bounds."""
+
+    #: Its short name: its identity in hand-class masks, and what orders it
+    #: among a term's quantities when factoring for export.
+    key: ClassVar[str]
+    #: Where it falls among the metrics: the order the classes are defined in.
+    order: ClassVar[int]
+
+    def __init_subclass__(cls) -> None:
+        # Increasing, which is all the order needs: `slots=True` makes each
+        # class twice, so a class takes two numbers.
+        cls.order = next(_DEFINED)
+
+    @property
+    def suit(self) -> str | None:
+        """The suit it is counted in, for a metric counted per suit."""
+        return None
+
+    def sort_key(self) -> tuple[int, int]:
+        """Its place in a term: by metric, then by suit."""
+        return (self.order, -1 if self.suit is None else SUITS.index(self.suit))
+
+    def measure(self, hc: HandClass) -> int:
+        raise NotImplementedError(f"{self} is not measured on a hand class")
+
+    def label(self) -> str:
+        """How a rule writes it, before its range: `hcp`, `S`, `sp(H)`."""
+        return self.key
+
+    @classmethod
+    def when(cls, held: Sequence[tuple[Metric, Limits]]) -> When:
+        """A term's bounds on this kind of metric, as a `when`: one for a
+        whole-hand metric, one per suit for a metric counted by suit."""
+        raise NotImplementedError(f"{cls.__name__} has no place in a `when`")
+
+
+def one(held: Sequence[tuple[Metric, Limits]]) -> Limits:
+    """The bound of a metric a term holds once."""
+    ((_, limits),) = held
+    return limits
+
+
+def one_trump(held: Sequence[tuple[Metric, Limits]]) -> TrumpLimits:
+    """The bound for one trump suit. A `when` holds one trump suit per metric: a
+    rule's own constraint names one, and two arise only by conjunction, which
+    is never exported."""
+    if len(held) > 1:
+        raise ValueError(f"a term bounds {held[0][0].key} in two trump suits")
+    ((metric, limits),) = held
+    assert metric.suit is not None
+    return TrumpLimits(trump=metric.suit, **limits)
+
+
+def by_suit(held: Sequence[tuple[Metric, Limits]]) -> dict[str, Limits]:
+    """The bounds of a metric counted by suit, keyed by suit."""
+    out: dict[str, Limits] = {}
+    for metric, limits in held:
+        assert metric.suit is not None
+        out[metric.suit] = limits
+    return out
+
+
+@dataclass(frozen=True, slots=True)
+class Hcp(Metric):
+    key = "hcp"
+
+    def measure(self, hc: HandClass) -> int:
+        return hc.hcp
+
+    @classmethod
+    def when(cls, held: Sequence[tuple[Metric, Limits]]) -> When:
+        return When(hcp=one(held))
+
+
+@dataclass(frozen=True, slots=True)
+class TotalPoints(Metric):
+    """HCP plus a point for each card past four in a suit."""
+
+    key = "tp"
+
+    def measure(self, hc: HandClass) -> int:
+        return hc.total_points()
+
+    @classmethod
+    def when(cls, held: Sequence[tuple[Metric, Limits]]) -> When:
+        return When(totalPoints=one(held))
+
+
+@dataclass(frozen=True, slots=True)
+class SupportPoints(Metric):
+    """HCP plus shortness points, as dummy for `trump`."""
+
+    trump: str
+    key = "sp"
+
+    @property
+    def suit(self) -> str:
+        return self.trump
+
+    def measure(self, hc: HandClass) -> int:
+        return hc.support_points(self.trump)
+
+    def label(self) -> str:
+        return f"sp({self.trump})"
+
+    @classmethod
+    def when(cls, held: Sequence[tuple[Metric, Limits]]) -> When:
+        return When(supportPoints=one_trump(held))
+
+
+@dataclass(frozen=True, slots=True)
+class RuleOf20(Metric):
+    """HCP plus the lengths of the two longest suits."""
+
+    key = "r20"
+
+    def measure(self, hc: HandClass) -> int:
+        return hc.rule_of_20()
+
+    @classmethod
+    def when(cls, held: Sequence[tuple[Metric, Limits]]) -> When:
+        return When(ruleOf20=one(held))
+
+
+@dataclass(frozen=True, slots=True)
+class Length(Metric):
+    """Cards held in one suit."""
+
+    of: str
+    key = "len"
+
+    @property
+    def suit(self) -> str:
+        return self.of
+
+    def measure(self, hc: HandClass) -> int:
+        return hc.length(self.of)
+
+    def label(self) -> str:
+        return self.of
+
+    @classmethod
+    def when(cls, held: Sequence[tuple[Metric, Limits]]) -> When:
+        return When(length=by_suit(held))
+
+
+@dataclass(frozen=True, slots=True)
+class Shortness(Metric):
+    """Cards in the shortest suit."""
+
+    key = "short"
+
+    def measure(self, hc: HandClass) -> int:
+        return hc.shortest
+
+    @classmethod
+    def when(cls, held: Sequence[tuple[Metric, Limits]]) -> When:
+        return When(shortness=one(held))
+
+
+@dataclass(frozen=True, slots=True)
+class Doubletons(Metric):
+    """How many suits are exactly two long: `balanced` allows at most one."""
+
+    key = "dbl"
+
+    def measure(self, hc: HandClass) -> int:
+        return hc.doubletons
+
+    def label(self) -> str:
+        return "doubletons"
+
+    @classmethod
+    def when(cls, held: Sequence[tuple[Metric, Limits]]) -> When:
+        return When(doubletons=one(held))
+
+
+@dataclass(frozen=True, slots=True)
+class Aces(Metric):
+    key = "aces"
+
+    def measure(self, hc: HandClass) -> int:
+        return hc.aces
+
+    @classmethod
+    def when(cls, held: Sequence[tuple[Metric, Limits]]) -> When:
+        return When(aces=one(held))
+
+
+@dataclass(frozen=True, slots=True)
+class Kings(Metric):
+    key = "kings"
+
+    def measure(self, hc: HandClass) -> int:
+        return hc.kings
+
+    @classmethod
+    def when(cls, held: Sequence[tuple[Metric, Limits]]) -> When:
+        return When(kings=one(held))
+
+
+@dataclass(frozen=True, slots=True)
+class QueensJacks(Metric):
+    """The HCP of the queens and jacks: what partnership counts read off a mask.
+    No rule writes it."""
+
+    key = "qj"
+
+    def measure(self, hc: HandClass) -> int:
+        return hc.hcp - 4 * hc.aces - 3 * hc.kings
+
+
+HCP: Metric = Hcp()
+TOTAL_POINTS: Metric = TotalPoints()
+RULE_OF_20: Metric = RuleOf20()
+SHORTNESS: Metric = Shortness()
+DOUBLETONS: Metric = Doubletons()
+ACES: Metric = Aces()
+KINGS: Metric = Kings()
+QUEENS_JACKS: Metric = QueensJacks()

@@ -7,7 +7,7 @@ import argparse
 import sys
 from pathlib import Path
 
-from bidc.core.lines import SourceError
+from bidc.core.lang.lines import SourceError
 
 from . import common
 from .build import cmd_build

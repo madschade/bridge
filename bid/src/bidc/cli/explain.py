@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from bidc.core.expand import OPPONENT, Expander
-from bidc.core.sources import read_sources
+from bidc.core.lang.sources import read_sources
 from bridgetypes.auction import parse_path
 
 from .common import BOLD, DIM, OFF, YEL, one_system

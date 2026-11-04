@@ -44,18 +44,23 @@ import collections
 import hashlib
 from dataclasses import dataclass, field, replace
 
+from bidc.core.hands.constraints.constraint import Constraint
+from bidc.core.hands.masks import bounds, hcp_ceiling_mask, min_hcp, popcount, witnesses
+from bidc.core.hands.metrics import Length
+from bidc.core.hands.models import Bounds
+from bidc.core.lang.decl import CallRule, Invocation, Program, RuleSet
+from bidc.core.lang.expr import Env, parse_constraint
+from bidc.core.lang.forces import Force
+from bidc.core.lang.introspect import match_keywords
+from bidc.core.lang.lines import Loc, SourceError
+from bidc.core.lang.roles import ROLES
+from bidc.core.lang.situation import Guard, parse_guard
 from bridgetypes.calls import PASS, Bid, Call, parse_call
 from bridgetypes.suits import Strain
 
-from . import honours
-from .constraints import Constraint
-from .decl import CallRule, Invocation, Program, RuleSet
-from .expr import Env, parse_constraint
-from .hands import Bounds, bounds, hcp_ceiling_mask, min_hcp, popcount, witnesses
-from .introspect import match_keywords
-from .lines import Loc, SourceError
-from .situation import _ROLES, Guard, Matcher, parse_guard
-from .state import Force, State, initial
+from .hands import honours
+from .matcher import Matcher
+from .state import State, initial
 
 
 def if_vocabulary() -> tuple[str, ...]:
@@ -414,7 +419,7 @@ class Expander:
         if hit is None:
             hit = []
             for guard, rs in self._guards():
-                needs_role = {_ROLES[c] for c in guard.clauses if c in _ROLES}
+                needs_role = {ROLES[c] for c in guard.clauses if c in ROLES}
                 if needs_role and needs_role != {role}:
                     continue
                 needs = [c.split()[1] for c in guard.clauses if c.startswith("asking ")]
@@ -875,10 +880,10 @@ class Expander:
         """
         if not isinstance(call, Bid) or call.strain == "N":
             return None
+        own = Length(call.strain)
         for term in promise.terms:
-            for suit, rng in term.length:
-                if suit == call.strain and (rng.min or 0) >= 4:
-                    return call.strain
+            if (rng := term.bound(own)) and (rng.min or 0) >= 4:
+                return call.strain
         return None
 
     # -- proofs -----------------------------------------------------------

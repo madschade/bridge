@@ -4,11 +4,11 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from bidc.core.decl import Program
 from bidc.core.expand import SYSTEM, Expander, Graph
-from bidc.core.lines import SourceError
+from bidc.core.lang.decl import Program
+from bidc.core.lang.lines import SourceError
+from bidc.core.lang.sources import discover_systems, read_sources
 from bidc.core.parallel import compile_parallel
-from bidc.core.sources import discover_systems, read_sources
 
 ROOT = Path(__file__).resolve().parents[3]
 #: One directory per bidding system, `systems/<id>/*.bid`, each compiled to its

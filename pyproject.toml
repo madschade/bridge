@@ -40,6 +40,8 @@ dev = [
 [tool.coverage.run]
 source_pkgs = ["bridgetypes", "bidc", "playc", "bridgesim", "score", "model", "deals"]
 branch = true
+# Tests sit next to the code; coverage measures the code they test.
+omit = ["*/tests/*", "*/conftest.py"]
 # Each package's run loads only some packages; the combined report shows the rest.
 disable_warnings = ["module-not-imported"]
 

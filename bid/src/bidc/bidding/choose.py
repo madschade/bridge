@@ -13,7 +13,7 @@ from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from typing import Any
 
-from bidc.core.hands import SUITS, HandClass
+from bidc.core.hands.models import SUITS, HandClass
 from bridgetypes.auction import parse_path
 from bridgetypes.calls import parse_call
 from bridgetypes.when import KEYS, Limits, LongerThan, When

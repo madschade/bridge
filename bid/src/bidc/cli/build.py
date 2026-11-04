@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from bidc.core.sources import discover_systems
+from bidc.core.lang.sources import discover_systems
 from bidc.export.write import write_all
 
 from .common import ROOT, build, fmt_bytes, label, report

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from bidc.conform import run_system
-from bidc.core.sources import discover_systems
+from bidc.core.lang.sources import discover_systems
 
 from .common import one_system, palette
 

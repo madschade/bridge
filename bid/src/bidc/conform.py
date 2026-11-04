@@ -56,13 +56,14 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from bidc.core import honours
 from bidc.core.expand import Expander, Graph
-from bidc.core.expr import Env, parse_constraint
-from bidc.core.hands import shape_hcp_mask, witnesses
-from bidc.core.lines import Loc, SourceError
-from bidc.core.sources import read_sources
-from bidc.core.state import Force, State, initial
+from bidc.core.hands import honours
+from bidc.core.hands.masks import shape_hcp_mask, witnesses
+from bidc.core.lang.expr import Env, parse_constraint
+from bidc.core.lang.forces import Force
+from bidc.core.lang.lines import Loc, SourceError
+from bidc.core.lang.sources import read_sources
+from bidc.core.state import State, initial
 from bridgetypes.auction import parse_path
 
 FORCES = {

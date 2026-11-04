@@ -14,8 +14,8 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from bidc.core.decl import Program
 from bidc.core.expand import Graph, OutNode
+from bidc.core.lang.decl import Program
 
 
 def graph_row(n: OutNode) -> dict:

@@ -24,36 +24,19 @@ from __future__ import annotations
 
 import hashlib
 from dataclasses import dataclass, field, replace
-from enum import StrEnum
 
+from bidc.core.hands.constraints.constraint import Constraint
+from bidc.core.hands.masks import (
+    bounds,
+    hcp_ceiling_mask,
+    honour_ceiling_mask,
+    min_hcp,
+    min_honours,
+)
+from bidc.core.lang.forces import Force
+from bidc.core.lang.roles import Role
 from bridgetypes.auction import Auction
 from bridgetypes.calls import Bid, Call, Double
-
-from .constraints import Constraint
-from .hands import SUITS, bounds, hcp_ceiling_mask, honour_ceiling_mask, min_hcp, min_honours
-
-
-class Role(StrEnum):
-    """Who the caller is in the developing auction."""
-
-    DEALER = "dealer"  # nobody has bid; we are first to speak
-    OPENER = "opener"  # we opened; this is a rebid
-    RESPONDER = "responder"  # partner opened
-    OVERCALLER = "overcaller"  # they opened; we are coming in
-    ADVANCER = "advancer"  # partner overcalled or doubled
-    OPPONENT = "opponent"  # not our side's turn
-
-
-class Force(StrEnum):
-    """The obligation partner's last call placed on us."""
-
-    NONE = "none"
-    INVITATIONAL = "invitational"
-    FORCING = "forcing"  # must bid again
-    GAME_FORCING = "game-forcing"  # must reach game
-    SIGNOFF = "signoff"  # pass unless exceptional
-    ASKING = "asking"  # a convention expects a specific answer
-
 
 #: Each distinct hand mask seen in a sharing key, by a short fingerprint. A mask
 #: is a 21,280-bit integer (2.7 KB); a key holding four of them per remembered
@@ -513,11 +496,6 @@ class State:
 
 def initial() -> State:
     return State(auction=Auction())
-
-
-def suits_other_than(*excluded: str | None) -> tuple[str, ...]:
-    ex = {e for e in excluded if e}
-    return tuple(s for s in SUITS if s not in ex)
 
 
 def replace_state(st: State, **kw) -> State:

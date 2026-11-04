@@ -26,9 +26,10 @@ import os
 from concurrent.futures import FIRST_COMPLETED, ProcessPoolExecutor, wait
 from pathlib import Path
 
-from .decl import Program
+from bidc.core.lang.decl import Program
+from bidc.core.lang.sources import read_sources
+
 from .expand import Diagnostic, Expander, Graph
-from .sources import read_sources
 
 #: Nodes a job builds before it starts delegating.
 BUDGET = 30_000
