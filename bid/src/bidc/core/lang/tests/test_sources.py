@@ -7,8 +7,11 @@ from pathlib import Path
 
 import pytest
 
+from bidc.core.lang.call_rule import CallRule
 from bidc.core.lang.decl import parse_program
-from bidc.core.lang.lines import SourceError, read_nodes
+from bidc.core.lang.errors import SourceError
+from bidc.core.lang.lines import read_nodes
+from bidc.core.lang.rule_set import RuleSet
 from bidc.core.lang.sources import read_sources
 
 OPENINGS = """\
@@ -115,19 +118,19 @@ replace open
   2C  hcp 22+
 """,
     )
-    assert program.defs["opening"] == "hcp 11+"
-    assert program.blocks["openings"].rules[0].when == "opening, S 6+"
+    assert program.defs["opening"].body == "hcp 11+"
+    assert _calls(program.blocks["openings"])[0].when == "opening, S 6+"
     assert len(program.situations) == 1
-    assert program.situations[0].rules[0].when == "hcp <=5"
+    assert [r.when for r in _calls(program.situations[0])] == ["hcp <=5"]
     assert program.root is not None
-    assert [r.pattern for r in program.root.rules] == ["2C"]
+    assert [r.pattern for r in _calls(program.root)] == ["2C"]
 
 
 def test_replace_applies_whichever_file_comes_first():
     """A system's files sort before nothing in particular: the replacement
     finds the declaration even when it is read first."""
     program = parse("replace def opening  hcp 11+\n", OPENINGS)
-    assert program.defs["opening"] == "hcp 11+"
+    assert program.defs["opening"].body == "hcp 11+"
 
 
 @pytest.mark.parametrize(
@@ -147,3 +150,7 @@ def test_replace_needs_something_to_replace(text, message):
 def test_replacing_twice_is_an_error():
     with pytest.raises(SourceError, match=r"already replaced at f1\.bid:1"):
         parse(OPENINGS, "replace def opening  hcp 11+\n", "replace def opening  hcp 10+\n")
+
+
+def _calls(rs: RuleSet) -> list[CallRule]:
+    return [r for r in rs.rules if isinstance(r, CallRule)]

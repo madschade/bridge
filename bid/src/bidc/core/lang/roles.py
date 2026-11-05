@@ -17,11 +17,5 @@ class Role(StrEnum):
     OPPONENT = "opponent"  # not our side's turn
 
 
-#: The roles a guard may name, by the word it uses.
-ROLES = {
-    "dealer": Role.DEALER,
-    "opener": Role.OPENER,
-    "responder": Role.RESPONDER,
-    "overcaller": Role.OVERCALLER,
-    "advancer": Role.ADVANCER,
-}
+#: The roles a guard may name, by the word it uses: each one's value.
+ROLES = {r.value: r for r in Role if r is not Role.OPPONENT}

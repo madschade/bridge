@@ -6,8 +6,8 @@ import hashlib
 import json
 from pathlib import Path
 
-from bidc.core.lang.decl import Program
-from bidc.core.lang.lines import SourceError
+from bidc.core.lang.errors import SourceError
+from bidc.core.lang.program import Program
 from bidc.core.lang.sources import discover_systems, read_sources
 from bidc.export.rows import FlatRows
 from bidc.export.shards import FILES as SHARD_FILES

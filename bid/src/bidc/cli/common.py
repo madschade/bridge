@@ -5,8 +5,8 @@ from __future__ import annotations
 from pathlib import Path
 
 from bidc.core.expand import SYSTEM, Expander, Graph
-from bidc.core.lang.decl import Program
-from bidc.core.lang.lines import SourceError
+from bidc.core.lang.errors import SourceError
+from bidc.core.lang.program import Program
 from bidc.core.lang.sources import discover_systems, read_sources
 from bidc.core.parallel import compile_parallel
 

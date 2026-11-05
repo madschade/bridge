@@ -13,7 +13,7 @@ from functools import cache
 from pathlib import Path
 
 from bidc.core.expand import Expander, Graph
-from bidc.core.lang.decl import Program
+from bidc.core.lang.program import Program
 from bidc.core.lang.sources import read_sources
 
 HERE = Path(__file__).resolve().parent

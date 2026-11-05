@@ -1,39 +1,33 @@
-"""Matching `on` guards against a state, with the conditions read off the
-matcher itself."""
+"""Matching `on` guards against a state, and the vocabulary of conditions a
+guard can use."""
 
 from __future__ import annotations
 
 import pytest
 
 from bidc.core.hands.constraints.constraint import Constraint
+from bidc.core.lang.errors import SourceError
 from bidc.core.lang.expr import Env, parse_constraint
-from bidc.core.lang.lines import SourceError
+from bidc.core.lang.guard import parse_guard
 from bidc.core.lang.roles import ROLES
-from bidc.core.lang.situation import parse_guard
 from bidc.core.matcher import Matcher, vocabulary
 from bidc.core.state import initial
 from bridgetypes.auction import parse_path
 from bridgetypes.calls import DOUBLE, PASS, parse_call
 
-# --- the condition vocabulary is derived, not written out ------------------
+# --- the condition vocabulary ----------------------------------------------
 
 
-def test_the_condition_vocabulary_is_read_off_the_matcher():
-    """`vocabulary()` must come from `_clause`'s own patterns.
-
-    A list written out by hand next to the match would be a second copy of the
-    vocabulary with nothing keeping it honest. Asserting against a literal list
-    here would just move that copy into the tests, so this asserts the
-    *property* instead — every condition the matcher answers is in the list.
-    """
+def test_every_word_in_the_vocabulary_is_a_condition_the_matcher_answers():
+    """`vocabulary()` is the words of the registered conditions, so each one
+    must be recognised: whether it holds in this state is beside the point, an
+    unrecognised one raises instead of answering."""
 
     vocab = vocabulary()
     assert set(ROLES) <= set(vocab)
 
     st = _state_with_a_call()
     for word in vocab:
-        # Every listed word must be *recognised* — whether it holds in this state
-        # is beside the point, an unrecognised one raises instead of answering.
         clause = f"{word} {_ARGS.get(word, '')}".strip()
         try:
             Matcher(st).match(parse_guard(clause))

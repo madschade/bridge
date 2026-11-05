@@ -17,14 +17,9 @@ class Force(StrEnum):
     ASKING = "asking"  # a convention expects a specific answer
 
 
-#: The words a rule's `forcing` line may use.
-FORCE_WORDS = {
-    "none": Force.NONE,
-    "invitational": Force.INVITATIONAL,
+#: The words a rule's `forcing` line may use: each force's value, and two
+#: short forms.
+FORCE_WORDS = {f.value: f for f in Force} | {
     "invite": Force.INVITATIONAL,
-    "forcing": Force.FORCING,
-    "game-forcing": Force.GAME_FORCING,
     "gf": Force.GAME_FORCING,
-    "signoff": Force.SIGNOFF,
-    "asking": Force.ASKING,
 }

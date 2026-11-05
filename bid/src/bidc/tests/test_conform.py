@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 
 from bidc.conform import Runner, load_cases, read_cases
-from bidc.core.lang.lines import SourceError
+from bidc.core.lang.errors import SourceError
 from bidc.core.lang.sources import read_sources
 from bidc.tests.support import MINI
 

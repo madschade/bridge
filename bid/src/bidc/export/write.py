@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from bidc.core.expand import Graph
-from bidc.core.lang.decl import Program
+from bidc.core.lang.program import Program
 
 from .db import write_db
 from .graph import write_graph

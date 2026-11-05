@@ -5,10 +5,10 @@ from __future__ import annotations
 
 import pytest
 
-from bidc.core.hands.masks import bounds
+from bidc.core.hands.masks import bounds, full_mask
 from bidc.core.hands.models import Bounds, HandClass, Spread
+from bidc.core.lang.errors import SourceError
 from bidc.core.lang.expr import Env, parse_constraint
-from bidc.core.lang.lines import SourceError
 from bridgetypes.by_suit import BySuit
 
 
@@ -76,11 +76,9 @@ def test_team_sp_reads_partner_in_the_unit_they_limited():
 
     # Promised 10-12 support points in spades, any HCP: read as support points.
     raise_ = Bounds(
-        0,
-        12,
+        Spread(0, 12, 6),
         BySuit(0, 0, 0, 3),
         BySuit(Spread(0, 30, 9), Spread(0, 30, 9), Spread(0, 30, 9), Spread(10, 12, 11)),
-        6,
     )
     env = Env(defs={}, trump="S", partner=raise_)
     assert parse_constraint("team-sp 25+", env).to_json() == {
@@ -91,11 +89,9 @@ def test_team_sp_reads_partner_in_the_unit_they_limited():
     }
     # Promised 13-15 HCP, support points spread wide by shortness: read as HCP.
     rebid = Bounds(
-        13,
-        15,
+        Spread(13, 15, 14),
         BySuit(0, 0, 0, 4),
         BySuit(*[Spread(13, 28, 16)] * 4),
-        14,
     )
     env = Env(defs={}, trump="S", partner=rebid)
     assert parse_constraint("team-sp 25+", env).to_json() == {
@@ -113,3 +109,60 @@ def test_suit_comparison_is_not_a_length_bound():
     assert cmp_.to_json() == {"longer": [{"longer": "H", "shorter": "S"}]}
     bound = parse_constraint("H>=5", Env(defs={}))
     assert bound.to_json() == {"length": {"H": {"min": 5}}}
+
+
+@pytest.mark.parametrize(
+    ("text", "key"),
+    [
+        ("hcp 12+", "hcp"),
+        ("tp 13+", "totalPoints"),
+        ("totalpoints 13+", "totalPoints"),
+        ("r20 20+", "ruleOf20"),
+        ("ruleof20 20+", "ruleOf20"),
+        ("short 2+", "shortness"),
+        ("shortness 2+", "shortness"),
+        ("doubletons <=1", "doubletons"),
+        ("aces 2", "aces"),
+        ("kings 1+", "kings"),
+        ("sp(H) 6-9", "supportPoints"),
+        ("supportpoints(H) 6-9", "supportPoints"),
+        ("top S 2+", "top"),
+        ("ak H 1+", "ak"),
+        ("side-ak(S) 0", "sideAk"),
+    ],
+)
+def test_every_metric_word_is_read_as_its_metric(text, key):
+    assert key in parse_constraint(text, Env(defs={})).to_json()
+
+
+def test_the_trump_suit_comes_from_the_rule_set_unless_written():
+    assert parse_constraint("sp 6-9", Env(defs={}, trump="S")).to_json() == {
+        "supportPoints": {"trump": "S", "min": 6, "max": 9}
+    }
+    with pytest.raises(SourceError, match="sp needs a trump suit"):
+        parse_constraint("sp 6-9", Env(defs={}))
+
+
+def test_an_unknown_word_lists_every_metric():
+    with pytest.raises(SourceError) as e:
+        parse_constraint("hcpp 12+", Env(defs={}))
+    for word in (
+        "hcp",
+        "tp",
+        "sp",
+        "r20",
+        "short",
+        "doubletons",
+        "aces",
+        "kings",
+        "top",
+        "ak",
+        "side-ak",
+    ):
+        assert word in e.value.hint
+
+
+def test_a_partnership_total_names_what_is_wrong():
+    env = Env(defs={}, partner=bounds(full_mask()))
+    with pytest.raises(SourceError, match="unknown partnership total"):
+        parse_constraint("team-hcp-low 25+", env)

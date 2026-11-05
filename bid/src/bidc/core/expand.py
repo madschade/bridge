@@ -48,25 +48,121 @@ from bidc.core.hands.constraints.constraint import Constraint
 from bidc.core.hands.masks import bounds, hcp_ceiling_mask, min_hcp, popcount, witnesses
 from bidc.core.hands.metrics import Length
 from bidc.core.hands.models import Bounds
-from bidc.core.lang.decl import CallRule, Invocation, Program, RuleSet
+from bidc.core.lang.call_rule import CallRule
+from bidc.core.lang.errors import Loc, SourceError
 from bidc.core.lang.expr import Env, parse_constraint
 from bidc.core.lang.forces import Force
-from bidc.core.lang.introspect import match_keywords
-from bidc.core.lang.lines import Loc, SourceError
+from bidc.core.lang.guard import Guard, parse_guard
+from bidc.core.lang.invocation import Invocation
+from bidc.core.lang.program import Program
 from bidc.core.lang.roles import ROLES
-from bidc.core.lang.situation import Guard, parse_guard
+from bidc.core.lang.rule_set import RuleSet
 from bridgetypes.calls import PASS, Bid, Call, parse_call
 from bridgetypes.deck import DECK_HCP
 from bridgetypes.suits import Strain
 
+from .conditions import Conditions, Slot, compare
 from .hands import honours
 from .matcher import Matcher
 from .state import State, initial
 
+#: Every condition a rule's `if` can test, besides comparing two words.
+RULE_IF = Conditions()
+
+
+@RULE_IF("contested")
+def _contested(st: State) -> bool:
+    return st.contested
+
+
+@RULE_IF("uncontested")
+def _uncontested(st: State) -> bool:
+    return not st.contested
+
+
+# The other side has made no *bid* (a double is allowed): bids keep their
+# meanings over a double, so rules split on this, not on `contested`.
+@RULE_IF("no-intervening-bid")
+def _no_intervening_bid(st: State) -> bool:
+    return not st.auction.bids_by(side=st.side.other)
+
+
+@RULE_IF("intervening-bid")
+def _intervening_bid(st: State) -> bool:
+    return bool(st.auction.bids_by(side=st.side.other))
+
+
+@RULE_IF("fit")
+def _fit(st: State) -> bool:
+    return st.has_fit
+
+
+@RULE_IF("fit", Slot.WORD)
+def _fit_in(st: State, suit: str) -> bool:
+    return st.agreed_trump == suit.upper()
+
+
+@RULE_IF("forcing")
+def _forcing(st: State) -> bool:
+    return st.force in (Force.FORCING, Force.GAME_FORCING)
+
+
+@RULE_IF("asking")
+def _asking(st: State) -> bool:
+    return st.asking is not None
+
+
+@RULE_IF("asking", Slot.WORD)
+def _asking_named(st: State, name: str) -> bool:
+    return st.asking == name
+
+
+@RULE_IF("flag", Slot.WORD)
+def _flag(st: State, name: str) -> bool:
+    return name in st.flags
+
+
+@RULE_IF("level", Slot.COUNT)
+def _level(st: State, count: str) -> bool:
+    return compare(st.standing_level, count)
+
+
+@RULE_IF("level", Slot.WORD, Slot.WORD)
+def _level_spaced(st: State, op: str, n: str) -> bool:
+    return compare(st.standing_level, op + n)
+
+
+# The width of partner's shown range: narrow after a limit bid.
+@RULE_IF("partner-range", Slot.COUNT)
+def _partner_range(st: State, count: str) -> bool:
+    return compare(st.partner_range, count)
+
+
+@RULE_IF("depth", Slot.COUNT)
+def _depth(st: State, count: str) -> bool:
+    return compare(st.depth, count)
+
+
+# How many suits the other side has naturally shown.
+@RULE_IF("their-suits", Slot.COUNT)
+def _their_suits(st: State, count: str) -> bool:
+    return compare(len(st.suits.of(st.side.other)), count)
+
+
+# Whether the other side has naturally shown this suit.
+@RULE_IF("they-showed", Slot.WORD)
+def _they_showed(st: State, suit: str) -> bool:
+    return suit.upper() in st.suits.of(st.side.other)
+
+
+@RULE_IF("role", Slot.WORD)
+def _role(st: State, name: str) -> bool:
+    return st.role.value == name
+
 
 def if_vocabulary() -> tuple[str, ...]:
-    """Every condition a rule's `if` accepts, read off `_clause_value`."""
-    return match_keywords(__file__, "_clause_value")
+    """Every condition a rule's `if` can test by name."""
+    return RULE_IF.vocabulary()
 
 
 ERROR, WARN, INFO = "error", "warning", "info"
@@ -246,19 +342,18 @@ class Expander:
         pending = dict(self.p.defs)
         while pending:
             progressed = False
-            for name, src in list(pending.items()):
-                env = Env(defs=out)
+            for name, d in list(pending.items()):
                 try:
-                    out[name] = parse_constraint(src, env, self.p.def_locs.get(name))
+                    out[name] = parse_constraint(d.body, Env(defs=out), d.loc)
                 except SourceError:
                     continue
                 del pending[name]
                 progressed = True
             if not progressed:
                 # Re-parse one to surface the real error (unknown name or cycle).
-                name, src = next(iter(pending.items()))
-                parse_constraint(src, Env(defs=out), self.p.def_locs.get(name))
-                raise SourceError(self.p.def_locs.get(name), f"`def` cycle involving {name!r}")
+                name, d = next(iter(pending.items()))
+                parse_constraint(d.body, Env(defs=out), d.loc)
+                raise SourceError(d.loc, f"`def` cycle involving {name!r}")
         return out
 
     def _constraint(
@@ -493,16 +588,16 @@ class Expander:
         """
         out: list[CallRule] = []
         for r in rs.rules:
-            if r.pattern != "__use__":
+            if isinstance(r, CallRule):
                 out.append(self._contextualise(r, rs.trump, ""))
                 continue
-            for inv in r.use:
-                if inv.name in seen:
-                    self.error(f"`use` cycle: {' -> '.join((*seen, inv.name))}", inv.loc)
-                    continue
-                sub = self._resolve(inv)
-                for child in self._splice(sub, (*seen, inv.name)):
-                    out.append(self._contextualise(child, sub.trump or rs.trump, sub.domain))
+            inv = r.invocation
+            if inv.name in seen:
+                self.error(f"`use` cycle: {' -> '.join((*seen, inv.name))}", inv.loc)
+                continue
+            sub = self._resolve(inv)
+            for child in self._splice(sub, (*seen, inv.name)):
+                out.append(self._contextualise(child, sub.trump or rs.trump, sub.domain))
         return out
 
     @staticmethod
@@ -1098,47 +1193,12 @@ class Expander:
         return (not value) if neg else value
 
     def _clause_value(self, c: str, st: State) -> bool:
-        match c.split():
-            case ["contested"]:
-                return st.contested
-            case ["uncontested"]:
-                return not st.contested
-            # The other side has made no *bid* (a double is allowed): bids keep
-            # their meanings over a double, so rules split on this, not on
-            # `contested`.
-            case ["no-intervening-bid"]:
-                return not st.auction.bids_by(side=st.side.other)
-            case ["intervening-bid"]:
-                return bool(st.auction.bids_by(side=st.side.other))
-            case ["fit"]:
-                return st.has_fit
-            case ["fit", suit]:
-                return st.agreed_trump == suit.upper()
-            case ["forcing"]:
-                return st.force in (Force.FORCING, Force.GAME_FORCING)
-            case ["asking"]:
-                return st.asking is not None
-            case ["asking", name]:
-                return st.asking == name
-            case ["flag", name]:
-                return name in st.flags
-            case ["level", spec]:
-                return self._cmp(st.standing_level, spec)
-            case ["level", op, num]:
-                return self._cmp(st.standing_level, op + num)
-            # The width of partner's shown range: narrow after a limit bid.
-            case ["partner-range", spec]:
-                return self._cmp(st.partner_range, spec)
-            case ["depth", spec]:
-                return self._cmp(st.depth, spec)
-            # How many suits the other side has naturally shown.
-            case ["their-suits", spec]:
-                return self._cmp(len(st.suits.of(st.side.other)), spec)
-            # Whether the other side has naturally shown this suit.
-            case ["they-showed", suit]:
-                return suit.upper() in st.suits.of(st.side.other)
-            case ["role", name]:
-                return st.role.value == name
+        words = c.split()
+        found = RULE_IF.find(words, None)
+        if found is not None:
+            condition, args = found
+            return condition.test(st, *args)
+        match words:
             case [a, "==", b]:
                 return a.upper() == b.upper()
             case [a, "!=", b]:
@@ -1149,32 +1209,16 @@ class Expander:
             case [a, ("<" | ">" | "<=" | ">=") as op, b] if (
                 a.upper() in Strain and b.upper() in Strain
             ):
-                return self._cmp(Strain(a.upper()).order, op + str(Strain(b.upper()).order))
-            case _:
-                self.warn(
-                    f"unknown guard {c!r} — treated as false",
-                    None,
-                    st.auction.path,
-                    f"guards: {', '.join(if_vocabulary())}, or the forms A == B, "
-                    f"A != B and, comparing suit rank, A < B / A > B / A <= B / A >= B "
-                    f"(and each may be negated with ! or `not`)",
-                )
-                return False
-
-    @staticmethod
-    def _cmp(value: int, spec: str) -> bool:
-        spec = spec.strip()
-        for op in ("<=", ">=", "==", "<", ">"):
-            if spec.startswith(op):
-                n = int(spec[len(op) :])
-                return {
-                    "<=": value <= n,
-                    ">=": value >= n,
-                    "==": value == n,
-                    "<": value < n,
-                    ">": value > n,
-                }[op]
-        return value == int(spec)
+                return compare(Strain(a.upper()).order, op + str(Strain(b.upper()).order))
+        self.warn(
+            f"unknown guard {c!r} — treated as false",
+            None,
+            st.auction.path,
+            f"guards: {', '.join(if_vocabulary())}, or the forms A == B, "
+            f"A != B and, comparing suit rank, A < B / A > B / A <= B / A >= B "
+            f"(and each may be negated with ! or `not`)",
+        )
+        return False
 
 
 def compile_program(program: Program) -> Graph:

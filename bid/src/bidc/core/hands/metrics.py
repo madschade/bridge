@@ -15,6 +15,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass
+from enum import Enum, auto
 from itertools import count
 from typing import ClassVar
 
@@ -25,6 +26,18 @@ from bridgetypes.when import Limits, TrumpLimits, When
 from .models import HandClass
 
 _DEFINED = count()
+_BY_WORD: dict[str, type[Metric]] = {}
+
+
+class Argument(Enum):
+    """What follows a metric's word in a rule, before its range."""
+
+    #: Nothing: `hcp 12+`.
+    NONE = auto()
+    #: A suit: `top S 2+`.
+    SUIT = auto()
+    #: A trump suit, in brackets or else the rule set's: `sp(H) 6-9`, `sp 6-9`.
+    TRUMP = auto()
 
 
 @dataclass(frozen=True, slots=True)
@@ -36,11 +49,24 @@ class Metric:
     key: ClassVar[str]
     #: Where it falls among the metrics: the order the classes are defined in.
     order: ClassVar[int]
+    #: The words a rule writes it with. A suit's length is written with the
+    #: suit's letter instead, `H 5+`, so `Length` has none.
+    words: ClassVar[tuple[str, ...]] = ()
+    argument: ClassVar[Argument] = Argument.NONE
 
     def __init_subclass__(cls) -> None:
         # Increasing, which is all the order needs: `slots=True` makes each
-        # class twice, so a class takes two numbers.
+        # class twice, so a class takes two numbers. The second of the two is
+        # the class that is kept, and the one each word is left naming.
         cls.order = next(_DEFINED)
+        for word in cls.__dict__.get("words", ()):
+            _BY_WORD[word] = cls
+
+    @classmethod
+    def named(cls, suit: str | None) -> Metric:
+        """The metric a rule names with one of this class's words: in `suit`,
+        for a metric counted in a suit."""
+        return cls()
 
     @property
     def suit(self) -> str | None:
@@ -94,6 +120,7 @@ def by_suit(held: Sequence[tuple[Metric, Limits]]) -> dict[str, Limits]:
 @dataclass(frozen=True, slots=True)
 class Hcp(Metric):
     key = "hcp"
+    words = ("hcp",)
 
     def measure(self, hc: HandClass) -> int:
         return hc.hcp
@@ -108,6 +135,7 @@ class TotalPoints(Metric):
     """HCP plus a point for each card past four in a suit."""
 
     key = "tp"
+    words = ("tp", "totalpoints")
 
     def measure(self, hc: HandClass) -> int:
         return hc.total_points()
@@ -123,6 +151,13 @@ class SupportPoints(Metric):
 
     trump: str
     key = "sp"
+    words = ("sp", "supportpoints")
+    argument = Argument.TRUMP
+
+    @classmethod
+    def named(cls, suit: str | None) -> Metric:
+        assert suit is not None
+        return cls(suit)
 
     @property
     def suit(self) -> str:
@@ -144,6 +179,7 @@ class RuleOf20(Metric):
     """HCP plus the lengths of the two longest suits."""
 
     key = "r20"
+    words = ("r20", "ruleof20")
 
     def measure(self, hc: HandClass) -> int:
         return hc.rule_of_20()
@@ -180,6 +216,7 @@ class Shortness(Metric):
     """Cards in the shortest suit."""
 
     key = "short"
+    words = ("short", "shortness")
 
     def measure(self, hc: HandClass) -> int:
         return hc.shortest
@@ -194,6 +231,7 @@ class Doubletons(Metric):
     """How many suits are exactly two long: `balanced` allows at most one."""
 
     key = "dbl"
+    words = ("doubletons",)
 
     def measure(self, hc: HandClass) -> int:
         return hc.doubletons
@@ -209,6 +247,7 @@ class Doubletons(Metric):
 @dataclass(frozen=True, slots=True)
 class Aces(Metric):
     key = "aces"
+    words = ("aces",)
 
     def measure(self, hc: HandClass) -> int:
         return hc.aces
@@ -221,6 +260,7 @@ class Aces(Metric):
 @dataclass(frozen=True, slots=True)
 class Kings(Metric):
     key = "kings"
+    words = ("kings",)
 
     def measure(self, hc: HandClass) -> int:
         return hc.kings
@@ -249,3 +289,13 @@ DOUBLETONS: Metric = Doubletons()
 ACES: Metric = Aces()
 KINGS: Metric = Kings()
 QUEENS_JACKS: Metric = QueensJacks()
+
+
+def metric_named(word: str) -> type[Metric] | None:
+    """The metric a rule writes with `word`, if any."""
+    return _BY_WORD.get(word)
+
+
+def metric_words() -> tuple[str, ...]:
+    """Every word a rule can write a metric with, for a hint."""
+    return tuple(_BY_WORD)

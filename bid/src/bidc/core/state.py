@@ -214,7 +214,7 @@ class State:
         support points, not HCP: its HCP range is wide but it is still a limit
         bid, so the narrower of the two counts."""
         b = bounds(self.partners.mask())
-        width = b.max_hcp - b.min_hcp
+        width = b.hcp.hi - b.hcp.lo
         if self.agreed_trump:
             sp = b.sp.of(self.agreed_trump)
             width = min(width, sp.hi - sp.lo)
@@ -312,7 +312,7 @@ class State:
         if (
             force is Force.INVITATIONAL
             and isinstance(call, Bid)
-            and call.level == _GAME_LEVEL[call.strain]
+            and call.level == call.strain.game_level
         ):
             # A jump that an intervening bid has pushed onto game itself invites
             # nothing: it is the game. (Above game — a five-level slam try in a
@@ -501,9 +501,5 @@ def replace_state(st: State, **kw) -> State:
     return replace(st, **kw)
 
 
-#: The lowest game level in each strain.
-_GAME_LEVEL = {"N": 3, "H": 4, "S": 4, "C": 5, "D": 5}
-
-
 def _reaches_game(call: Call) -> bool:
-    return isinstance(call, Bid) and call.level >= _GAME_LEVEL[call.strain]
+    return isinstance(call, Bid) and call.level >= call.strain.game_level

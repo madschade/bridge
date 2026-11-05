@@ -28,6 +28,14 @@ class Suit(Letter):
         return _SUIT_ORDER[self]
 
     @property
+    def is_major(self) -> bool:
+        return self in (Suit.HEARTS, Suit.SPADES)
+
+    @property
+    def is_minor(self) -> bool:
+        return not self.is_major
+
+    @property
     def symbol(self) -> str:
         """`♠`."""
         return _SYMBOL[self]
@@ -61,6 +69,14 @@ class Strain(Letter):
     def symbol(self) -> str:
         """`♠`, or `NT` for notrump: how a bid is displayed after its level."""
         return "NT" if self is Strain.NOTRUMP else Suit(self.value).symbol
+
+    @property
+    def game_level(self) -> int:
+        """The lowest level that scores a game: 3 in notrump, 4 in a major, 5 in
+        a minor."""
+        if self is Strain.NOTRUMP:
+            return 3
+        return 4 if Suit(self.value).is_major else 5
 
     @property
     def suit(self) -> Suit | None:

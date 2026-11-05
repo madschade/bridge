@@ -105,15 +105,14 @@ class Bounds:
     range in each suit, and the shortest each suit can be. Read off a mask, so it
     is exact for that mask."""
 
-    min_hcp: int
-    max_hcp: int
+    #: The HCP the hands hold. The median is over the hand classes in the mask:
+    #: the middle of the range, robust to a few outlying shapes that stretch its
+    #: ends.
+    hcp: Spread
     #: The fewest cards each suit holds.
     min_length: BySuit[int]
     #: The support points the hands hold with each suit as trump.
     sp: BySuit[Spread]
-    #: The median HCP over the hand classes in the mask: the middle of the
-    #: range, robust to a few outlying shapes that stretch its ends.
-    mid_hcp: int = 0
     #: Every number of aces, and of kings, some hand in the mask holds. Sets, not
     #: ranges: a Blackwood answer of "none or all four" holds 0 or 4, never 2.
     aces: tuple[int, ...] = tuple(range(PER_RANK + 1))

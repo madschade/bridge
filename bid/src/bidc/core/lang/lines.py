@@ -15,28 +15,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from pathlib import Path
 
-
-@dataclass(frozen=True, slots=True)
-class Loc:
-    file: str
-    line: int
-
-    def __str__(self) -> str:
-        return f"{self.file}:{self.line}"
-
-
-class SourceError(Exception):
-    """A diagnostic with a source location."""
-
-    def __init__(self, loc: Loc | None, message: str, hint: str = "") -> None:
-        self.loc = loc
-        self.message = message
-        self.hint = hint
-        super().__init__(f"{loc}: {message}" if loc else message)
-
-    def render(self) -> str:
-        head = f"{self.loc}: error: {self.message}" if self.loc else f"error: {self.message}"
-        return f"{head}\n  hint: {self.hint}" if self.hint else head
+from .attributes import PROSE_WORDS
+from .errors import Loc, SourceError
 
 
 @dataclass(slots=True)
@@ -76,12 +56,6 @@ def strip_comment(line: str) -> str:
             break
         out.append(ch)
     return "".join(out).rstrip()
-
-
-#: Attributes whose value is free prose, so a deeper line that follows one may
-#: be a continuation of it. This is the only place wrapping is allowed, which
-#: keeps the indentation structure unambiguous everywhere else.
-PROSE_KEYWORDS = frozenset({"why", "shows", "denies", "summary", "instruction", "name", "note"})
 
 
 def read_nodes(text: str, filename: str) -> list[Node]:
@@ -137,7 +111,7 @@ def _is_continuation(last: Node, content: str) -> bool:
     wrapped one fails loudly with "unknown attribute" rather than quietly losing
     half a sentence.
     """
-    return last.text.split(maxsplit=1)[0] in PROSE_KEYWORDS
+    return last.text.split(maxsplit=1)[0] in PROSE_WORDS
 
 
 def read_file(path: Path, root: Path | None = None) -> list[Node]:

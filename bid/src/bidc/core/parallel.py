@@ -26,7 +26,7 @@ import os
 from concurrent.futures import FIRST_COMPLETED, ProcessPoolExecutor, wait
 from pathlib import Path
 
-from bidc.core.lang.decl import Program
+from bidc.core.lang.program import Program
 from bidc.core.lang.sources import read_sources
 
 from .expand import Diagnostic, Expander, Graph

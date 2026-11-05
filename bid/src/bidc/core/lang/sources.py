@@ -4,8 +4,10 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from .decl import Program, parse_program
-from .lines import Node, SourceError, read_file
+from .decl import parse_program
+from .errors import SourceError
+from .lines import Node, read_file
+from .program import Program
 
 
 def discover_systems(src: Path) -> list[Path]:

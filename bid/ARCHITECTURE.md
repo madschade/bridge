@@ -35,7 +35,7 @@ subcommand.
 | ----------------- | ----------------------------------------------------------------------------------------- |
 | `core/lang/`      | Reads `.bid` text: lines and locations, declarations, constraints, `on` guards. Knows nothing about compiling. |
 | `core/hands/`     | Hands and sets of hands: hand classes, the universe of them, metrics, constraints and their masks. Knows nothing about auctions. |
-| `core/`           | Compiling: the auction state (`state.py`), matching guards to it (`matcher.py`), the walk (`expand.py`), and splitting the walk across processes (`parallel.py`). |
+| `core/`           | Compiling: the auction state (`state.py`), the conditions a guard can test (`conditions.py`), matching guards to the state (`matcher.py`), the walk (`expand.py`), and splitting the walk across processes (`parallel.py`). |
 | `export/`         | Writing a `Graph` out in each format.                                                     |
 | `bidding/`        | Bidding a hand from an export.                                                            |
 | `cli/`            | The command line.                                                                         |
@@ -48,20 +48,44 @@ the `mini` fixture system they compile.
 ## Words
 
 **System.** A directory under `systems/`: its `.bid` files and the modules
-under `conventions/` they import. `lang` reads one into a `Program`.
+under `conventions/` they import. `lang` reads one into a `Program`
+(`lang/program.py`).
+
+**Declaration.** A line at the left margin of a `.bid` file and what is
+indented beneath it: `system`, `import`, `def`, `block`, `ladder`, `open`, `on`,
+or `replace` wrapped round one of these to swap an imported one. `lang/decl.py`
+reads each into the `Program`.
+
+**`def`.** A named constraint, `def balanced  short 2+, …`, used by name in
+other constraints.
 
 **Rule.** One call and what the system says about it: the hands it needs (its
 constraint, written after the call), what it shows, why, and its priority.
-`CallRule` in `lang/decl.py`.
+`CallRule` in `lang/call_rule.py`.
+
+**Attribute.** What a rule says besides its call and constraint: `shows`,
+`why`, `priority`, `forcing`, `if`, …, inline after the constraint or on the
+lines beneath. Each is defined once in `lang/attributes.py`. A prose attribute
+(`shows`, `why`) takes the rest of its line, and only it may wrap.
 
 **Rule set.** A named group of rules: a `block` (fixed), a `ladder`
-(parameterised, such as `raise(T)`), or an `on` set. `RuleSet` in
-`lang/decl.py`.
+(parameterised, such as `raise(T)`), the openings (`open`), or an `on` set.
+`RuleSet` in `lang/rule_set.py`. A `use` line in one brings in another's rules,
+its parameters bound: `use raise(T=H)`.
 
 **Situation.** An `on` set's guard, such as `responder, partner-opened 1NT,
 uncontested`. At each position the compiler matches every guard against the
 state (`matcher.py`) and uses the most specific one that holds. A `fallback`
 situation applies only where no other does.
+
+**Condition.** One clause of a guard: `partner-opened 1-major as M`. Each is
+defined once, by its words and the test that answers it (`conditions.py`): the
+`on` conditions in `matcher.py`, the ones a rule's `if` can test in
+`expand.py`. A condition can bind a variable (`as M`) that the set's rules then
+use as `{M}`.
+
+**Call class.** A kind of bid a condition names: `1-major`, `weak-two`,
+`notrump` (`lang/call_classes.py`).
 
 **Position.** A point in an auction, as a rule sees it: the `State` in
 `state.py`. Who is to call, what each seat has shown, the standing contract,

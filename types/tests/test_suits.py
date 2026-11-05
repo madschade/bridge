@@ -27,3 +27,12 @@ def test_names_and_symbols():
 def test_suits_and_strains_convert():
     assert all(s.strain.suit is s for s in Suit)
     assert Strain.NOTRUMP.suit is None
+
+
+def test_majors_and_minors():
+    assert [s for s in Suit if s.is_major] == [Suit.HEARTS, Suit.SPADES]
+    assert [s for s in Suit if s.is_minor] == [Suit.CLUBS, Suit.DIAMONDS]
+
+
+def test_game_is_three_notrump_four_of_a_major_five_of_a_minor():
+    assert {s: s.game_level for s in Strain} == {"C": 5, "D": 5, "H": 4, "S": 4, "N": 3}

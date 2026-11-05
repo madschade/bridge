@@ -14,8 +14,10 @@ from __future__ import annotations
 import pytest
 
 from bidc.core.expand import Expander, compile_program, if_vocabulary
-from bidc.core.lang.decl import CallRule, parse_program
-from bidc.core.lang.lines import Loc, SourceError, read_nodes
+from bidc.core.lang.call_rule import CallRule
+from bidc.core.lang.decl import parse_program
+from bidc.core.lang.errors import Loc, SourceError
+from bidc.core.lang.lines import read_nodes
 from bidc.core.state import State
 from bidc.export.rows import emit_flat
 from bridgetypes.auction import Auction, parse_path
@@ -573,10 +575,8 @@ def test_an_unknown_strain_after_a_caret_is_an_error():
     assert any("not a strain" in d.message for d in ex.graph.errors)
 
 
-def test_the_if_guard_vocabulary_is_also_read_off_its_matcher():
-    """Same property as the `on` conditions: `expand._clause_value` answers a
-    fixed vocabulary, and the diagnostic naming it must be derived from the match
-    rather than typed out beside it."""
+def test_the_if_guard_vocabulary_is_its_registered_conditions():
+    """The words an `if` can test by name are the conditions registered for it."""
 
     vocab = if_vocabulary()
     assert {"contested", "fit", "level", "depth", "role", "flag"} <= set(vocab)

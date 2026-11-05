@@ -6,7 +6,7 @@ import json
 import shutil
 from pathlib import Path
 
-from bidc.core.lang.lines import SourceError
+from bidc.core.lang.errors import SourceError
 
 from .common import ROOT
 

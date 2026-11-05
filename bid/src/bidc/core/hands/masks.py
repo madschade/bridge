@@ -260,11 +260,9 @@ def bounds(mask: int) -> Bounds:
     aces = tuple(n for n in range(PER_RANK + 1) if mask & ace_value_mask(n))
     kings = tuple(n for n in range(PER_RANK + 1) if mask & king_value_mask(n))
     return Bounds(
-        present[0],
-        present[-1],
+        Spread(present[0], present[-1], _median(hcp_counts)),
         lengths,
         BySuit.each(spread),
-        _median(hcp_counts),
         aces,
         kings,
         _qj_floors(mask),
