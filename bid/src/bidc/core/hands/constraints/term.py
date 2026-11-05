@@ -7,7 +7,7 @@ from dataclasses import dataclass, replace
 from functools import cache
 from itertools import groupby
 
-from bidc.core.hands.honours import Placed
+from bidc.core.hands.honours import Placed, Placement
 from bidc.core.hands.masks import full_mask, metric_mask
 from bidc.core.hands.metrics import Metric
 from bidc.core.hands.models import HandClass
@@ -60,12 +60,18 @@ class Term:
 
     # -- evaluation --
 
-    def holds(self, hc: HandClass) -> bool:
-        """Over the coarse universe: where honours are is not a fact of a hand
-        class, and `notes` are text for people."""
-        return all(b.range.contains(b.metric.measure(hc)) for b in self.coarse().bounds) and all(
-            lg.holds(hc) for lg in self.longer
-        )
+    def holds(self, hc: HandClass, placement: Placement | None = None) -> bool:
+        """Does a hand of class `hc` meet every bound? Where its honours are is
+        not a fact of a hand class, so a bound on that is met only by a real
+        hand's `placement`, and is left out without one. `notes` are text for
+        people."""
+        for b in self.bounds:
+            if isinstance(b.metric, Placed):
+                if placement is not None and not b.range.contains(b.metric.count(placement)):
+                    return False
+            elif not b.range.contains(b.metric.measure(hc)):
+                return False
+        return all(lg.holds(hc) for lg in self.longer)
 
     def mask(self) -> int:
         """The hand classes it holds for, exactly as `holds`: the intersection of

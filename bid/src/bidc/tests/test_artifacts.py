@@ -18,7 +18,8 @@ import sqlite3
 import pytest
 
 from bidc.cli.stats import path_totals
-from bidc.core.expand import OPPONENT, Expander, compile_program
+from bidc.core.expand import Expander, compile_program
+from bidc.core.graph import Speaker
 from bidc.core.hands.constraints.bound import Bound
 from bidc.core.hands.constraints.constraint import Constraint, bounding
 from bidc.core.hands.constraints.range import Range
@@ -27,9 +28,10 @@ from bidc.core.lang.sources import read_sources
 from bidc.core.parallel import compile_parallel
 from bidc.export.db import write_db
 from bidc.export.graph import emit_graph
-from bidc.export.rows import emit_flat, parent_of, write_json_lines
+from bidc.export.rows import FlatRows, emit_flat, parent_of, write_json_lines
 from bidc.export.write import write_all
 from bidc.tests.support import MINI
+from bridgetypes.artifacts import Graph, Row
 from bridgetypes.auction import Auction, parse_path
 from bridgetypes.calls import parse_call
 
@@ -73,20 +75,20 @@ WHEN_KEYS = {
 
 
 @pytest.fixture(scope="session")
-def rows(compiled) -> list[dict]:
+def rows(compiled) -> list[Row]:
     out, truncated = emit_flat(compiled)
     assert truncated is None, "the fixture system should not hit the expansion cap"
     return out
 
 
 @pytest.fixture(scope="session")
-def app_rows(rows) -> list[dict]:
+def app_rows(rows) -> list[Row]:
     """The rows a consumer reads: `bids.json`, with nothing added or withheld."""
     return rows
 
 
 @pytest.fixture(scope="session")
-def dag(compiled, program) -> dict:
+def dag(compiled, program) -> Graph:
     return emit_graph(compiled, program)
 
 
@@ -288,7 +290,7 @@ def test_seat_is_derivable_so_it_is_not_stored(rows, compiled):
         node = by_path.get(r["path"])
         if node is None:
             continue  # a shared node compiled under a different sample path
-        assert (node.kind == OPPONENT) == (r["path"].count("/") % 2 == 1)
+        assert (node.kind is Speaker.OPPONENT) == (r["path"].count("/") % 2 == 1)
 
 
 def test_no_row_promises_something_unsatisfiable(rows):
@@ -394,9 +396,9 @@ def test_sharing_actually_happens(compiled, rows):
 
 
 @pytest.fixture(scope="session")
-def db_path(tmp_path_factory, rows):
+def db_path(tmp_path_factory, compiled):
     path = tmp_path_factory.mktemp("db") / "bids.db"
-    write_db(path, rows)
+    write_db(path, FlatRows(compiled))
     return path
 
 
@@ -490,11 +492,11 @@ def test_the_db_has_no_column_the_json_lacks(db_path):
     assert columns == derived | mirrored
 
 
-def test_rebuilding_the_db_clears_the_previous_one(tmp_path, rows):
+def test_rebuilding_the_db_clears_the_previous_one(tmp_path, compiled):
     """A stale row surviving a rebuild would be invisible and wrong."""
     path = tmp_path / "bids.db"
-    write_db(path, rows)
-    _, second = write_db(path, rows[:10])
+    write_db(path, FlatRows(compiled))
+    _, second = write_db(path, list(FlatRows(compiled))[:10])
     assert second == 10
 
 
@@ -510,11 +512,11 @@ def test_compilation_is_deterministic(tmp_path, program):
     assert json.dumps(first, sort_keys=True) == json.dumps(second, sort_keys=True)
 
 
-def test_the_flat_file_is_one_row_per_line(tmp_path, rows):
+def test_the_flat_file_is_one_row_per_line(tmp_path, compiled, rows):
     """The output is kept line-diffable in git and greppable from the shell;
     both depend on exactly one JSON object per line."""
     path = tmp_path / "bids.json"
-    write_json_lines(path, rows)
+    write_json_lines(path, FlatRows(compiled))
     lines = path.read_text().splitlines()
     assert lines[0] == "[", lines[0]
     assert lines[-1] == "]", lines[-1]
@@ -544,10 +546,10 @@ def test_the_completeness_figures_agree_with_the_flat_expansion(compiled, rows):
     finished = [p for p in leaves if parse_path(p).finished or parse_path(p).only_passes]
 
     t = path_totals(compiled)
-    assert t["positions"] == len(rows)
-    assert t["paths"] == len(leaves)
-    assert t["finished"] == len(finished)
-    assert t["gaps"] == len(leaves) - len(finished)
+    assert t.positions == len(rows)
+    assert t.paths == len(leaves)
+    assert t.finished == len(finished)
+    assert t.gaps == len(leaves) - len(finished)
 
 
 def test_a_shared_leaf_is_finished_on_every_path_that_reaches_it(compiled):
@@ -588,12 +590,14 @@ def test_parallel_compilation_emits_the_same_auctions_as_one_process():
     serial = Expander(program)
     serial.run()
     program, _ = read_sources(MINI)
-    parallel = compile_parallel(MINI, program, jobs=2)
+    parallel = compile_parallel(MINI, program, jobs=2).expander
 
     a, _ = emit_flat(serial.graph)
     b, _ = emit_flat(parallel.graph)
     assert a == b
-    assert sorted(serial.gap_positions) == sorted(parallel.gap_positions)
+    assert sorted(g.position for g in serial.records.gaps) == sorted(
+        g.position for g in parallel.records.gaps
+    )
     assert [d.message for d in serial.graph.errors] == [d.message for d in parallel.graph.errors]
 
 
@@ -605,14 +609,17 @@ def test_parallel_with_delegation_matches_serial():
     serial = Expander(program)
     serial.run()
     program, _ = read_sources(MINI)
-    parallel = compile_parallel(MINI, program, jobs=2, budget=3)
+    run = compile_parallel(MINI, program, jobs=2, budget=3)
+    parallel = run.expander
 
-    assert parallel.jobs_run > len(serial.graph.roots)
-    assert parallel.merge_conflicts == 0
+    assert run.jobs_run > len(serial.graph.roots)
+    assert run.merge_conflicts == 0
     assert set(parallel.graph.nodes) == set(serial.graph.nodes)
     for i, node in serial.graph.nodes.items():
         assert parallel.graph.nodes[i].children == node.children
-    assert sorted(serial.gap_positions) == sorted(parallel.gap_positions)
+    assert sorted(g.position for g in serial.records.gaps) == sorted(
+        g.position for g in parallel.records.gaps
+    )
 
 
 def test_streamed_artifacts_match_the_in_memory_documents(compiled, program, rows, tmp_path):

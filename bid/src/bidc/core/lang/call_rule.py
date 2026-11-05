@@ -5,8 +5,10 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field, replace
 
-from .errors import Loc
+from .call_pattern import CallPattern, parse_call_pattern
+from .errors import Loc, SourceError
 from .forces import Force
+from .guard import Clause, parse_if
 from .invocation import Invocation
 from .subst import subst
 
@@ -34,11 +36,33 @@ class CallRule:
     asking: str = ""
     agree: str = ""  # suit this call agrees as trump
     sets: set[str] = field(default_factory=set)
-    #: Assert this rule's constraint is *exactly* the complement of its
-    #: siblings. The catch-all in a rule set (usually `pass`) is where a
-    #: totality proof would otherwise go vacuous, so this is the obligation
-    #: that carries real weight there.
+    #: The trump suit `sp` and the like read: the enclosing ladder's, once the
+    #: rule is spliced into a rule set.
+    trump: str = ""
+    #: An `else` rule: its constraint must be exactly the hands its siblings
+    #: leave. With no constraint of its own, it takes those hands.
     is_else: bool = False
+
+    def call_pattern(self) -> CallPattern:
+        """The call, read from `pattern`. Bound rules only."""
+        return parse_call_pattern(self.pattern, self.loc)
+
+    def priority_value(self) -> int:
+        """The priority, read from `priority`: 0 if none. Bound rules only."""
+        if not self.priority:
+            return 0
+        try:
+            return int(self.priority)
+        except ValueError:
+            raise SourceError(
+                self.loc,
+                f"priority {self.priority!r} is not a number",
+                "priority takes an integer, or a {param} bound to one",
+            ) from None
+
+    def conditions(self) -> tuple[Clause, ...]:
+        """The `if` clauses. Bound rules only."""
+        return parse_if(self.guard)
 
     def substitute(self, b: dict[str, str]) -> CallRule:
         """Every text of the rule, with the bindings filled in."""

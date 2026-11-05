@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+from dataclasses import asdict, dataclass
 from pathlib import Path
 
 from bidc.core.lang.errors import SourceError
@@ -13,6 +14,7 @@ from bidc.export.rows import FlatRows
 from bidc.export.shards import FILES as SHARD_FILES
 from bidc.export.shards import write_shards
 from bidc.export.write import write_all
+from bridgetypes.artifacts import SystemHeader
 
 from .common import build, fmt_bytes, label, one_system, report
 
@@ -55,18 +57,19 @@ def cmd_export(args) -> int:
     systems = discover_systems(args.src)
     if not all(_may_overwrite(d, args) for d in [root, *(root / s.name for s in systems)]):
         return 1
-    worst, index = 0, []
+    worst = 0
+    index: list[SystemHeader] = []
     for src in systems:
         label(src, True, not args.no_colour)
         code, program = _export(src, root / src.name, args)
         worst = max(worst, code)
         if program is not None:
             index.append(
-                {
-                    "id": program.system_id,
-                    "name": program.system_name,
-                    "summary": program.system_summary,
-                }
+                SystemHeader(
+                    id=program.system_id,
+                    name=program.system_name,
+                    summary=program.system_summary,
+                )
             )
     if len(index) < len(systems):
         print(f"\nnot writing {root / SYSTEMS_INDEX}: not every system exported")
@@ -96,6 +99,15 @@ def _may_overwrite(dest: Path, args) -> bool:
     return True
 
 
+@dataclass(frozen=True, slots=True)
+class _Options:
+    """The options that shape an export, as its fingerprint counts them."""
+
+    db: bool
+    cap: int | None
+    web: bool
+
+
 def _fingerprint(src: Path, files: list[Path], args) -> str:
     """A hash of everything an export is made from: every source file the
     system reads (its own and each convention it imports), the compiler's own
@@ -108,8 +120,8 @@ def _fingerprint(src: Path, files: list[Path], args) -> str:
     for f in sorted({f.resolve() for f in files}):
         name = f.relative_to(root) if f.is_relative_to(root) else f
         h.update(f"source {name}\n".encode() + f.read_bytes())
-    options = {"db": not args.no_db, "cap": args.cap, "web": args.web}
-    h.update(json.dumps(options, sort_keys=True).encode())
+    options = _Options(db=not args.no_db, cap=args.cap, web=args.web)
+    h.update(json.dumps(asdict(options), sort_keys=True).encode())
     return h.hexdigest()
 
 

@@ -16,43 +16,59 @@ from __future__ import annotations
 import json
 from collections.abc import Iterable, Iterator
 from pathlib import Path
+from typing import NamedTuple
 
-from bidc.core.expand import Graph, OutNode
+from bidc.core.graph import Graph, OutNode
+from bridgetypes.artifacts import Details, Meaning, Row
 
 
-def node_payload(n: OutNode, *, include_path: bool = False) -> dict:
-    """The fields of one node as a `bids.json` row.
+def details(n: OutNode) -> Details:
+    """What a node says besides its call and constraint, each left out when empty."""
+    out = Details()
+    if n.denies:
+        out.update(Details(denies=n.denies))
+    if n.why:
+        out.update(Details(why=n.why))
+    if n.follow_up:
+        out.update(Details(followUp=n.follow_up))
+    if n.convention:
+        out.update(Details(conventionId=n.convention))
+    if n.instruction:
+        out.update(Details(instruction=n.instruction))
+    if n.priority is not None:
+        out.update(Details(priority=n.priority))
+    return out
 
-    Whose seat a call belongs to is deliberately *not* emitted. Seats alternate,
+
+def meaning(n: OutNode) -> Meaning:
+    """What a node's call means, as `bids.json` and the shards write it.
+
+    Whose seat a call belongs to is deliberately *not* written. Seats alternate,
     so an opponent's call is exactly one at odd `path.count("/")`, derivable by
     any reader.
     """
-    row: dict = {
-        "call": n.call.to_json(),
-        "when": n.when.to_json(),
-        "display": n.display,
-        "promises": n.promises,
-    }
-    if n.denies:
-        row["denies"] = n.denies
-    if n.why:
-        row["why"] = n.why
-    if n.follow_up:
-        row["followUp"] = n.follow_up
-    if n.convention:
-        row["conventionId"] = n.convention
-    if n.instruction:
-        row["instruction"] = n.instruction
-    if n.priority is not None:
-        row["priority"] = n.priority
-    if include_path:
-        row["path"] = n.sample_path
-    return row
+    return Meaning(
+        call=n.call.to_json(),
+        when=n.when.to_json(),
+        display=n.display,
+        promises=n.promises,
+        **details(n),
+    )
+
+
+class FlatRow(NamedTuple):
+    """One auction the system reaches, and the node its last call is."""
+
+    path: str
+    node: OutNode
+
+    def to_json(self) -> Row:
+        return Row(**meaning(self.node), path=self.path)
 
 
 class FlatRows:
-    """The DAG walked into path-keyed rows, one at a time, in walk order: each
-    row before its children, siblings in the graph's order.
+    """The DAG walked into one row per auction, one at a time, in walk order:
+    each row before its children, siblings in the graph's order.
 
     `cap`, when given, is a hard stop on the row count; `truncated_at` says
     whether it was reached, once the walk is done. Nothing is accumulated, so a
@@ -64,7 +80,7 @@ class FlatRows:
         self.cap = cap
         self.truncated_at: int | None = None
 
-    def __iter__(self) -> Iterator[dict]:
+    def __iter__(self) -> Iterator[FlatRow]:
         nodes = self.graph.nodes
         count = 0
         stack = [(r, "") for r in reversed(self.graph.roots)]
@@ -76,17 +92,17 @@ class FlatRows:
             n = nodes[node_id]
             path = f"{prefix}/{n.call.segment}" if prefix else n.call.segment
             count += 1
-            yield node_payload(n) | {"path": path}
+            yield FlatRow(path, n)
             stack.extend((c, path) for c in reversed(n.children))
 
 
-def emit_flat(graph: Graph, cap: int | None = None) -> tuple[list[dict], int | None]:
-    """Walk the DAG into path-keyed rows. Returns (rows, truncated_at).
+def emit_flat(graph: Graph, cap: int | None = None) -> tuple[list[Row], int | None]:
+    """Walk the DAG into `bids.json`'s rows. Returns (rows, truncated_at).
 
     The whole expansion as a list; `write_all` streams `FlatRows` instead.
     """
     walk = FlatRows(graph, cap)
-    rows = list(walk)
+    rows = [r.to_json() for r in walk]
     return rows, walk.truncated_at
 
 
@@ -96,7 +112,7 @@ def parent_of(path: str) -> str:
     return "" if i < 0 else path[:i]
 
 
-def write_json_lines(path: Path, rows: Iterable[dict]) -> int:
+def write_json_lines(path: Path, rows: Iterable[FlatRow]) -> int:
     """Write a JSON array with one object per line, row by row. Returns the
     bytes written.
 
@@ -108,7 +124,7 @@ def write_json_lines(path: Path, rows: Iterable[dict]) -> int:
     with path.open("w", encoding="utf-8") as f:
         for r in rows:
             text = ("[\n" if first else ",\n") + json.dumps(
-                r, ensure_ascii=False, separators=(",", ":")
+                r.to_json(), ensure_ascii=False, separators=(",", ":")
             )
             first = False
             f.write(text)

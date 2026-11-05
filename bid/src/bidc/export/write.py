@@ -6,12 +6,12 @@ from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 from pathlib import Path
 
-from bidc.core.expand import Graph
+from bidc.core.graph import Counts, Graph
 from bidc.core.lang.program import Program
 
 from .db import write_db
 from .graph import write_graph
-from .rows import FlatRows, write_json_lines
+from .rows import FlatRow, FlatRows, write_json_lines
 
 
 @dataclass(slots=True)
@@ -20,7 +20,7 @@ class WriteStats:
     distinct_nodes: int = 0
     flat_rows: int = 0
     flat_truncated_at: int | None = None
-    by_kind: dict[str, int] | None = None
+    by_kind: Counts | None = None
     bytes_graph: int = 0
     bytes_flat: int = 0
     bytes_db: int = 0
@@ -70,11 +70,11 @@ def write_all(
 class _Counted:
     """An iterable that counts what passes through it."""
 
-    def __init__(self, it: Iterable[dict]) -> None:
+    def __init__(self, it: Iterable[FlatRow]) -> None:
         self.it = it
         self.n = 0
 
-    def __iter__(self) -> Iterator[dict]:
+    def __iter__(self) -> Iterator[FlatRow]:
         for x in self.it:
             self.n += 1
             yield x

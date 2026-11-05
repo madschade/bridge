@@ -13,7 +13,7 @@ a rule's text and its `when` show them in. The metrics of where honours are
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from enum import Enum, auto
 from itertools import count
@@ -27,6 +27,7 @@ from .models import HandClass
 
 _DEFINED = count()
 _BY_WORD: dict[str, type[Metric]] = {}
+_KINDS: dict[str, type[Metric]] = {}
 
 
 class Argument(Enum):
@@ -59,6 +60,7 @@ class Metric:
         # class twice, so a class takes two numbers. The second of the two is
         # the class that is kept, and the one each word is left naming.
         cls.order = next(_DEFINED)
+        _KINDS[cls.__name__] = cls
         for word in cls.__dict__.get("words", ()):
             _BY_WORD[word] = cls
 
@@ -90,6 +92,11 @@ class Metric:
         whole-hand metric, one per suit for a metric counted by suit."""
         raise NotImplementedError(f"{cls.__name__} has no place in a `when`")
 
+    @classmethod
+    def read(cls, when: When) -> list[tuple[Metric, Limits]]:
+        """The bounds on this kind of metric a `when` holds: what `when` wrote."""
+        return []
+
 
 def one(held: Sequence[tuple[Metric, Limits]]) -> Limits:
     """The bound of a metric a term holds once."""
@@ -106,6 +113,32 @@ def one_trump(held: Sequence[tuple[Metric, Limits]]) -> TrumpLimits:
     ((metric, limits),) = held
     assert metric.suit is not None
     return TrumpLimits(trump=metric.suit, **limits)
+
+
+def whole(metric: Metric, limits: Limits | None) -> list[tuple[Metric, Limits]]:
+    """`one`, read back."""
+    return [] if limits is None else [(metric, limits)]
+
+
+def for_trump(
+    make: Callable[[str], Metric], limits: TrumpLimits | None
+) -> list[tuple[Metric, Limits]]:
+    """`one_trump`, read back."""
+    if limits is None:
+        return []
+    out = Limits()
+    if (lo := limits.get("min")) is not None:
+        out.update(Limits(min=lo))
+    if (hi := limits.get("max")) is not None:
+        out.update(Limits(max=hi))
+    return [(make(limits["trump"]), out)]
+
+
+def per_suit(
+    make: Callable[[str], Metric], by: dict[str, Limits] | None
+) -> list[tuple[Metric, Limits]]:
+    """`by_suit`, read back."""
+    return [(make(suit), limits) for suit, limits in (by or {}).items()]
 
 
 def by_suit(held: Sequence[tuple[Metric, Limits]]) -> dict[str, Limits]:
@@ -129,6 +162,10 @@ class Hcp(Metric):
     def when(cls, held: Sequence[tuple[Metric, Limits]]) -> When:
         return When(hcp=one(held))
 
+    @classmethod
+    def read(cls, when: When) -> list[tuple[Metric, Limits]]:
+        return whole(HCP, when.get("hcp"))
+
 
 @dataclass(frozen=True, slots=True)
 class TotalPoints(Metric):
@@ -143,6 +180,10 @@ class TotalPoints(Metric):
     @classmethod
     def when(cls, held: Sequence[tuple[Metric, Limits]]) -> When:
         return When(totalPoints=one(held))
+
+    @classmethod
+    def read(cls, when: When) -> list[tuple[Metric, Limits]]:
+        return whole(TOTAL_POINTS, when.get("totalPoints"))
 
 
 @dataclass(frozen=True, slots=True)
@@ -173,6 +214,10 @@ class SupportPoints(Metric):
     def when(cls, held: Sequence[tuple[Metric, Limits]]) -> When:
         return When(supportPoints=one_trump(held))
 
+    @classmethod
+    def read(cls, when: When) -> list[tuple[Metric, Limits]]:
+        return for_trump(SupportPoints, when.get("supportPoints"))
+
 
 @dataclass(frozen=True, slots=True)
 class RuleOf20(Metric):
@@ -187,6 +232,10 @@ class RuleOf20(Metric):
     @classmethod
     def when(cls, held: Sequence[tuple[Metric, Limits]]) -> When:
         return When(ruleOf20=one(held))
+
+    @classmethod
+    def read(cls, when: When) -> list[tuple[Metric, Limits]]:
+        return whole(RULE_OF_20, when.get("ruleOf20"))
 
 
 @dataclass(frozen=True, slots=True)
@@ -210,6 +259,10 @@ class Length(Metric):
     def when(cls, held: Sequence[tuple[Metric, Limits]]) -> When:
         return When(length=by_suit(held))
 
+    @classmethod
+    def read(cls, when: When) -> list[tuple[Metric, Limits]]:
+        return per_suit(Length, when.get("length"))
+
 
 @dataclass(frozen=True, slots=True)
 class Shortness(Metric):
@@ -224,6 +277,10 @@ class Shortness(Metric):
     @classmethod
     def when(cls, held: Sequence[tuple[Metric, Limits]]) -> When:
         return When(shortness=one(held))
+
+    @classmethod
+    def read(cls, when: When) -> list[tuple[Metric, Limits]]:
+        return whole(SHORTNESS, when.get("shortness"))
 
 
 @dataclass(frozen=True, slots=True)
@@ -243,6 +300,10 @@ class Doubletons(Metric):
     def when(cls, held: Sequence[tuple[Metric, Limits]]) -> When:
         return When(doubletons=one(held))
 
+    @classmethod
+    def read(cls, when: When) -> list[tuple[Metric, Limits]]:
+        return whole(DOUBLETONS, when.get("doubletons"))
+
 
 @dataclass(frozen=True, slots=True)
 class Aces(Metric):
@@ -256,6 +317,10 @@ class Aces(Metric):
     def when(cls, held: Sequence[tuple[Metric, Limits]]) -> When:
         return When(aces=one(held))
 
+    @classmethod
+    def read(cls, when: When) -> list[tuple[Metric, Limits]]:
+        return whole(ACES, when.get("aces"))
+
 
 @dataclass(frozen=True, slots=True)
 class Kings(Metric):
@@ -268,6 +333,10 @@ class Kings(Metric):
     @classmethod
     def when(cls, held: Sequence[tuple[Metric, Limits]]) -> When:
         return When(kings=one(held))
+
+    @classmethod
+    def read(cls, when: When) -> list[tuple[Metric, Limits]]:
+        return whole(KINGS, when.get("kings"))
 
 
 @dataclass(frozen=True, slots=True)
@@ -299,3 +368,8 @@ def metric_named(word: str) -> type[Metric] | None:
 def metric_words() -> tuple[str, ...]:
     """Every word a rule can write a metric with, for a hint."""
     return tuple(_BY_WORD)
+
+
+def metric_kinds() -> tuple[type[Metric], ...]:
+    """Every kind of metric, in the order they are defined."""
+    return tuple(_KINDS.values())

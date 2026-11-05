@@ -273,16 +273,17 @@ one.
 
 ### Guards
 
-A rule's `if` tests the *abstract auction state*, never the literal path —
-which is what lets one rule serve every auction that arrives at the same
-situation:
+A rule's `if` narrows the situation for one rule. Its clauses are the same
+conditions an `on` guard uses, except those that bind a name (`as M`), and two
+kinds of comparison, of words once bound and of suit rank:
 
 ```
-contested  uncontested  fit  fit H  forcing  asking  asking stayman
-flag <name>  level <=3  depth >=8  partner-range <=3  role responder
-A == B  A != B
-{V} > {O}  (suit rank, C < D < H < S; also <, <=, >=)  !<any of these>
+uncontested, level <=2, not they-showed {V}
+{V} != {O}
+{V} > {O}      suit rank, C < D < H < S; also <, <=, >=
 ```
+
+`not` negates a clause. An unknown condition is an error.
 
 ### Compression
 

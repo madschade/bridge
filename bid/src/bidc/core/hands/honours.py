@@ -29,7 +29,7 @@ from bridgetypes.suits import Suit
 from bridgetypes.when import Limits, When
 
 from .masks import honours_strength, n_classes, universe
-from .metrics import Argument, Metric, by_suit, one_trump
+from .metrics import Argument, Metric, by_suit, for_trump, one_trump, per_suit
 from .models import HandClass, Shape, Strength
 
 #: The honours a refinement places: which suit holds the ace, the king and the
@@ -38,6 +38,8 @@ TOP = (Rank.ACE, Rank.KING, Rank.QUEEN)
 
 #: The top honours one suit holds.
 type Held = frozenset[Rank]
+
+_ACE_KING: Held = frozenset({Rank.ACE, Rank.KING})
 
 #: What each suit holds of the top honours. A refined class is a hand class
 #: and one placement.
@@ -208,7 +210,7 @@ class Local:
 
     def ak(self, suit: str, lo: int | None, hi: int | None) -> int:
         """Holding between `lo` and `hi` of the A, K of `suit`."""
-        return self._pattern_mask(suit, _matching(frozenset({Rank.ACE, Rank.KING}), lo, hi))
+        return self._pattern_mask(suit, _matching(_ACE_KING, lo, hi))
 
     def side_ak(self, trump: str, lo: int | None, hi: int | None) -> int:
         """Holding between `lo` and `hi` aces and kings outside `trump`."""
@@ -254,10 +256,14 @@ class Local:
 
 @dataclass(frozen=True, slots=True)
 class Placed(Metric):
-    """A metric of where honours are: measured over a `Local`, not on a hand
-    class."""
+    """A metric of where honours are: measured over a `Local`, or counted in a
+    real hand's placement, never on a hand class."""
 
     def local_mask(self, local: Local, lo: int | None, hi: int | None) -> int:
+        raise NotImplementedError
+
+    def count(self, placement: Placement) -> int:
+        """What it comes to in a hand whose top honours fall as `placement`."""
         raise NotImplementedError
 
 
@@ -286,8 +292,15 @@ class Top(Placed):
     def when(cls, held: Sequence[tuple[Metric, Limits]]) -> When:
         return When(top=by_suit(held))
 
+    @classmethod
+    def read(cls, when: When) -> list[tuple[Metric, Limits]]:
+        return per_suit(Top, when.get("top"))
+
     def local_mask(self, local: Local, lo: int | None, hi: int | None) -> int:
         return local.top(self.of, lo, hi)
+
+    def count(self, placement: Placement) -> int:
+        return len(placement.of(self.of))
 
 
 @dataclass(frozen=True, slots=True)
@@ -315,8 +328,15 @@ class Ak(Placed):
     def when(cls, held: Sequence[tuple[Metric, Limits]]) -> When:
         return When(ak=by_suit(held))
 
+    @classmethod
+    def read(cls, when: When) -> list[tuple[Metric, Limits]]:
+        return per_suit(Ak, when.get("ak"))
+
     def local_mask(self, local: Local, lo: int | None, hi: int | None) -> int:
         return local.ak(self.of, lo, hi)
+
+    def count(self, placement: Placement) -> int:
+        return len(placement.of(self.of) & _ACE_KING)
 
 
 @dataclass(frozen=True, slots=True)
@@ -344,5 +364,12 @@ class SideAk(Placed):
     def when(cls, held: Sequence[tuple[Metric, Limits]]) -> When:
         return When(sideAk=one_trump(held))
 
+    @classmethod
+    def read(cls, when: When) -> list[tuple[Metric, Limits]]:
+        return for_trump(SideAk, when.get("sideAk"))
+
     def local_mask(self, local: Local, lo: int | None, hi: int | None) -> int:
         return local.side_ak(self.trump, lo, hi)
+
+    def count(self, placement: Placement) -> int:
+        return sum(len(held & _ACE_KING) for s, held in placement.items() if s != self.trump)

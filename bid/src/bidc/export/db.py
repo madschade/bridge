@@ -12,7 +12,9 @@ import sqlite3
 from collections.abc import Iterable, Iterator
 from pathlib import Path
 
-from .rows import parent_of
+from bridgetypes.calls import Bid
+
+from .rows import FlatRow, parent_of
 
 DB_SCHEMA = """
 CREATE TABLE bids (
@@ -37,7 +39,7 @@ CREATE INDEX ix_convention ON bids(convention_id) WHERE convention_id IS NOT NUL
 """
 
 
-def write_db(path: Path, rows: Iterable[dict]) -> tuple[int, int]:
+def write_db(path: Path, rows: Iterable[FlatRow]) -> tuple[int, int]:
     """Write the SQLite mirror. Returns (bytes, row count).
 
     `rows` are consumed one at a time, in walk order (`FlatRows`): each row
@@ -57,32 +59,30 @@ def write_db(path: Path, rows: Iterable[dict]) -> tuple[int, int]:
             # next_ordinal[d]: the ordinal the next row at depth d takes. A row
             # at depth d starts its children's count afresh.
             next_ordinal: list[int] = []
-            for row in rows:
-                parent = parent_of(row["path"])
-                depth = row["path"].count("/")
+            for path, n in rows:
+                depth = path.count("/")
                 while len(next_ordinal) <= depth + 1:
                     next_ordinal.append(0)
                 ordinal = next_ordinal[depth]
                 next_ordinal[depth] += 1
                 next_ordinal[depth + 1] = 0
-                call = row["call"]
-                is_bid = call["kind"] == "bid"
+                bid = n.call if isinstance(n.call, Bid) else None
                 yield (
-                    row["path"],
-                    parent,
+                    path,
+                    parent_of(path),
                     ordinal,
-                    call["kind"],
-                    call["level"] if is_bid else None,
-                    call["strain"] if is_bid else None,
-                    row["display"],
-                    row.get("why"),
-                    row.get("followUp"),
-                    row.get("conventionId"),
-                    row.get("instruction"),
-                    row.get("priority"),
-                    json.dumps(row["when"], ensure_ascii=False),
-                    json.dumps(row["promises"], ensure_ascii=False),
-                    json.dumps(row["denies"], ensure_ascii=False) if row.get("denies") else None,
+                    n.call.kind,
+                    bid.level if bid else None,
+                    bid.strain if bid else None,
+                    n.display,
+                    n.why or None,
+                    n.follow_up or None,
+                    n.convention or None,
+                    n.instruction or None,
+                    n.priority,
+                    json.dumps(n.when.to_json(), ensure_ascii=False),
+                    json.dumps(n.promises, ensure_ascii=False),
+                    json.dumps(n.denies, ensure_ascii=False) if n.denies else None,
                 )
 
         db.executemany(

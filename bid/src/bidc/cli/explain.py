@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from bidc.core.expand import OPPONENT, Expander
+from bidc.core.expand import Expander, Job
+from bidc.core.graph import Speaker
 from bidc.core.lang.sources import read_sources
 from bridgetypes.auction import parse_path
 
@@ -19,12 +20,11 @@ def cmd_explain(args) -> int:
     # the auction is the job's prefix, and a zero budget hands every position
     # below the target to a job that is never run.
     program, _ = read_sources(one_system(args))
-    ex = Expander(program)
     if want:
-        ex.prefix = tuple(c.segment for c in want.calls)
-        ex.budget = 0
+        job = Job(prefix=tuple(c.segment for c in want.calls), budget=0)
     else:
-        ex.no_recurse = True
+        job = Job(no_recurse=True)
+    ex = Expander(program, job)
     ex.expand_root()
     graph = ex.graph
 
@@ -72,7 +72,7 @@ def cmd_explain(args) -> int:
     for i in level:
         n = graph.nodes[i]
         # An opponent's call is marked, since we model no rule for their hand.
-        mark = "·" if n.kind == OPPONENT else " "
+        mark = "·" if n.kind is Speaker.OPPONENT else " "
         head = f"  {mark} {n.call.segment:3s} {n.display:22s}"
         print(f"{head} {n.when}" if not n.when.is_any() else head.rstrip())
     situations = {graph.nodes[i].situation_loc for i in level} - {""}

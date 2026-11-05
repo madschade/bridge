@@ -9,10 +9,10 @@ from __future__ import annotations
 
 import pytest
 
+from bidc.core.hands.constraints.constraint import Constraint
+from bidc.core.hands.honours import Local
 from bidc.core.hands.masks import universe
-from bidc.core.hands.models import HandClass
 from bidc.core.lang.expr import Env, parse_constraint
-from bridgetypes.when import Limits, When
 
 
 def test_disjunction_hoists_common_factors():
@@ -28,41 +28,6 @@ def test_disjunction_hoists_common_factors():
     ]
 
 
-def _when_holds(when: When, hc: HandClass) -> bool:
-    """Evaluate an exported `when` the way a consumer does: top-level keys ANDed
-    with each other, with the `anyOf` and with every `allOf` group."""
-
-    def within(r: Limits, v: int) -> bool:
-        return ("min" not in r or v >= r["min"]) and ("max" not in r or v <= r["max"])
-
-    metrics = {
-        "hcp": hc.hcp,
-        "totalPoints": hc.total_points(),
-        "ruleOf20": hc.rule_of_20(),
-        "shortness": hc.shortest,
-        "doubletons": hc.doubletons,
-        "aces": hc.aces,
-        "kings": hc.kings,
-    }
-    for key, v in metrics.items():
-        if key in when and not within(when[key], v):
-            return False
-    if "supportPoints" in when and not within(
-        when["supportPoints"], hc.support_points(when["supportPoints"]["trump"])
-    ):
-        return False
-    for suit, r in when.get("length", {}).items():
-        if not within(r, hc.length(suit)):
-            return False
-    for lg in when.get("longer", []):
-        a, b = hc.length(lg["longer"]), hc.length(lg["shorter"])
-        if not (a >= b if lg.get("orEqual") else a > b):
-            return False
-    if "anyOf" in when and not any(_when_holds(sub, hc) for sub in when["anyOf"]):
-        return False
-    return all(_when_holds(group, hc) for group in when.get("allOf", []))
-
-
 @pytest.mark.parametrize(
     "src",
     [
@@ -76,14 +41,24 @@ def _when_holds(when: When, hc: HandClass) -> bool:
     ],
 )
 def test_factored_when_matches_exactly_the_same_hands(src):
-    """The exported `when` is factored, not multiplied out; a consumer evaluating
-    it must still admit exactly the hands the compiler proved things about."""
+    """The exported `when` is factored, not multiplied out; read back the way a
+    bidder reads it, it must still admit exactly the hands the compiler proved
+    things about — checked hand by hand, not by mask."""
 
     c = parse_constraint(src, Env(defs={}, trump="H"))
-    when = c.to_json()
+    read = Constraint.from_json(c.to_json())
     mask = c.mask()
     for i, hc in enumerate(universe()):
-        assert _when_holds(when, hc) == bool(mask >> i & 1), (src, str(hc), when)
+        assert read.holds(hc) == bool(mask >> i & 1), (src, str(hc))
+
+
+def test_where_honours_are_reads_back_exactly():
+    """Over a position's refined universe, the read-back constraint admits the
+    same refined classes as the compiled one."""
+    c = parse_constraint("top S 2+, hcp 10+ | ak H 1+, side-ak 2+", Env(defs={}, trump="S"))
+    read = Constraint.from_json(c.to_json())
+    local = Local(parse_constraint("hcp 10-11, S 4, H 3", Env(defs={})).mask())
+    assert read.local_mask(local) == c.local_mask(local)
 
 
 def test_a_case_a_broader_one_covers_is_not_exported():

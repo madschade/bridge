@@ -29,3 +29,24 @@ def parse_guard(text: str, loc: Loc | None = None) -> Guard:
     if not clauses:
         raise SourceError(loc, "`on` needs at least one condition")
     return Guard(clauses, loc)
+
+
+@dataclass(frozen=True, slots=True)
+class Clause:
+    """One clause of a rule's `if`: its words, and whether `not` negates it."""
+
+    words: tuple[str, ...]
+    negated: bool = False
+
+
+def parse_if(text: str) -> tuple[Clause, ...]:
+    """A rule's `if`: comma-separated clauses, all of which must hold."""
+    out = []
+    for raw in text.split(","):
+        clause = raw.strip()
+        if not clause:
+            continue
+        negated = clause.startswith("not ")
+        words = clause.removeprefix("not ").split()
+        out.append(Clause(tuple(words), negated))
+    return tuple(out)

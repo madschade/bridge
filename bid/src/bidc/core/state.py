@@ -1,18 +1,13 @@
-"""Abstract auction state — what a rule is allowed to look at.
+"""`State`: a position, as a rule sees it (see Position in ARCHITECTURE.md).
 
-A rule never sees the literal path. It sees this: who is to call, what each
-side has shown, whether there is a fit and in what, what is forcing, and
-whether the opponents are in. That is deliberate. Guarding on semantic state
-instead of on a path is what lets one rule serve every auction that arrives at
-the same situation, instead of one rule per path.
+Who is to call, what each seat has shown, each side's fit, suits, force and
+question awaited, the standing contract, and flags. Never the literal calls.
 
-The dealer is North. North-South is *our* partnership and East-West the
-opponents: "our" means the dealer's side, which the graph is written from.
+The dealer is North, and "our" side is the dealer's: North-South.
 
-`shown[seat]` is the conjunction of every constraint that seat's own calls have
-promised so far. A hand does not change during an auction, so this conjunction
-must stay satisfiable — when it does not, no hand can reach the position and
-the compiler reports it as an error rather than emitting an unreachable node.
+`shown` is, per seat, every constraint its calls have shown, ANDed. `key()` is
+everything the rest of the auction can depend on: positions with equal keys
+share a subtree.
 """
 
 from __future__ import annotations
@@ -38,10 +33,9 @@ from bridgetypes.deck import DECK_HCP, PER_RANK
 from bridgetypes.seats import Seat, Side
 
 #: Each distinct hand mask seen in a sharing key, by a short fingerprint. A mask
-#: is a 21,280-bit integer (2.7 KB); a key holding four of them per remembered
-#: position costs gigabytes on a large system. The fingerprint is a hash of the
-#: mask's bits, so it is the same in every worker process — which is what lets
-#: node ids derived from keys agree across workers.
+#: is a 94,236-bit integer (about 12 KB), and a key holds four. The fingerprint
+#: is a hash of the mask's bits, so it is the same in every worker process, and
+#: so are the node ids made from keys.
 _MASK_IDS: dict[int, str] = {}
 
 

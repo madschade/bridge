@@ -18,5 +18,9 @@ class Note:
     def when(held: Sequence[Note]) -> When:
         return When(notes=[n.text for n in held])
 
+    @staticmethod
+    def read(when: When) -> tuple[Note, ...]:
+        return tuple(Note(text) for text in when.get("notes", []))
+
     def __str__(self) -> str:
         return f'"{self.text}"'

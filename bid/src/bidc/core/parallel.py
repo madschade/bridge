@@ -1,35 +1,32 @@
-"""Compile a system in parallel, splitting the work where it is.
+"""Compile a system across worker processes.
 
-A job compiles the subtree below one position. It starts as one job per
-opening; a job that grows past its node budget hands each position it has not
-yet started to a job of its own, and the pool keeps refilling until no work is
-left. So the large subtrees are broken up wherever they are large, and the small
-ones stay whole, with all their sharing.
+A job compiles the subtree below one position (`Job`). There is one job per
+opening to start with. A job past its node budget leaves each position it has
+not started to a job of its own, so a large subtree is split where it is large,
+and a small one is compiled whole.
 
-Node ids are derived from content — the position and the call — so every job
-that builds a node builds it with the same id, and merging is combining: a node
-two jobs both built is kept once. When copies differ, the one with the longer
-children list wins: a job that delegated a position left that node's children
-empty, and the job it delegated to filled them in. Each job's nodes are merged
-as soon as it finishes, so the parent never holds more than one job's result
-beside the graph. The result does not depend on
-where the splits fell; the test suite checks it against a single process.
-
-The parent checks the root once (the proofs over all the openings together).
-Workers drop each node's cached hand mask before returning: it is a
-compile-time cache, 2.7 KB a node, that nothing reads after compilation.
+A node's id depends only on its position and its call, so a node two jobs
+both built has one id and is kept once. Where copies differ, the one with more
+children wins: a job that left a position to another has that node's children
+empty. Each job's nodes are merged as it finishes. The parent compiles the
+openings once, with the checks over all of them, and merges each job's
+diagnostics and `Records` in prefix order, so the result is the same however
+the work was split. Workers drop each node's cached masks before returning.
 """
 
 from __future__ import annotations
 
 import os
 from concurrent.futures import FIRST_COMPLETED, ProcessPoolExecutor, wait
+from dataclasses import dataclass
 from pathlib import Path
 
 from bidc.core.lang.program import Program
 from bidc.core.lang.sources import read_sources
 
-from .expand import Diagnostic, Expander, Graph
+from .expand import Expander, Job
+from .graph import Diagnostic, OutNode
+from .records import Records
 
 #: Nodes a job builds before it starts delegating.
 BUDGET = 30_000
@@ -49,29 +46,44 @@ def _program(src_dir: Path, max_depth: int | None) -> Program:
     return _PROGRAMS[key]
 
 
-def _compile_job(args: tuple[Path, tuple[str, ...], int | None, int]) -> dict:
+@dataclass(slots=True)
+class JobResult:
+    """What one job compiled, for the parent to merge."""
+
+    prefix: tuple[str, ...]
+    nodes: dict[str, OutNode]
+    diagnostics: list[Diagnostic]
+    reused: int
+    records: Records
+    #: Positions this job handed to jobs of their own.
+    delegated: list[str]
+
+
+def _compile_job(args: tuple[Path, tuple[str, ...], int | None, int]) -> JobResult:
     """Worker: compile the subtree below the position `prefix` leads to."""
     src_dir, prefix, max_depth, budget = args
-    ex = Expander(_program(src_dir, max_depth))
-    ex.prefix = prefix
-    ex.budget = budget
+    ex = Expander(_program(src_dir, max_depth), Job(prefix=prefix, budget=budget))
     ex.expand_root()
     for node in ex.graph.nodes.values():
-        if not node.when.is_any():
-            object.__setattr__(node.when, "_mask", None)
-    return {
-        "prefix": prefix,
-        "nodes": ex.graph.nodes,
-        "diagnostics": ex.graph.diagnostics,
-        "reused": ex.graph.reused,
-        "unfinished": ex.unfinished,
-        "gap_positions": ex.gap_positions,
-        "partial": ex.partial,
-        "else_used": ex._else_used,
-        "rule_made": ex._rule_made,
-        "depth_capped": ex.depth_capped,
-        "delegated": ex.delegated,
-    }
+        node.when.drop_masks()
+    return JobResult(
+        prefix=prefix,
+        nodes=ex.graph.nodes,
+        diagnostics=ex.graph.diagnostics,
+        reused=ex.graph.reused,
+        records=ex.records,
+        delegated=ex.delegated,
+    )
+
+
+@dataclass(frozen=True, slots=True)
+class Parallel:
+    """A parallel compile: the expander holding the merged graph, how many jobs
+    ran, and how many nodes two jobs built differently."""
+
+    expander: Expander
+    jobs_run: int
+    merge_conflicts: int
 
 
 def compile_parallel(
@@ -80,26 +92,26 @@ def compile_parallel(
     jobs: int | None = None,
     max_depth: int | None = None,
     budget: int = BUDGET,
-) -> Expander:
+) -> Parallel:
     """Compile `program` (read from `src_dir`) across worker processes.
 
-    Returns an expander holding the merged graph, with `finish()` already run,
-    so callers see the same thing a single-process `Expander.run()` gives.
+    The expander holds the merged graph, with `finish()` already run, as a
+    single-process `Expander.run()` leaves it.
     `max_depth` overrides the system's own limit, for a quicker check.
     """
     if max_depth is not None:
         program.max_depth = max_depth
 
     # The root, once: emits the openings and runs the proofs over all of them.
-    root = Expander(program)
-    root.no_recurse = True
+    root = Expander(program, Job(no_recurse=True))
     root.expand_root()
     segments = [root.graph.nodes[i].call.segment for i in root.graph.roots]
 
-    graph = Graph()
+    merged = Expander(program)
+    graph = merged.graph
     conflicts = 0
 
-    def take_nodes(nodes: dict) -> None:
+    def take_nodes(nodes: dict[str, OutNode]) -> None:
         # Merged as each job finishes, so only one job's nodes are ever held
         # besides the graph itself. The result does not depend on arrival order:
         # copies of a node differ only where one is a job's partial copy (fewer
@@ -118,51 +130,28 @@ def compile_parallel(
 
     # Everything but the nodes is small; it is kept and combined in prefix order
     # below, so diagnostics and gap examples come out the same on every run.
-    parts: list[dict] = []
+    parts: list[JobResult] = []
     with ProcessPoolExecutor(max_workers=jobs or os.cpu_count() or 1) as pool:
         pending = {pool.submit(_compile_job, (src_dir, (s,), max_depth, budget)) for s in segments}
         while pending:
             done, pending = wait(pending, return_when=FIRST_COMPLETED)
             for future in done:
                 part = future.result()
-                take_nodes(part.pop("nodes"))
+                take_nodes(part.nodes)
+                part.nodes = {}
                 parts.append(part)
-                for path in part["delegated"]:
+                for path in part.delegated:
                     prefix = tuple(path.split("/"))
                     pending.add(pool.submit(_compile_job, (src_dir, prefix, max_depth, budget)))
 
-    parts.sort(key=lambda p: p["prefix"])
-    merged = Expander(program)
-    seen: set[tuple] = set()
-
-    def keep(d: Diagnostic) -> None:
-        key = (d.level, d.message, d.loc)
-        if key not in seen:
-            seen.add(key)
-            graph.diagnostics.append(d)
-
+    parts.sort(key=lambda p: p.prefix)
     for d in root.graph.diagnostics:
-        keep(d)
-
+        merged.report(d)
     for part in parts:
-        graph.reused += part["reused"]
-        for d in part["diagnostics"]:
-            keep(d)
-        for gap, pos in zip(part["unfinished"], part["gap_positions"], strict=True):
-            if pos not in merged._gap_positions:
-                merged._gap_positions.add(pos)
-                merged.unfinished.append(gap)
-                merged.gap_positions.append(pos)
-        merged.depth_capped.extend(part["depth_capped"])
-        for loc, (rs, n, path, gap) in part["partial"].items():
-            entry = merged.partial.setdefault(loc, [rs, 0, path, gap])
-            entry[1] += n
-        for loc, (r, call, path, by, made) in part["rule_made"].items():
-            entry = merged._rule_made.setdefault(loc, [r, call, path, by, False])
-            entry[4] = entry[4] or made
-        for loc, (r, call, path, used) in part["else_used"].items():
-            entry = merged._else_used.setdefault(loc, [r, call, path, False])
-            entry[3] = entry[3] or used
+        graph.reused += part.reused
+        for d in part.diagnostics:
+            merged.report(d)
+        merged.records.absorb(part.records)
 
     graph.roots = list(root.graph.roots)
 
@@ -178,9 +167,5 @@ def compile_parallel(
     for i in [i for i in graph.nodes if i not in reached]:
         del graph.nodes[i]
 
-    merged.graph = graph
-    merged.merge_conflicts = conflicts
-    merged.jobs_run = len(parts)
-    merged._seen_diag = {(d.level, d.message, d.loc) for d in graph.diagnostics}
     merged.finish()
-    return merged
+    return Parallel(merged, jobs_run=len(parts), merge_conflicts=conflicts)

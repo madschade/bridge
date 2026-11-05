@@ -35,7 +35,7 @@ subcommand.
 | ----------------- | ----------------------------------------------------------------------------------------- |
 | `core/lang/`      | Reads `.bid` text: lines and locations, declarations, constraints, `on` guards. Knows nothing about compiling. |
 | `core/hands/`     | Hands and sets of hands: hand classes, the universe of them, metrics, constraints and their masks. Knows nothing about auctions. |
-| `core/`           | Compiling: the auction state (`state.py`), the conditions a guard can test (`conditions.py`), matching guards to the state (`matcher.py`), the walk (`expand.py`), and splitting the walk across processes (`parallel.py`). |
+| `core/`           | Compiling: the auction state (`state.py`), the conditions a guard can test (`conditions.py`), matching guards to the state (`matcher.py`), choosing a position's situation (`dispatch.py`), the walk (`expand.py`), the checks at each position (`proofs.py`, over a `universe.py`), what the walk notes for its end-of-run reports (`records.py`), the compiled graph (`graph.py`), and splitting the walk across processes (`parallel.py`). |
 | `export/`         | Writing a `Graph` out in each format.                                                     |
 | `bidding/`        | Bidding a hand from an export.                                                            |
 | `cli/`            | The command line.                                                                         |
@@ -79,10 +79,10 @@ state (`matcher.py`) and uses the most specific one that holds. A `fallback`
 situation applies only where no other does.
 
 **Condition.** One clause of a guard: `partner-opened 1-major as M`. Each is
-defined once, by its words and the test that answers it (`conditions.py`): the
-`on` conditions in `matcher.py`, the ones a rule's `if` can test in
-`expand.py`. A condition can bind a variable (`as M`) that the set's rules then
-use as `{M}`.
+defined once, by its words and the test that answers it (`conditions.py`), in
+`matcher.py`. A rule's `if` uses the same conditions, less those that bind, and
+comparisons (`{M} != H`). A condition can bind a variable (`as M`) that the
+set's rules then use as `{M}`.
 
 **Call class.** A kind of bid a condition names: `1-major`, `weak-two`,
 `notrump` (`lang/call_classes.py`).
@@ -92,13 +92,18 @@ use as `{M}`.
 forces, the fit. Never the literal sequence of calls.
 
 **Node.** One call at one position, in the compiled graph: the call, the hands
-it shows, its prose, and the positions after it. `OutNode` in `expand.py`.
+it shows, its prose, and the positions after it. `OutNode` in `graph.py`.
 
 **Sharing.** Two positions with the same `State.key()` have the same future,
 so they get one subtree, reached from both. A node's id is a hash of its
 position's key and its call, so equal nodes have equal ids in every process and
 every run. That is what makes the graph a DAG, and what lets `parallel.py`
 merge work from separate processes.
+
+**Job.** The part of the graph one walk compiles: everything below the
+position an auction leads to, up to a node budget, past which positions are
+left to jobs of their own. `Job` in `expand.py`; `parallel.py` runs jobs in
+worker processes and merges them.
 
 **Hand class.** A shape, an HCP count, and how many aces and kings: every real
 hand belongs to exactly one. `HandClass` in `hands/models.py`. The **universe**
@@ -116,13 +121,16 @@ for checking, and a `when`, for export. The two are made from the same parts,
 so they say the same thing.
 
 **`when`.** A constraint as JSON in an export (`bridgetypes.when.When`). A
-bidder checks a hand against it.
+bidder reads it back (`Constraint.from_json`) and checks a hand with the same
+code the compiler proved the rule with: a real hand by its class, and by where
+its top honours are (`Placement`).
 
 **Refined universe.** The universe a hand class lives in says how many aces and
 kings a hand has, not which suits they are in. A position whose rules ask which
 suit an honour is in (`top`, `ak`, `side-ak`) is checked over a `Local`
 instead: the hand classes that can reach that position, each split by which of
-the ace, king and queen each suit holds (`hands/honours.py`).
+the ace, king and queen each suit holds (`hands/honours.py`). `Universe` in
+`universe.py` is whichever one a position is checked over.
 
 **Shows.** The hands a call can be made with: its rule's constraint, less the
 hands a higher-priority call at the same position takes. Each seat's `shown` in

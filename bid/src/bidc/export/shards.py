@@ -25,7 +25,9 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
 
-from .rows import parent_of
+from bridgetypes.artifacts import Meaning, ShardIndex, ShardTotals
+
+from .rows import FlatRow, meaning, parent_of
 
 SHARD_SIZE = 1024
 
@@ -47,7 +49,7 @@ def _dumps(value) -> str:
 
 
 def write_shards(
-    rows: Iterable[dict], dest: Path, source: str, shard_size: int = SHARD_SIZE
+    rows: Iterable[FlatRow], dest: Path, source: str, shard_size: int = SHARD_SIZE
 ) -> ShardStats:
     """Write `rows` (path-keyed, each after its parent) into `dest`.
 
@@ -56,23 +58,22 @@ def write_shards(
     index finds the files it names.
     """
     meaning_ids: dict[str, int] = {}
-    meanings: list[dict] = []
+    meanings: list[Meaning] = []
     meaning_of: list[int] = []
     children: dict[int, list[int]] = {}
     roots: list[int] = []
     ancestors: list[tuple[str, int]] = []
     max_depth = 0
 
-    for row in rows:
-        path = row["path"]
-        meaning = {k: v for k, v in row.items() if k != "path"}
-        # Rows carry their fields in one fixed order, so equal meanings
-        # serialise identically.
-        key = _dumps(meaning)
+    for path, n in rows:
+        said = meaning(n)
+        # A meaning carries its fields in one fixed order (`rows.meaning`), so
+        # equal meanings serialise identically.
+        key = _dumps(said)
         m = meaning_ids.get(key)
         if m is None:
             m = meaning_ids[key] = len(meanings)
-            meanings.append(meaning)
+            meanings.append(said)
 
         node = len(meaning_of)
         meaning_of.append(m)
@@ -110,14 +111,14 @@ def write_shards(
         shards.append(text)
 
     version = digest.hexdigest()[:16]
-    index = {
-        "version": version,
-        "source": source,
-        "roots": roots,
-        "nodes": total,
-        "shardSize": shard_size,
-        "stats": {"nodes": total, "leaves": leaves, "maxDepth": max_depth},
-    }
+    index = ShardIndex(
+        version=version,
+        source=source,
+        roots=roots,
+        nodes=total,
+        shardSize=shard_size,
+        stats=ShardTotals(nodes=total, leaves=leaves, maxDepth=max_depth),
+    )
 
     dest.mkdir(parents=True, exist_ok=True)
     nodes_tmp = dest / "nodes.tmp"

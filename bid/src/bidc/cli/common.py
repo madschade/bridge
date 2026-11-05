@@ -4,7 +4,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from bidc.core.expand import SYSTEM, Expander, Graph
+from bidc.core.expand import Expander
+from bidc.core.graph import Graph
 from bidc.core.lang.errors import SourceError
 from bidc.core.lang.program import Program
 from bidc.core.lang.sources import discover_systems, read_sources
@@ -28,7 +29,7 @@ def palette(enabled: bool):
     return "", "", "", "", ""
 
 
-def build_expander(src_dir: Path):
+def build_expander(src_dir: Path) -> tuple[Program, Expander]:
     """Compile one system, keeping the expander: one worker per opening, unless
     `--jobs 1` asks for a single process."""
 
@@ -37,7 +38,7 @@ def build_expander(src_dir: Path):
         ex = Expander(program)
         ex.run()
         return program, ex
-    return program, compile_parallel(src_dir, program, JOBS)
+    return program, compile_parallel(src_dir, program, JOBS).expander
 
 
 def build(src_dir: Path, *, colour: bool = True) -> tuple[Program, Graph]:
@@ -48,7 +49,7 @@ def build(src_dir: Path, *, colour: bool = True) -> tuple[Program, Graph]:
 def report(graph: Graph, *, colour: bool = True, limit: int = 25) -> int:
     red, yel, dim, bold, off = palette(colour)
     errors, warnings = graph.errors, graph.warnings
-    infos = [d for d in graph.diagnostics if d.level == "info"]
+    infos = graph.infos
 
     for d in errors[:limit]:
         print(f"{red}{d.render()}{off}\n")
@@ -64,7 +65,7 @@ def report(graph: Graph, *, colour: bool = True, limit: int = 25) -> int:
     counts = graph.counts()
     print(
         f"{bold}{len(graph.nodes)}{off} distinct nodes "
-        f"({counts[SYSTEM]} system, {counts['opponent']} opponent) · "
+        f"({counts.system} system, {counts.opponent} opponent) · "
         f"{graph.reused} shared subtrees"
     )
     status = f"{red}FAIL{off}" if errors else f"\033[32mPASS{off}" if colour else "PASS"

@@ -38,6 +38,14 @@ class Longer:
     def when(held: Sequence[Longer]) -> When:
         return When(longer=[lg.to_json() for lg in held])
 
+    @staticmethod
+    def read(when: When) -> tuple[Longer, ...]:
+        """The comparisons a `when` holds: what `when` wrote."""
+        return tuple(
+            Longer(lg["longer"], lg["shorter"], lg.get("orEqual", False))
+            for lg in when.get("longer", [])
+        )
+
     def __str__(self) -> str:
         return f"{self.longer}{'>=' if self.or_equal else '>'}{self.shorter}"
 

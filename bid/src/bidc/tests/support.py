@@ -12,7 +12,8 @@ from __future__ import annotations
 from functools import cache
 from pathlib import Path
 
-from bidc.core.expand import Expander, Graph
+from bidc.core.expand import Expander
+from bidc.core.graph import Graph
 from bidc.core.lang.program import Program
 from bidc.core.lang.sources import read_sources
 
@@ -31,4 +32,4 @@ def build(src: Path) -> tuple[Program, Graph, frozenset[str]]:
     program, _ = read_sources(src)
     ex = Expander(program)
     graph = ex.run()
-    return program, graph, frozenset(path for _, path in ex.unfinished)
+    return program, graph, frozenset(g.path for g in ex.records.gaps)

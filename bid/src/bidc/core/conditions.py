@@ -2,9 +2,9 @@
 
 A condition is a pattern of words and slots, and the test that answers it:
 `partner-opened 1-major as M` is the words `partner-opened` and `as` with a call
-class and a variable in between. A `Conditions` holds every condition of one
-kind of guard — the `on` situations (`matcher.py`), a rule's `if`
-(`expand.py`) — and its vocabulary, for an error hint, is the words it holds.
+class and a variable in between. A `Conditions` holds a set of them, and its
+vocabulary, for an error hint, is their leading words. `matcher.py` holds the
+one set, which `on` guards and rules' `if`s both use.
 """
 
 from __future__ import annotations
@@ -76,29 +76,30 @@ class Condition:
 
 @dataclass(slots=True)
 class Conditions:
-    """Every condition one kind of guard accepts."""
+    """Every condition one kind of guard accepts, by leading word."""
 
-    all: list[Condition] = field(default_factory=list)
+    by_word: dict[str, list[Condition]] = field(default_factory=dict)
 
     def __call__(self, *pattern: str | Slot) -> Callable[[Callable[..., bool]], Any]:
         """A decorator: the function it decorates answers `pattern`."""
 
         def add(test: Callable[..., bool]) -> Callable[..., bool]:
-            self.all.append(Condition(pattern, test))
+            c = Condition(pattern, test)
+            self.by_word.setdefault(c.word, []).append(c)
             return test
 
         return add
 
     def find(self, words: list[str], loc: Loc | None) -> tuple[Condition, list[str]] | None:
         """The condition `words` are, and its slots' words."""
-        for c in self.all:
-            if words and c.word == words[0] and (args := c.read(words, loc)) is not None:
+        for c in self.by_word.get(words[0], ()) if words else ():
+            if (args := c.read(words, loc)) is not None:
                 return c, args
         return None
 
     def vocabulary(self) -> tuple[str, ...]:
         """Every condition's leading word."""
-        return tuple(sorted({c.word for c in self.all}))
+        return tuple(sorted(self.by_word))
 
 
 def compare(value: int, count: str, loc: Loc | None = None) -> bool:

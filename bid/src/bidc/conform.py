@@ -56,14 +56,15 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from bidc.core.expand import Expander, Graph
+from bidc.core.expand import Expander, Job
+from bidc.core.graph import Graph
 from bidc.core.hands import honours
 from bidc.core.hands.masks import shape_hcp_mask, witnesses
 from bidc.core.lang.errors import Loc, SourceError
 from bidc.core.lang.expr import Env, parse_constraint
 from bidc.core.lang.forces import Force
 from bidc.core.lang.sources import read_sources
-from bidc.core.state import State, initial
+from bidc.core.state import State
 from bridgetypes.auction import parse_path
 from bridgetypes.by_suit import BySuit
 
@@ -220,28 +221,9 @@ class Position:
 
 def _compile_to(program, segs: tuple[str, ...]) -> tuple[Graph, State | None, Expander]:
     """Compile the path to `segs` and the calls at its end, nothing more."""
-    ex = Expander(program)
-    seen: dict[str, State] = {}
-    expand = ex._expand
-
-    def spy(st, active):
-        if st.depth == len(segs):
-            seen["st"] = st
-        return expand(st, active)
-
-    ex._expand = spy
-    if segs:
-        ex.prefix = segs
-        ex.budget = 0
-    else:
-        ex.no_recurse = True
+    ex = Expander(program, Job(prefix=segs, budget=0) if segs else Job(no_recurse=True))
     ex.expand_root()
-    st = seen.get("st")
-    if st is None and not segs:
-        # The opening position is the root: no `_expand` call reaches it.
-
-        st = initial()
-    return ex.graph, st, ex
+    return ex.graph, ex.target, ex
 
 
 def _children(graph: Graph, segs: tuple[str, ...]) -> list | None:
@@ -275,7 +257,7 @@ class Runner:
                     f"{'/'.join((*made, segs[len(made)]))} is not a call it makes"
                 )
             else:
-                self._positions[segs] = Position(st, kids, ex._defs)
+                self._positions[segs] = Position(st, kids, ex.defs)
         return self._positions[segs]
 
     # -- the expectations --

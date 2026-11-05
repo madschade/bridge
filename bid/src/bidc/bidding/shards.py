@@ -16,7 +16,9 @@ from collections.abc import Awaitable, Callable, Iterable, Sequence
 from pathlib import Path
 from typing import Any
 
-from bridgetypes.calls import Bid
+from bidc.core.hands.constraints.constraint import Constraint
+from bridgetypes.artifacts import Meaning, ShardIndex
+from bridgetypes.calls import call_from_json
 
 from .choose import Choice, Hand, Option, open_position, pick
 
@@ -33,17 +35,11 @@ def files(export_dir: Path | str) -> Load:
     return load
 
 
-def _segment(call: dict[str, Any]) -> str:
-    if call["kind"] == "bid":
-        return Bid(call["level"], call["strain"]).segment
-    return {"pass": "P", "double": "X", "redouble": "XX"}[call["kind"]]
-
-
-def _option(meaning: dict[str, Any]) -> Option:
+def _option(meaning: Meaning) -> Option:
     return Option(
-        call=_segment(meaning["call"]),
+        call=call_from_json(meaning["call"]).segment,
         priority=meaning.get("priority") or 0,
-        when=meaning["when"],
+        when=Constraint.from_json(meaning["when"]),
         why=meaning.get("why") or "",
         promises=tuple(meaning["promises"]),
         convention=meaning.get("conventionId"),
@@ -53,12 +49,14 @@ def _option(meaning: dict[str, Any]) -> Option:
 class ShardBidder:
     """One system's sharded export. Open it with `await ShardBidder.open(id, load)`."""
 
-    def __init__(self, system_id: str, load: Load, index: dict, meanings: list[dict]) -> None:
+    def __init__(
+        self, system_id: str, load: Load, index: ShardIndex, meanings: list[Meaning]
+    ) -> None:
         self.id = system_id
-        self.version: str = index["version"]
+        self.version = index["version"]
         self._load = load
-        self._roots: list[int] = index["roots"]
-        self._shard_size: int = index["shardSize"]
+        self._roots = index["roots"]
+        self._shard_size = index["shardSize"]
         self._meanings = [_option(m) for m in meanings]
         self._shards: dict[int, list[list[int]]] = {}
         self._options: dict[str, tuple[Option, ...] | None] = {}

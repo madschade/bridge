@@ -2,13 +2,32 @@
 
 from __future__ import annotations
 
-from bidc.core.expand import Graph
+from dataclasses import dataclass
+
+from bidc.core.graph import Graph
 from bridgetypes.auction import parse_path
 
 from .common import build, one_system
 
 
-def path_totals(graph: Graph) -> dict[str, int]:
+@dataclass(frozen=True, slots=True)
+class PathTotals:
+    """Counted root to leaf over the DAG."""
+
+    #: Positions, counted once per path that reaches them.
+    positions: int
+    #: Root-to-leaf auctions.
+    paths: int
+    #: Those that reach a legal end, or the root again.
+    finished: int
+
+    @property
+    def gaps(self) -> int:
+        """Those that stop at a position with no rule."""
+        return self.paths - self.finished
+
+
+def path_totals(graph: Graph) -> PathTotals:
     """Root-to-leaf totals over the DAG, without materialising the expansion.
 
     Counted on the DAG rather than on `bids.json` for two reasons: the flat file
@@ -54,12 +73,7 @@ def path_totals(graph: Graph) -> dict[str, int]:
         positions += t
         paths += lv
         finished += dn
-    return {
-        "positions": positions,
-        "paths": paths,
-        "finished": finished,
-        "gaps": paths - finished,
-    }
+    return PathTotals(positions, paths, finished)
 
 
 def cmd_stats(args) -> int:
@@ -71,7 +85,7 @@ def cmd_stats(args) -> int:
         depths[d] = depths.get(d, 0) + 1
     print(f"system        {program.system_id} — {program.system_name}")
     print(f"distinct      {len(graph.nodes)}")
-    for k, v in counts.items():
+    for k, v in counts._asdict().items():
         print(f"  {k:<11} {v}")
     print(f"shared        {graph.reused} subtree reuses")
     print(f"roots         {len(graph.roots)}")
@@ -83,10 +97,10 @@ def cmd_stats(args) -> int:
     # also finish. The two move in opposite directions, because writing a chapter
     # opens more frontier than it closes.
     t = path_totals(graph)
-    pct = (100 * t["finished"] / t["paths"]) if t["paths"] else 0.0
+    pct = (100 * t.finished / t.paths) if t.paths else 0.0
     print()
-    print(f"positions     {t['positions']} (path-expanded; {len(graph.nodes)} distinct)")
-    print(f"auctions      {t['paths']} root-to-leaf")
-    print(f"  finished    {t['finished']}  ({pct:.1f}%) reach a legal end (or the root again)")
-    print(f"  stop short  {t['gaps']}  ({100 - pct:.1f}%) hit a position with no rule")
+    print(f"positions     {t.positions} (path-expanded; {len(graph.nodes)} distinct)")
+    print(f"auctions      {t.paths} root-to-leaf")
+    print(f"  finished    {t.finished}  ({pct:.1f}%) reach a legal end (or the root again)")
+    print(f"  stop short  {t.gaps}  ({100 - pct:.1f}%) hit a position with no rule")
     return 0

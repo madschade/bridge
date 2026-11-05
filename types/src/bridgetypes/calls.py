@@ -12,9 +12,17 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from functools import cache
-from typing import Any, ClassVar
+from typing import ClassVar, NotRequired, TypedDict
 
 from .suits import Strain
+
+
+class CallJson(TypedDict):
+    """A call as an export writes it: its kind, and a bid's level and strain."""
+
+    kind: str
+    level: NotRequired[int]
+    strain: NotRequired[str]
 
 
 @dataclass(frozen=True, slots=True)
@@ -46,8 +54,8 @@ class Bid:
     def display(self) -> str:
         return f"{self.level}{self.strain.symbol}"
 
-    def to_json(self) -> dict[str, Any]:
-        return {"kind": self.kind, "level": self.level, "strain": self.strain}
+    def to_json(self) -> CallJson:
+        return CallJson(kind=self.kind, level=self.level, strain=self.strain)
 
     def __str__(self) -> str:
         return self.segment
@@ -61,8 +69,8 @@ class Pass:
     segment: ClassVar[str] = "P"
     display: ClassVar[str] = "Pass"
 
-    def to_json(self) -> dict[str, Any]:
-        return {"kind": self.kind}
+    def to_json(self) -> CallJson:
+        return CallJson(kind=self.kind)
 
     def __str__(self) -> str:
         return self.segment
@@ -76,8 +84,8 @@ class Double:
     segment: ClassVar[str] = "X"
     display: ClassVar[str] = "X"
 
-    def to_json(self) -> dict[str, Any]:
-        return {"kind": self.kind}
+    def to_json(self) -> CallJson:
+        return CallJson(kind=self.kind)
 
     def __str__(self) -> str:
         return self.segment
@@ -91,8 +99,8 @@ class Redouble:
     segment: ClassVar[str] = "XX"
     display: ClassVar[str] = "XX"
 
-    def to_json(self) -> dict[str, Any]:
-        return {"kind": self.kind}
+    def to_json(self) -> CallJson:
+        return CallJson(kind=self.kind)
 
     def __str__(self) -> str:
         return self.segment
@@ -127,3 +135,17 @@ def parse_call(segment: str) -> Call:
     if segment.upper().endswith("NT") and segment[0].isdigit():
         return Bid(int(segment[0]), Strain.NOTRUMP)
     raise ValueError(f"not a call: {segment!r}")
+
+
+def call_from_json(data: CallJson) -> Call:
+    """The call `to_json` wrote."""
+    match data:
+        case {"kind": Bid.kind, "level": level, "strain": strain}:
+            return Bid(level, Strain(strain))
+        case {"kind": Pass.kind}:
+            return PASS
+        case {"kind": Double.kind}:
+            return DOUBLE
+        case {"kind": Redouble.kind}:
+            return REDOUBLE
+    raise ValueError(f"not a call: {data!r}")

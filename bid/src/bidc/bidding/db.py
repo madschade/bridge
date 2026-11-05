@@ -24,6 +24,9 @@ from collections.abc import Iterable, Sequence
 from functools import cached_property
 from pathlib import Path
 
+from bidc.core.hands.constraints.constraint import Constraint
+from bridgetypes.artifacts import SystemHeader
+
 from .choose import Choice, Hand, Option, open_position, pick
 
 
@@ -56,7 +59,8 @@ class Bidder:
     def name(self) -> str:
         index = self.dir.parent / "systems.json"
         if index.is_file():
-            for s in json.loads(index.read_text()):
+            headers: list[SystemHeader] = json.loads(index.read_text())
+            for s in headers:
                 if s["id"] == self.id:
                     return s["name"]
         return self.id
@@ -82,7 +86,7 @@ class Bidder:
             Option(
                 call=p.rsplit("/", 1)[-1],
                 priority=prio or 0,
-                when=json.loads(when),
+                when=Constraint.from_json(json.loads(when)),
                 why=why or "",
                 promises=tuple(json.loads(promises)),
                 convention=conv,

@@ -7,9 +7,11 @@ from pathlib import Path
 
 import pytest
 
-from bidc.bidding.choose import Hand, holds, position
+from bidc.bidding.choose import Hand, position
 from bidc.bidding.db import Bidder
 from bidc.cli.main import main
+from bidc.core.hands.constraints.constraint import Constraint
+from bidc.core.hands.honours import Ak, SideAk, Top
 
 TINY = """\
 system tiny
@@ -76,7 +78,8 @@ def test_a_missing_export_is_reported(tmp_path: Path):
 def test_hand_facts():
     h = Hand.of(STRONG)
     assert h.klass.hcp == 16 and h.shape == (2, 3, 3, 5)
-    assert (h.top("S"), h.ak("S"), h.side_ak("S")) == (3, 2, 2)
+    assert (Top("S").count(h.placement), Ak("S").count(h.placement)) == (3, 2)
+    assert SideAk("S").count(h.placement) == 2
     with pytest.raises(ValueError):
         Hand.of(STRONG[:12])
 
@@ -104,4 +107,9 @@ def test_hand_facts():
     ],
 )
 def test_when_keys(when, expected):
-    assert holds(when, Hand.of(STRONG)) is expected
+    assert Hand.of(STRONG).meets(Constraint.from_json(when)) is expected
+
+
+def test_an_unknown_when_key_is_refused():
+    with pytest.raises(ValueError, match="unknown `when` key"):
+        Constraint.from_json({"hcpp": {"min": 1}})  # type: ignore[typeddict-unknown-key]

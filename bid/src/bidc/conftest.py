@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import pytest
 
-from bidc.core.expand import Graph
+from bidc.core.graph import Graph
 from bidc.core.lang.program import Program
 from bidc.tests.support import MINI, build
 

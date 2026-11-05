@@ -13,14 +13,13 @@ from __future__ import annotations
 
 import pytest
 
-from bidc.core.expand import Expander, compile_program, if_vocabulary
-from bidc.core.lang.call_rule import CallRule
+from bidc.core.expand import Expander, Job, compile_program
+from bidc.core.graph import Speaker
 from bidc.core.lang.decl import parse_program
-from bidc.core.lang.errors import Loc, SourceError
+from bidc.core.lang.errors import SourceError
 from bidc.core.lang.lines import read_nodes
-from bidc.core.state import State
 from bidc.export.rows import emit_flat
-from bridgetypes.auction import Auction, parse_path
+from bridgetypes.auction import Auction
 
 
 def compile_src(src: str):
@@ -280,7 +279,7 @@ on advancer
     # string load-bearing.
     by_path = {n.sample_path: n for n in g.nodes.values()}
     assert by_path["1C/P/1S/P"].children == []
-    assert any(path == "1C/P/1S/P" for _, path in ex.unfinished)
+    assert any(path == "1C/P/1S/P" for path in (g.path for g in ex.records.gaps))
 
 
 def test_a_gap_after_a_forcing_call_is_ranked_first():
@@ -380,7 +379,10 @@ def test_the_graph_holds_only_calls_the_system_makes():
 
     The graph is the system, and a legal call outside it has no node."""
     g = compile_src(MINIMAL)
-    assert {n.kind for n in g.nodes.values()} <= {"system", "opponent"}
+    assert {n.kind for n in g.nodes.values()} <= set(Speaker)
+    counts = g.counts()
+    assert counts.system + counts.opponent == len(g.nodes)
+    assert counts.system == sum(1 for n in g.nodes.values() if n.kind is Speaker.SYSTEM)
     # 1NT and pass, not all 36 legal openings.
     assert len(g.roots) == 2
     assert len(Auction().legal_calls()) == 36
@@ -532,54 +534,35 @@ on advancer
     assert [d for d in g.errors if "cycle" in d.message]
 
 
-# --- `^` : the cheapest bid in a strain ------------------------------------
+IF_BASE = """
+open
+  1H  hcp 13+, H 5+
+  pass hcp <=12   priority -1
+on overcaller
+  pass any   priority -1
+on advancer
+  pass any   priority -1
+on responder, partner-opened 1-major as M
+"""
 
 
-def test_the_cheapest_bid_in_a_strain_depends_on_rank_not_level():
-    """`^S` is the cheapest spade bid that outranks the standing bid.
-
-    Spelling the level out instead means one rule set per level, and keying off
-    `level` alone gets it wrong: over 2H a spade raise is still 2S, because
-    spades outrank hearts at the same level. That is the case this exists for.
-    """
-
-    ex = Expander(parse_program([]))
-
-    def resolve(path: str, pattern: str) -> str | None:
-        st = State(auction=parse_path(path)) if path else State(auction=Auction())
-        call = ex._cheapest_in_strain(
-            CallRule(pattern=pattern, when="", loc=Loc("test.bid", 1)), pattern, st
-        )
-        return call.segment if call else None
-
-    assert resolve("", "^H") == "1H"
-    assert resolve("1H", "^S") == "1S"  # same level: spades outrank hearts
-    assert resolve("1H", "^C") == "2C"  # clubs do not, so up a level
-    assert resolve("1H/1S", "^S") == "2S"
-    assert resolve("1H/1S/2H", "^S") == "2S"  # the case a `level` guard gets wrong
-    assert resolve("1S/P/2S/3C", "^C") == "4C"
-    # Each extra caret is one level higher — a jump rather than a simple raise.
-    assert resolve("1H", "^^S") == "2S"
-    assert resolve("1H/1S", "^^S") == "3S"
-    # Stepping off the top is not an error: the same rule set serves lower
-    # positions where the call exists.
-    assert resolve("7N", "^S") is None
+def test_an_if_tests_the_same_conditions_as_an_on():
+    """`if` reads the situation conditions: 2S only where partner opened at
+    the one level, uncontested."""
+    g = compile_src(IF_BASE + "  2S  hcp 10+   if uncontested, level <=1, not they-showed S\n")
+    (one_h,) = (g.nodes[i] for i in g.roots if g.nodes[i].call.segment == "1H")
+    responses = {g.nodes[i].call.segment for i in g.nodes[one_h.children[0]].children}
+    assert responses == {"2S"}
 
 
-def test_an_unknown_strain_after_a_caret_is_an_error():
-
-    ex = Expander(parse_program([]))
-    st = State(auction=Auction())
-    call = ex._cheapest_in_strain(CallRule(pattern="^Z", when="", loc=Loc("test.bid", 1)), "^Z", st)
-    assert call is None
-    assert any("not a strain" in d.message for d in ex.graph.errors)
+def test_an_unknown_if_condition_is_an_error():
+    g = compile_src(IF_BASE + "  2S  hcp 10+   if uncontestd\n")
+    assert any("unknown `if` condition 'uncontestd'" in d.message for d in g.errors)
 
 
-def test_the_if_guard_vocabulary_is_its_registered_conditions():
-    """The words an `if` can test by name are the conditions registered for it."""
-
-    vocab = if_vocabulary()
-    assert {"contested", "fit", "level", "depth", "role", "flag"} <= set(vocab)
+def test_an_if_cannot_bind_a_name():
+    g = compile_src(IF_BASE + "  2S  hcp 10+   if fit as F\n")
+    assert any("cannot bind" in d.message for d in g.errors)
 
 
 def test_an_if_guard_can_compare_suit_rank():
@@ -618,7 +601,7 @@ open
     )
     passed = [n for n in g.nodes.values() if n.sample_path == "P"]
     assert len(passed) == 1 and passed[0].children == []
-    assert "P" not in {path for _, path in ex.unfinished}
+    assert "P" not in {path for path in (g.path for g in ex.records.gaps)}
     assert not any(n.sample_path.startswith("P/") for n in g.nodes.values())
 
 
@@ -752,3 +735,19 @@ on responder
     assert any("unreachable everywhere" in d.message for d in g.warnings)
     g = compile_src(src.replace("4S  any", "4S  hcp 10+"))
     assert not any("unreachable" in d.message for d in g.warnings)
+
+
+def test_a_job_compiles_only_its_prefix_and_what_is_below_it():
+    """A job follows its prefix one call at a time, and with no budget left
+    leaves every position below to jobs of their own."""
+    program = parse_program([read_nodes(MINIMAL, "t.bid")])
+    ex = Expander(program, Job(prefix=("1N",), budget=0))
+    ex.expand_root()
+    assert [ex.graph.nodes[i].call.segment for i in ex.graph.roots] == ["1N"]
+    assert ex.target is not None and ex.target.auction.path == "1N"
+    assert ex.delegated == ["1N/P"]
+
+    root = Expander(program, Job(no_recurse=True))
+    root.expand_root()
+    assert all(not root.graph.nodes[i].children for i in root.graph.roots)
+    assert root.target is not None and root.target.depth == 0

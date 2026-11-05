@@ -11,8 +11,10 @@ from __future__ import annotations
 
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
-from typing import Any
+from typing import Required, TypedDict
 
+from bidc.core.hands.constraints.constraint import Constraint
+from bidc.core.hands.honours import TOP, Placement
 from bidc.core.hands.models import HandClass, Shape
 from bridgetypes.auction import parse_path
 from bridgetypes.by_suit import BySuit
@@ -20,7 +22,6 @@ from bridgetypes.calls import parse_call
 from bridgetypes.deck import HAND_SIZE
 from bridgetypes.ranks import Rank
 from bridgetypes.suits import Suit
-from bridgetypes.when import KEYS, Limits, LongerThan, When
 
 
 @dataclass(frozen=True, slots=True)
@@ -58,67 +59,14 @@ class Hand:
             ranks.count(Rank.KING),
         )
 
-    def top(self, suit: str) -> int:
-        """How many of the suit's ace, king and queen the hand holds."""
-        return sum(r in "AKQ" for r in self.holding(suit))
+    @property
+    def placement(self) -> Placement:
+        """Which of its ace, king and queen each suit holds."""
+        return BySuit.each(lambda s: frozenset(Rank(r) for r in self.holding(s)) & frozenset(TOP))
 
-    def ak(self, suit: str) -> int:
-        """How many of the suit's ace and king the hand holds."""
-        return sum(r in "AK" for r in self.holding(suit))
-
-    def side_ak(self, trump: str) -> int:
-        """Aces and kings outside `trump`."""
-        return sum(self.ak(s) for s in Suit if s != trump)
-
-
-def _within(rng: Limits, value: int) -> bool:
-    lo, hi = rng.get("min"), rng.get("max")
-    return (lo is None or value >= lo) and (hi is None or value <= hi)
-
-
-def _longer(lg: LongerThan, hc: HandClass) -> bool:
-    a, b = hc.length(lg["longer"]), hc.length(lg["shorter"])
-    return a >= b if lg.get("orEqual") else a > b
-
-
-def holds(when: When, hand: Hand, klass: HandClass | None = None) -> bool:
-    """Does `hand` satisfy an exported `when`?
-
-    Top-level keys are ANDed, with the `anyOf` and with each group in `allOf`;
-    `notes` are text and never evaluated; `{}` matches every hand.
-    """
-    if unknown := when.keys() - KEYS:
-        raise ValueError(f"unknown `when` key(s) {sorted(unknown)}")
-    hc = klass or hand.klass
-    if "hcp" in when and not _within(when["hcp"], hc.hcp):
-        return False
-    if "totalPoints" in when and not _within(when["totalPoints"], hc.total_points()):
-        return False
-    if (sp := when.get("supportPoints")) and not _within(sp, hc.support_points(sp["trump"])):
-        return False
-    if "ruleOf20" in when and not _within(when["ruleOf20"], hc.rule_of_20()):
-        return False
-    if not all(_within(r, hc.length(s)) for s, r in when.get("length", {}).items()):
-        return False
-    if "shortness" in when and not _within(when["shortness"], hc.shortest):
-        return False
-    if "doubletons" in when and not _within(when["doubletons"], hc.doubletons):
-        return False
-    if "aces" in when and not _within(when["aces"], hc.aces):
-        return False
-    if "kings" in when and not _within(when["kings"], hc.kings):
-        return False
-    if not all(_within(r, hand.top(s)) for s, r in when.get("top", {}).items()):
-        return False
-    if not all(_within(r, hand.ak(s)) for s, r in when.get("ak", {}).items()):
-        return False
-    if (side := when.get("sideAk")) and not _within(side, hand.side_ak(side["trump"])):
-        return False
-    if not all(_longer(lg, hc) for lg in when.get("longer", [])):
-        return False
-    if "anyOf" in when and not any(holds(w, hand, hc) for w in when["anyOf"]):
-        return False
-    return all(holds(w, hand, hc) for w in when.get("allOf", []))
+    def meets(self, need: Constraint) -> bool:
+        """Does this hand meet `need`, where its honours are included?"""
+        return need.holds(self.klass, self.placement)
 
 
 def position(auction: Sequence[str]) -> str:
@@ -139,10 +87,25 @@ class Option:
 
     call: str
     priority: int
-    when: When
+    #: The hands it is made with: its exported `when`, read back.
+    when: Constraint
     why: str
     promises: tuple[str, ...]
     convention: str | None
+
+
+class _Said(TypedDict, total=False):
+    why: str
+    promises: list[str]
+    convention: str
+
+
+class ChoiceJson(_Said):
+    """A `Choice` as a log writes it; what the system said is left out when empty."""
+
+    call: Required[str]
+    path: Required[str]
+    found: Required[bool]
 
 
 @dataclass(frozen=True, slots=True)
@@ -159,15 +122,15 @@ class Choice:
     promises: tuple[str, ...] = ()
     convention: str | None = None
 
-    def to_json(self) -> dict[str, Any]:
-        out: dict[str, Any] = {"call": self.call, "path": self.path, "found": self.found}
+    def to_json(self) -> ChoiceJson:
+        said = _Said()
         if self.why:
-            out["why"] = self.why
+            said.update(_Said(why=self.why))
         if self.promises:
-            out["promises"] = list(self.promises)
+            said.update(_Said(promises=list(self.promises)))
         if self.convention:
-            out["convention"] = self.convention
-        return out
+            said.update(_Said(convention=self.convention))
+        return ChoiceJson(call=self.call, path=self.path, found=self.found, **said)
 
 
 def open_position(auction: Sequence[str]) -> str:
@@ -184,9 +147,9 @@ def pick(
     pass, not found, when none does. Every bidder decides through this."""
     state = parse_path("/".join(auction))
     path = position(auction)
-    hc = hand.klass
+    hc, placement = hand.klass, hand.placement
     for opt in options or ():
-        if holds(opt.when, hand, hc):
+        if opt.when.holds(hc, placement):
             if not state.is_legal(parse_call(opt.call)):
                 raise ValueError(f"{system_id}: {opt.call} is not legal after {path!r}")
             return Choice(opt.call, path, True, opt.why, opt.promises, opt.convention)

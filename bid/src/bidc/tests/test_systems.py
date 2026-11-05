@@ -11,6 +11,7 @@ from __future__ import annotations
 import pytest
 
 from bidc.conform import run_system
+from bidc.core.graph import Level
 from bidc.core.lang.guard import parse_guard
 from bidc.core.matcher import vocabulary
 from bidc.tests.support import SYSTEMS, build
@@ -27,7 +28,7 @@ def system(request):
 
 def test_the_system_compiles_without_errors(system):
     _, graph, _ = system
-    errors = [d for d in graph.diagnostics if d.level == "error"]
+    errors = [d for d in graph.diagnostics if d.level is Level.ERROR]
     assert not errors, f"{len(errors)} error(s), e.g. {errors[0].message}"
 
 

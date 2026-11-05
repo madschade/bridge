@@ -15,6 +15,7 @@ from bridgetypes.calls import (
     Pass,
     Redouble,
     all_bids,
+    call_from_json,
     parse_call,
 )
 from bridgetypes.suits import Strain
@@ -58,3 +59,9 @@ def test_parse_call_reads_every_segment():
     with pytest.raises(ValueError):
         parse_call("1Z")
     assert len(all_bids()) == 35 and all_bids()[0] == Bid(1, Strain.CLUBS)
+
+
+def test_a_call_reads_back_from_its_json():
+    for c in ("1C", "3N", "7S", "P", "X", "XX"):
+        call = parse_call(c)
+        assert call_from_json(call.to_json()) == call

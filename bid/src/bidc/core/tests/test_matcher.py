@@ -10,8 +10,8 @@ from bidc.core.lang.errors import SourceError
 from bidc.core.lang.expr import Env, parse_constraint
 from bidc.core.lang.guard import parse_guard
 from bidc.core.lang.roles import ROLES
-from bidc.core.matcher import Matcher, vocabulary
-from bidc.core.state import initial
+from bidc.core.matcher import Matcher, compile_guard, vocabulary
+from bidc.core.state import State, initial
 from bridgetypes.auction import parse_path
 from bridgetypes.calls import DOUBLE, PASS, parse_call
 
@@ -30,7 +30,7 @@ def test_every_word_in_the_vocabulary_is_a_condition_the_matcher_answers():
     for word in vocab:
         clause = f"{word} {_ARGS.get(word, '')}".strip()
         try:
-            Matcher(st).match(parse_guard(clause))
+            _match(st, clause)
         except SourceError as e:
             pytest.fail(f"{clause!r} is listed but not recognised: {e.message}")
 
@@ -38,10 +38,10 @@ def test_every_word_in_the_vocabulary_is_a_condition_the_matcher_answers():
 def test_not_negates_a_condition_and_refuses_to_bind():
 
     st = _state_with_a_call()
-    held = Matcher(st).match(parse_guard("uncontested")) is not None
-    assert (Matcher(st).match(parse_guard("not uncontested")) is not None) is not held
+    held = _match(st, "uncontested") is not None
+    assert (_match(st, "not uncontested") is not None) is not held
     with pytest.raises(SourceError, match="cannot bind"):
-        Matcher(st).match(parse_guard("not we-opened suit as X"))
+        _match(st, "not we-opened suit as X")
 
 
 def test_an_unknown_condition_is_offered_the_derived_list():
@@ -49,7 +49,7 @@ def test_an_unknown_condition_is_offered_the_derived_list():
     whole reason the list exists."""
 
     with pytest.raises(SourceError) as excinfo:
-        Matcher(_state_with_a_call()).match(parse_guard("partner-oppened 1-major"))
+        _match(_state_with_a_call(), "partner-oppened 1-major")
     hint = excinfo.value.hint
     assert "partner-opened" in hint
     for word in vocabulary():
@@ -79,6 +79,8 @@ _ARGS = {
     "partner-calls": ">=1",
     "level": ">=1",
     "depth": ">=1",
+    "their-suits": "0",
+    "they-showed": "H",
     "flag": "some-flag",
 }
 
@@ -94,13 +96,13 @@ def test_partner_range_and_undoubled_read_the_state():
 
     narrow = initial().after(parse_call("1N"), parse_constraint("hcp 15-17", Env(defs={})))
     narrow = narrow.after(PASS, Constraint.any())
-    assert Matcher(narrow).match(parse_guard("partner-range <=7")) is not None
-    assert Matcher(narrow).match(parse_guard("undoubled")) is not None
+    assert _match(narrow, "partner-range <=7") is not None
+    assert _match(narrow, "undoubled") is not None
     wide = initial().after(parse_call("1S"), parse_constraint("hcp 11-21", Env(defs={})))
     wide = wide.after(PASS, Constraint.any())
-    assert Matcher(wide).match(parse_guard("partner-range <=7")) is None
+    assert _match(wide, "partner-range <=7") is None
     doubled = initial().after(parse_call("1N"), Constraint.any()).after(DOUBLE, Constraint.any())
-    assert Matcher(doubled).match(parse_guard("undoubled")) is None
+    assert _match(doubled, "undoubled") is None
 
 
 def test_competition_facts_track_who_acted_since_the_opponents_came_in():
@@ -113,11 +115,15 @@ def test_competition_facts_track_who_acted_since_the_opponents_came_in():
     for c in ["1H", "1S", "2H", "2S"]:  # N opens, E overcalls, S raises, W raises
         st = st.after(parse_path(c).calls[0], Constraint.any())
     # North: opened before the overcall, has not competed since.
-    assert Matcher(st).match(parse_guard("competed 0")) is not None
+    assert _match(st, "competed 0") is not None
     st = st.after(parse_path("3H").calls[0], Constraint.any())  # North competes
     st = st.after(parse_path("3S").calls[0], Constraint.any())  # East competes
     st = st.after(PASS, Constraint.any())  # South
     st = st.after(PASS, Constraint.any())  # West
     # North again: has competed (3H), and partner has only passed since.
-    assert Matcher(st).match(parse_guard("competed >=1")) is not None
-    assert Matcher(st).match(parse_guard("partner-acted-since-me")) is None
+    assert _match(st, "competed >=1") is not None
+    assert _match(st, "partner-acted-since-me") is None
+
+
+def _match(st: State, guard: str) -> dict[str, str] | None:
+    return Matcher(st).match(compile_guard(parse_guard(guard)))

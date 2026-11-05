@@ -70,14 +70,21 @@ class Auction:
         after: int = -1,
         before: int | None = None,
     ) -> list[tuple[int, Call]]:
-        end = len(self.calls) if before is None else before
-        return [
-            (i, c)
-            for i, c in enumerate(self.calls[:end])
-            if i > after
-            and (seat is None or self.seat_of(i) is seat)
-            and (side is None or self.seat_of(i).side is side)
-        ]
+        # A seat calls every fourth call and a side every second, so the calls
+        # kept are one stride through the auction.
+        if seat is not None:
+            if side is not None and seat.side is not side:
+                return []
+            first, step = self.dealer.steps_to(seat), 4
+        elif side is not None:
+            first, step = self.dealer.steps_to(side.seats[0]) % 2, 2
+        else:
+            first, step = 0, 1
+        start = max(after + 1, 0)
+        start += (first - start) % step
+        end = len(self.calls) if before is None else min(before, len(self.calls))
+        calls = self.calls
+        return [(i, calls[i]) for i in range(start, end, step)]
 
     def bids_by(
         self,
@@ -117,8 +124,10 @@ class Auction:
 
     def opening(self) -> tuple[int, Bid] | None:
         """The first bid, and its index."""
-        bids = self.bids_by()
-        return bids[0] if bids else None
+        for i, c in enumerate(self.calls):
+            if isinstance(c, Bid):
+                return i, c
+        return None
 
     def trailing_passes(self) -> int:
         """Passes since the last call that was not one."""
@@ -133,11 +142,11 @@ class Auction:
 
     def last_bid(self) -> tuple[Bid, Seat] | None:
         """The standing bid and the seat that made it."""
-        bids = self.bids_by()
-        if not bids:
-            return None
-        i, bid = bids[-1]
-        return bid, self.seat_of(i)
+        for i in range(len(self.calls) - 1, -1, -1):
+            c = self.calls[i]
+            if isinstance(c, Bid):
+                return c, self.seat_of(i)
+        return None
 
     def doubled_state(self) -> Doubled:
         """Whether the standing bid is doubled or redoubled."""

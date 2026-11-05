@@ -86,3 +86,18 @@ def test_system_fields():
     with pytest.raises(SourceError) as e:
         parse_program([read_nodes("system t\n  colour red\n", "t.bid")])
     assert all(w in e.value.hint for w in SYSTEM_FIELDS)
+
+
+def test_a_rule_reads_its_priority_as_a_number():
+    assert _rule("2C hcp 22+, priority 3").priority_value() == 3
+    assert _rule("2C hcp 22+").priority_value() == 0
+    with pytest.raises(SourceError, match="not a number"):
+        _rule("2C hcp 22+, priority {p}").priority_value()
+
+
+def test_a_rule_reads_its_if_as_clauses():
+    (fit, level) = _rule("2C hcp 22+, if not fit, level >=2").conditions()
+    assert (fit.words, fit.negated) == (("fit",), True)
+    assert (level.words, level.negated) == (("level", ">=2"), False)
+    (contested,) = _rule("2C hcp 22+, if not contested").conditions()
+    assert (contested.words, contested.negated) == (("contested",), True)

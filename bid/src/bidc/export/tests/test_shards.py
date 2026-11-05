@@ -7,11 +7,21 @@ from pathlib import Path
 
 import pytest
 
+from bidc.core.graph import OutNode
+from bidc.core.hands.constraints.constraint import Constraint
+from bidc.export.rows import FlatRow
 from bidc.export.shards import write_shards
+from bridgetypes.artifacts import Meaning
+from bridgetypes.calls import call_from_json, parse_call
 
 
-def row(path: str, display: str) -> dict:
-    return {"call": path.rsplit("/", 1)[-1], "display": display, "path": path}
+def row(path: str, display: str) -> FlatRow:
+    call = parse_call(path.rsplit("/", 1)[-1])
+    return FlatRow(path, OutNode(id=path, call=call, when=Constraint.any(), display=display))
+
+
+def segment(m: Meaning) -> str:
+    return call_from_json(m["call"]).segment
 
 
 ROWS = [
@@ -24,7 +34,7 @@ ROWS = [
 ]
 
 
-def read(dest: Path) -> tuple[dict, list[dict], list[list[int]]]:
+def read(dest: Path) -> tuple[dict, list[Meaning], list[list[int]]]:
     index = json.loads((dest / "index.json").read_text())
     meanings = json.loads((dest / "meanings.json").read_text())
     entries = []
@@ -40,14 +50,15 @@ def test_the_tree_reads_back_whatever_the_shard_size(tmp_path, shard_size):
 
     def walk(node: int, prefix: str) -> list[tuple[str, str]]:
         meaning, *kids = entries[node]
-        path = f"{prefix}/{meanings[meaning]['call']}" if prefix else meanings[meaning]["call"]
+        seg = segment(meanings[meaning])
+        path = f"{prefix}/{seg}" if prefix else seg
         out = [(path, meanings[meaning]["display"])]
         for kid in kids:
             out += walk(kid, path)
         return out
 
     rebuilt = [pair for root in index["roots"] for pair in walk(root, "")]
-    assert rebuilt == [(r["path"], r["display"]) for r in ROWS]
+    assert rebuilt == [(r.path, r.node.display) for r in ROWS]
     assert len(list((tmp_path / "nodes").iterdir())) == -(-len(ROWS) // shard_size)
 
 

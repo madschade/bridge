@@ -13,62 +13,64 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+from typing import TypedDict
 
-from bidc.core.expand import Graph, OutNode
+from bidc.core.graph import Graph, OutNode
 from bidc.core.lang.program import Program
+from bridgetypes.artifacts import Graph as GraphDoc
+from bridgetypes.artifacts import GraphNode, SystemHeader
+from bridgetypes.when import When
+
+from .rows import details
 
 
-def graph_row(n: OutNode) -> dict:
+class _Shown(TypedDict, total=False):
+    when: When
+    display: str
+    promises: list[str]
+
+
+class _Links(TypedDict, total=False):
+    next: list[str]
+
+
+def graph_row(n: OutNode) -> GraphNode:
     """One node's entry in `graph.json`.
 
     A compact row. `call` is the path segment rather than the three-field object,
     and anything the reader can derive is left out: an empty rule, an empty
     promise list, and a display string that is just the call formatted.
     """
-    row: dict = {"call": n.call.segment}
-    when = n.when.to_json()
-    if when:
-        row["when"] = when
+    shown = _Shown()
+    if when := n.when.to_json():
+        shown.update(_Shown(when=when))
     if n.display != n.call.display:
-        row["display"] = n.display
+        shown.update(_Shown(display=n.display))
     if n.promises:
-        row["promises"] = n.promises
-    if n.denies:
-        row["denies"] = n.denies
-    if n.why:
-        row["why"] = n.why
-    if n.follow_up:
-        row["followUp"] = n.follow_up
-    if n.convention:
-        row["conventionId"] = n.convention
-    if n.instruction:
-        row["instruction"] = n.instruction
-    if n.priority is not None:
-        row["priority"] = n.priority
-    if n.children:
-        row["next"] = n.children
-    return row
+        shown.update(_Shown(promises=n.promises))
+    links = _Links(next=n.children) if n.children else _Links()
+    return GraphNode(call=n.call.segment, **shown, **details(n), **links)
 
 
-def _system_header(program: Program) -> dict:
-    return {
-        "id": program.system_id,
-        "name": program.system_name or program.system_id,
-        "summary": program.system_summary,
-    }
+def _system_header(program: Program) -> SystemHeader:
+    return SystemHeader(
+        id=program.system_id,
+        name=program.system_name or program.system_id,
+        summary=program.system_summary,
+    )
 
 
-def emit_graph(graph: Graph, program: Program) -> dict:
+def emit_graph(graph: Graph, program: Program) -> GraphDoc:
     """The DAG: one entry per distinct node, children by id.
 
     This is the graph with its sharing kept explicit — a subtree reached by
     several auctions appears once and is referenced from each.
     """
-    return {
-        "system": _system_header(program),
-        "roots": graph.roots,
-        "nodes": {str(i): graph_row(n) for i, n in sorted(graph.nodes.items())},
-    }
+    return GraphDoc(
+        system=_system_header(program),
+        roots=graph.roots,
+        nodes={str(i): graph_row(n) for i, n in sorted(graph.nodes.items())},
+    )
 
 
 def write_graph(path: Path, graph: Graph, program: Program) -> int:

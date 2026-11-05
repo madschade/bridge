@@ -217,3 +217,13 @@ def test_a_constraint_reads_as_its_cases():
     assert str(c) == "hcp 12-14 | hcp 18-19"
     assert str(Constraint.never()) == "never"
     assert str(Constraint.any()) == "any"
+
+
+def test_dropping_masks_keeps_a_catchall_s_and_recomputes_the_rest():
+    c = parse_constraint("hcp 15-17", Env(defs={}))
+    before = c.mask()
+    c.drop_masks()
+    assert c.mask() == before
+    catchall = Constraint.catchall(0b101)
+    catchall.drop_masks()
+    assert catchall.mask() == 0b101

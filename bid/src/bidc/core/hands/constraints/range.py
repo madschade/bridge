@@ -35,6 +35,10 @@ class Range:
         hi = None if self.max is None else self.max + d
         return Range(lo, hi)
 
+    @staticmethod
+    def from_json(limits: Limits) -> Range:
+        return Range(limits.get("min"), limits.get("max"))
+
     def to_json(self) -> Limits:
         out = Limits()
         if self.min is not None:

@@ -15,11 +15,16 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-from bidc.core.hands.honours import Local
-from bridgetypes.when import Limits, When
+from bidc.core.hands.honours import Local, Placement
+from bidc.core.hands.metrics import metric_kinds
+from bidc.core.hands.models import HandClass
+from bridgetypes.when import KEYS, Limits, When
 
 from ._factoring import factored
 from .bound import Bound
+from .longer import Longer
+from .note import Note
+from .range import Range
 from .term import Term
 
 _ANY = Term()
@@ -61,6 +66,13 @@ class Constraint:
 
     def is_any(self) -> bool:
         return self.terms == (_ANY,)
+
+    def drop_masks(self) -> None:
+        """Forget the cached masks, which `mask` and `local_mask` work out
+        again from the terms. A catch-all keeps its mask: its terms say any."""
+        if not self.is_any():
+            object.__setattr__(self, "_mask", None)
+        object.__setattr__(self, "_fine", None)
 
     # -- algebra --
 
@@ -118,7 +130,32 @@ class Constraint:
     def satisfiable(self) -> bool:
         return self.mask() != 0
 
+    def holds(self, hc: HandClass, placement: Placement | None = None) -> bool:
+        """Does a hand meet one of the terms? See `Term.holds`."""
+        return any(t.holds(hc, placement) for t in self.terms)
+
     # -- export --
+
+    @staticmethod
+    def from_json(when: When) -> Constraint:
+        """The constraint an exported `when` says: its top-level bounds, ANDed
+        with one of its `anyOf` cases and with each group in `allOf`."""
+        if unknown := when.keys() - KEYS:
+            raise ValueError(f"unknown `when` key(s) {sorted(unknown)}")
+        bounds = tuple(
+            Bound(metric, Range.from_json(limits))
+            for kind in metric_kinds()
+            for metric, limits in kind.read(when)
+        )
+        out = Constraint.of(Term(bounds, Longer.read(when), Note.read(when)))
+        if cases := when.get("anyOf"):
+            choice = Constraint.never()
+            for case in cases:
+                choice = choice.disjoin(Constraint.from_json(case))
+            out = out.conjoin(choice)
+        for group in when.get("allOf", []):
+            out = out.conjoin(Constraint.from_json(group))
+        return out
 
     def to_json(self) -> When:
         """Its `when`, factored into shared parts and choices (`_factoring.py`)."""

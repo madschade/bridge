@@ -4,11 +4,15 @@ A guard is a comma-separated conjunction of clauses, each one of the conditions
 registered here (`SITUATION`), or `not` and one that binds nothing. Clauses are
 matched in order and may bind a variable (`as M`), so a later clause can refer
 to an earlier binding — `other-major as X` needs a major already bound.
+
+`compile_guard` resolves each clause to its condition once, and
+`Matcher.match` tests the result at a position.
 """
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass
 
 from bidc.core.lang.call_classes import is_class
 from bidc.core.lang.errors import Loc, SourceError
@@ -20,7 +24,7 @@ from bridgetypes.doubled import Doubled
 from bridgetypes.seats import Seat
 from bridgetypes.suits import Strain, Suit
 
-from .conditions import Conditions, Slot, compare
+from .conditions import Condition, Conditions, Slot, compare
 from .state import State
 
 #: Every condition an `on` guard can test.
@@ -53,35 +57,31 @@ class Matcher:
 
     # -- entry --
 
-    def match(self, guard: Guard) -> dict[str, str] | None:
-        """Bindings if every clause holds, else None."""
+    def match(self, tests: Sequence[Test]) -> dict[str, str] | None:
+        """Bindings if every clause of a compiled guard holds, else None."""
         self.bindings = {}
-        for clause in guard.clauses:
-            if not self._clause(clause, guard.loc):
+        for test in tests:
+            if not test.holds(self):
                 return None
         return dict(self.bindings)
 
-    def _clause(self, clause: str, loc: Loc | None) -> bool:
-        words = clause.split()
-        # Negation of any condition that binds nothing: `not partner-passed`.
-        # A binding made under `not` would name something that does not exist,
-        # so the inner condition may not bind.
-        if words[:1] == ["not"] and len(words) > 1:
-            if "as" in words:
-                raise SourceError(
-                    loc,
-                    f"`{clause}`: a negated condition cannot bind a name",
-                    "bind it in a separate condition, outside the `not`",
-                )
-            return not self._clause(" ".join(words[1:]), loc)
-        found = SITUATION.find(words, loc)
+    def holds(self, words: Sequence[str], loc: Loc | None) -> bool:
+        """One clause of a rule's `if`: a condition that binds nothing."""
+        found = SITUATION.find(list(words), loc)
         if found is None:
             raise SourceError(
                 loc,
-                f"unknown situation condition {clause!r}",
-                f"known conditions: {', '.join(vocabulary())}",
+                f"unknown `if` condition {' '.join(words)!r}",
+                f"known conditions: {', '.join(vocabulary())}, or the forms "
+                "A == B, A != B and, comparing suit rank, A < B / A > B / A <= B / A >= B",
             )
         condition, args = found
+        if Slot.VAR in condition.pattern:
+            raise SourceError(
+                loc,
+                f"`if {' '.join(words)}`: an `if` cannot bind a name",
+                "bind it in the situation's `on`",
+            )
         return condition.test(self, *args)
 
     # -- roles --
@@ -106,6 +106,10 @@ class Matcher:
     @SITUATION("contested")
     def _contested_(self) -> bool:
         return self.contested
+
+    @SITUATION("intervening-bid")
+    def _intervening_bid(self) -> bool:
+        return bool(self.st.auction.bids_by(side=self.st.side.other))
 
     # -- what partner's opening was, binding its suit --
 
@@ -255,6 +259,16 @@ class Matcher:
             return False
         call = self._their_last_bid()
         return call is not None and call.strain is Strain.NOTRUMP
+
+    # How many suits they have shown naturally.
+    @SITUATION("their-suits", COUNT)
+    def _their_suits_count(self, count: str) -> bool:
+        return compare(len(self.st.suits.of(self.st.side.other)), count)
+
+    # Whether they have shown this suit naturally.
+    @SITUATION("they-showed", WORD)
+    def _they_showed(self, suit: str) -> bool:
+        return suit.upper() in self.st.suits.of(self.st.side.other)
 
     # The suit they are bidding now: the strain of their most recent bid, which
     # is the suit a double or a competitive bid is aimed at. When they went back
@@ -607,3 +621,74 @@ for word, role in ROLES.items():
 def vocabulary() -> tuple[str, ...]:
     """Every condition an `on` guard can test, and `not`."""
     return tuple(sorted({*SITUATION.vocabulary(), "not"}))
+
+
+@dataclass(frozen=True, slots=True)
+class Holds:
+    """A clause that is one condition, with its slots' words."""
+
+    condition: Condition
+    args: tuple[str, ...]
+
+    def holds(self, m: Matcher) -> bool:
+        return self.condition.test(m, *self.args)
+
+
+@dataclass(frozen=True, slots=True)
+class Not:
+    """`not` and a clause."""
+
+    inner: Test
+
+    def holds(self, m: Matcher) -> bool:
+        return not self.inner.holds(m)
+
+
+@dataclass(frozen=True, slots=True)
+class Broken:
+    """A clause that is no condition. It raises its error when reached, so a
+    guard that fails on an earlier clause stays silent, as it would unresolved."""
+
+    error: SourceError
+
+    def holds(self, m: Matcher) -> bool:
+        raise self.error
+
+
+type Test = Holds | Not | Broken
+
+
+def compile_guard(guard: Guard) -> tuple[Test, ...]:
+    """Each of a guard's clauses resolved to the condition it is."""
+    return tuple(_compile(clause, guard.loc) for clause in guard.clauses)
+
+
+def _compile(clause: str, loc: Loc | None) -> Test:
+    words = clause.split()
+    # Negation of any condition that binds nothing: `not partner-passed`. A
+    # binding made under `not` would name something that does not exist, so the
+    # inner condition may not bind.
+    if words[:1] == ["not"] and len(words) > 1:
+        if "as" in words:
+            return Broken(
+                SourceError(
+                    loc,
+                    f"`{clause}`: a negated condition cannot bind a name",
+                    "bind it in a separate condition, outside the `not`",
+                )
+            )
+        return Not(_compile(" ".join(words[1:]), loc))
+    try:
+        found = SITUATION.find(words, loc)
+    except SourceError as e:
+        return Broken(e)
+    if found is None:
+        return Broken(
+            SourceError(
+                loc,
+                f"unknown situation condition {clause!r}",
+                f"known conditions: {', '.join(vocabulary())}",
+            )
+        )
+    condition, args = found
+    return Holds(condition, tuple(args))
