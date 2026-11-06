@@ -12,6 +12,19 @@ from bidc.bidding.db import Bidder
 from bidc.cli.main import main
 from bidc.core.hands.constraints.constraint import Constraint
 from bidc.core.hands.honours import Ak, SideAk, Top
+from bridgetypes.calls import PASS, Call, parse_call
+from bridgetypes.cards import Card
+from bridgetypes.ranks import Rank
+from bridgetypes.suits import Suit
+
+
+def cards(text: str) -> tuple[Card, ...]:
+    return tuple(Card(c) for c in text.split())
+
+
+def calls(path: str) -> list[Call]:
+    return [parse_call(c) for c in path.split("/")] if path else []
+
 
 TINY = """\
 system tiny
@@ -26,9 +39,9 @@ open
 """
 
 # S AKQ32  H 432  D 432  C 32: 9 HCP, 5-3-3-2.
-WEAK = ("SA", "SK", "SQ", "S3", "S2", "H4", "H3", "H2", "D4", "D3", "D2", "C3", "C2")
+WEAK = cards("SA SK SQ S3 S2 H4 H3 H2 D4 D3 D2 C3 C2")
 # S AKQ32  H AK2  D 432  C 32: 16 HCP.
-STRONG = ("SA", "SK", "SQ", "S3", "S2", "HA", "HK", "H2", "D4", "D3", "D2", "C3", "C2")
+STRONG = cards("SA SK SQ S3 S2 HA HK H2 D4 D3 D2 C3 C2")
 
 
 @pytest.fixture(scope="module")
@@ -45,25 +58,25 @@ def bidder(tmp_path_factory) -> Iterator[Bidder]:
 
 def test_the_highest_priority_match_is_chosen(bidder):
     c = bidder.choose(STRONG, [])
-    assert (c.call, c.found, c.path) == ("1S", True, "")
+    assert (c.call, c.found, c.path) == (parse_call("1S"), True, "")
     assert c.why == "Five spades and an opening."
-    assert bidder.choose(WEAK, []).call == "P"
+    assert bidder.choose(WEAK, []).call == PASS
 
 
 def test_leading_passes_are_the_opening_position(bidder):
-    assert position(["P", "P"]) == ""
-    assert position(["P", "1S", "P"]) == "1S/P"
-    assert bidder.choose(STRONG, ["P", "P", "P"]).call == "1S"
+    assert position(calls("P/P")) == ""
+    assert position(calls("P/1S/P")) == "1S/P"
+    assert bidder.choose(STRONG, calls("P/P/P")).call == parse_call("1S")
 
 
 def test_a_position_the_system_does_not_reach_passes(bidder):
-    c = bidder.choose(STRONG, ["1H"])
-    assert (c.call, c.found, c.path) == ("P", False, "1H")
+    c = bidder.choose(STRONG, calls("1H"))
+    assert (c.call, c.found, c.path) == (PASS, False, "1H")
 
 
 def test_a_finished_auction_takes_no_call(bidder):
     with pytest.raises(ValueError):
-        bidder.choose(STRONG, ["P", "P", "P", "P"])
+        bidder.choose(STRONG, calls("P/P/P/P"))
 
 
 def test_the_id_and_name_come_from_the_export(bidder):
@@ -80,8 +93,11 @@ def test_hand_facts():
     assert h.klass.hcp == 16 and h.shape == (2, 3, 3, 5)
     assert (Top("S").count(h.placement), Ak("S").count(h.placement)) == (3, 2)
     assert SideAk("S").count(h.placement) == 2
+    assert h.holding(Suit.SPADES) == (Rank.ACE, Rank.KING, Rank.QUEEN, Rank.THREE, Rank.TWO)
     with pytest.raises(ValueError):
         Hand.of(STRONG[:12])
+    with pytest.raises(ValueError):
+        Hand.of((*STRONG[:12], STRONG[0]))
 
 
 @pytest.mark.parametrize(

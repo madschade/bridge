@@ -36,7 +36,7 @@ subcommand.
 | `core/lang/`      | Reads `.bid` text: lines and locations, declarations, constraints, `on` guards. Knows nothing about compiling. |
 | `core/hands/`     | Hands and sets of hands: hand classes, the universe of them, metrics, constraints and their masks. Knows nothing about auctions. |
 | `core/`           | Compiling: the auction state (`state.py`), the conditions a guard can test (`conditions.py`), matching guards to the state (`matcher.py`), choosing a position's situation (`dispatch.py`), the walk (`expand.py`), the checks at each position (`proofs.py`, over a `universe.py`), what the walk notes for its end-of-run reports (`records.py`), the compiled graph (`graph.py`), and splitting the walk across processes (`parallel.py`). |
-| `export/`         | Writing a `Graph` out in each format.                                                     |
+| `export/`         | Writing a `Graph` out in each format, and the TypeScript runtime with its conformance cases. |
 | `bidding/`        | Bidding a hand from an export.                                                            |
 | `cli/`            | The command line.                                                                         |
 

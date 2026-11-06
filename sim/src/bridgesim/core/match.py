@@ -12,15 +12,45 @@ from __future__ import annotations
 from collections import Counter
 from collections.abc import Iterator
 from dataclasses import dataclass, field
-from typing import Any
+from typing import TypedDict
 
+from bridgetypes.deal import board_deal
 from bridgetypes.seats import Side
-from playc.core.cards import board_deal
 from score import duplicate
 
-from .hand import HandResult, run_hand
-from .library import Library, Lineup, Team
+from .hand import HandJson, HandResult, run_hand
+from .library import Library, Lineup, Team, TeamJson
 from .parallel import boards
+
+
+class MatchJson(TypedDict):
+    board: int
+    imps: int
+    first: HandJson
+    second: HandJson
+
+
+class TeamStatsJson(TypedDict):
+    team: TeamJson
+    boards: int
+    imps: int
+    won: int
+    lost: int
+    tied: int
+    winRate: float
+    impsPerBoard: float
+    declared: int
+    made: int
+    contracts: dict[str, int]
+    calls: int
+    unfound: int
+
+
+class ReportJson(TypedDict):
+    boards: int
+    passedOut: int
+    a: TeamStatsJson
+    b: TeamStatsJson
 
 
 @dataclass(frozen=True, slots=True)
@@ -36,13 +66,13 @@ class Match:
         """Team A's IMPs on the board; team B's are the negative."""
         return duplicate.imps(self.first.score - self.second.score)
 
-    def to_json(self) -> dict[str, Any]:
-        return {
-            "board": self.board,
-            "imps": self.imps,
-            "first": self.first.to_json(),
-            "second": self.second.to_json(),
-        }
+    def to_json(self) -> MatchJson:
+        return MatchJson(
+            board=self.board,
+            imps=self.imps,
+            first=self.first.to_json(),
+            second=self.second.to_json(),
+        )
 
 
 def _match_board(lib: Library, seed: int, board: int, a: Team, b: Team) -> Match:
@@ -103,22 +133,22 @@ class TeamStats:
     def make_rate(self) -> float:
         return self.made / self.declared if self.declared else 0.0
 
-    def to_json(self) -> dict[str, Any]:
-        return {
-            "team": self.team.to_json(),
-            "boards": self.boards,
-            "imps": self.imps,
-            "won": self.won,
-            "lost": self.lost,
-            "tied": self.tied,
-            "winRate": self.win_rate,
-            "impsPerBoard": self.imps_per_board,
-            "declared": self.declared,
-            "made": self.made,
-            "contracts": dict(self.contracts.most_common()),
-            "calls": self.calls,
-            "unfound": self.unfound,
-        }
+    def to_json(self) -> TeamStatsJson:
+        return TeamStatsJson(
+            team=self.team.to_json(),
+            boards=self.boards,
+            imps=self.imps,
+            won=self.won,
+            lost=self.lost,
+            tied=self.tied,
+            winRate=self.win_rate,
+            impsPerBoard=self.imps_per_board,
+            declared=self.declared,
+            made=self.made,
+            contracts=dict(self.contracts.most_common()),
+            calls=self.calls,
+            unfound=self.unfound,
+        )
 
 
 @dataclass(slots=True)
@@ -154,7 +184,7 @@ class Report:
             return
         stats.declared += 1
         stats.made += play.result >= 0
-        stats.contracts[f"{contract.level}{contract.denom}{'X' * contract.doubled}"] += 1
+        stats.contracts[contract.text] += 1
 
     def summary(self, top: int = 8) -> str:
         lines = [f"{self.boards} board(s), {self.passed_out} table(s) passed out", ""]
@@ -171,13 +201,13 @@ class Report:
             ]
         return "\n".join(lines)
 
-    def to_json(self) -> dict[str, Any]:
-        return {
-            "boards": self.boards,
-            "passedOut": self.passed_out,
-            "a": self.a.to_json(),
-            "b": self.b.to_json(),
-        }
+    def to_json(self) -> ReportJson:
+        return ReportJson(
+            boards=self.boards,
+            passedOut=self.passed_out,
+            a=self.a.to_json(),
+            b=self.b.to_json(),
+        )
 
 
 def compare(

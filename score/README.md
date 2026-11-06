@@ -1,8 +1,7 @@
 # score — bridge scoring
 
-The score of a contract at duplicate, the IMP scale, the dealer and
-vulnerability of a board, and scores across contracts for a known or uncertain
-number of tricks. Pure Python; its types are `bridgetypes`'.
+The score of a contract at duplicate, the IMP scale, and scores across
+contracts for a known or uncertain number of tricks. Pure Python; its types are `bridgetypes`'.
 
 ```python
 from score.duplicate import imps, score
@@ -23,12 +22,10 @@ Scores are the declaring side's, positive when the contract makes.
 
 | function | returns |
 |---|---|
-| `score(level, denom, doubled, vul, tricks)` | the score when declarer takes `tricks`, 0 to 13 |
+| `score(level, denom, doubled, vul, tricks)` | the score when declarer takes `tricks`, 0 to 13; a level outside 1 to 7 or tricks outside 0 to 13 is a `ValueError` |
 | `level_scores(denom, doubled, vul, tricks)` | the score at each level from 1 to 7, for the same tricks |
 | `expected_score(level, denom, doubled, vul, chances)` | the expected score, `chances[t]` being the chance of `t` tricks |
 | `imps(difference)` | the IMPs a score difference is worth, signed like it |
-| `dealer(board)`, `vulnerability(board)` | the board's dealer and vulnerability, repeating every 16 boards |
-| `vulnerable(board, seat)` | whether `seat`'s side is vulnerable on the board |
 | `Chicago()` | a four-deal Chicago game: `.dealer`, `.vulnerability`, `.record(level, denom, doubled, declarer, tricks)`, `.scores`, `.total`, `.over` |
 
 ## Develop

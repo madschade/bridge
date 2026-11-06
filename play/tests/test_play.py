@@ -16,6 +16,9 @@ from pathlib import Path
 import pytest
 
 from bridgetypes.cards import Card
+from bridgetypes.contract import Contract
+from bridgetypes.deal import parse_deal, random_deal
+from bridgetypes.rng import Rng
 from bridgetypes.seats import Seat
 from bridgetypes.suits import Suit
 from playc.cli import editor
@@ -23,20 +26,12 @@ from playc.cli.editor import GRAMMAR
 from playc.cli.main import main
 from playc.conformance import generate, verify
 from playc.core import facts
-from playc.core.cards import (
-    BOARD_SEATS,
-    DECK,
-    board_seed,
-    deal_board,
-    parse_deal,
-    random_deal,
-)
 from playc.core.compile import Compiled, cells, check, compile_strategy, discover, resolve
-from playc.core.engine import Contract, PlayError, Table, Trick, View, Visibility
+from playc.core.compiled import CardsExpr
+from playc.core.engine import PlayError, Table, Trick, View, Visibility
 from playc.core.facts import sample_deal, situation, voids
 from playc.core.lang import CLAUSES, parse_strategy
 from playc.core.lines import SourceError, read_nodes
-from playc.core.rng import Rng
 from playc.export import typescript
 from playc.export.strategy import to_json
 from playc.runtime.bot import Bot, BotPlayer, play_out
@@ -64,6 +59,12 @@ def bot(src: str) -> Bot:
 
 def shipped(sid: str) -> Bot:
     return Bot(to_json(compile_strategy(STRATEGIES, sid)))
+
+
+def pick(cards: CardsExpr) -> str:
+    """The pick that chooses from `cards`."""
+    assert "pick" in cards
+    return cards["pick"]
 
 
 # --- the engine --------------------------------------------------------------
@@ -262,9 +263,10 @@ on any
   play lowest legal else
 """)
     rule = s.situations[0].rules[0]
-    assert rule.cards["pick"] == "lowest"
-    assert rule.when is not None
-    assert rule.when["cmp"] == ">=" and rule.when["args"][0] == {
+    assert pick(rule.cards) == "lowest"
+    when = rule.when
+    assert when is not None and "cmp" in when
+    assert when["cmp"] == ">=" and when["args"][0] == {
         "count": {"filter": "masters", "of": {"set": "ours"}}
     }
 
@@ -419,7 +421,7 @@ def test_a_strategy_plays_the_convention_chosen_or_the_default(tmp_path):
         tmp_path,
         {**AGREEMENT, "strategies/t/a.play": "strategy t\nplays pick\non any\n  play card else\n"},
     )
-    assert resolve(src, "t").situations[0].rules[0].cards["pick"] == "lowest"
+    assert pick(resolve(src, "t").situations[0].rules[0].cards) == "lowest"
     s = resolve(src, "t", {"pick": "high"})
     assert s.plays == {"pick": "high"}
     assert s.situations[0].rules[0].cards == {"pick": "highest", "n": 1, "of": {"set": "legal"}}
@@ -481,7 +483,7 @@ def test_a_child_plays_its_parents_agreements_in_the_rules_it_inherits(tmp_path)
     )
     child = resolve(src, "child", {"pick": "high"})
     assert child.plays == {"pick": "high"}
-    assert child.situations[0].rules[0].cards["pick"] == "highest"
+    assert pick(child.situations[0].rules[0].cards) == "highest"
 
 
 def test_a_childs_def_means_the_new_thing_in_inherited_rules(tmp_path):
@@ -493,7 +495,7 @@ def test_a_childs_def_means_the_new_thing_in_inherited_rules(tmp_path):
             "strategies/child/a.play": "strategy child\n  extends parent\ndef card  lowest legal\n",
         },
     )
-    assert resolve(src, "child").situations[0].rules[0].cards["pick"] == "lowest"
+    assert pick(resolve(src, "child").situations[0].rules[0].cards) == "lowest"
 
 
 def test_extends_cycle_is_an_error(tmp_path):
@@ -765,33 +767,3 @@ def test_build_skips_when_nothing_changed(tmp_path, capsys):
     # One strategy always builds, and a full build afterwards is not fooled.
     assert "up to date" not in build("basic")
     assert "up to date" not in build()
-
-
-def test_a_board_is_the_deal_and_dealer_the_website_gives_its_seed():
-    dealer, hands = deal_board(42)
-    assert dealer == "E"
-    assert hands[Seat.WEST] == (
-        "C4",
-        "C8",
-        "D2",
-        "D3",
-        "DQ",
-        "DA",
-        "HT",
-        "HJ",
-        "S4",
-        "S6",
-        "ST",
-        "SQ",
-        "SA",
-    )
-    assert sorted(c for h in hands.values() for c in h) == sorted(DECK)
-    assert [deal_board(s)[0] for s in range(4)] == list(BOARD_SEATS)
-    assert deal_board(2**32 + 5) == deal_board(5)
-
-
-def test_a_board_seed_gives_the_dealer_asked_for():
-    for dealer in BOARD_SEATS:
-        for rand in (0, 1, 7, 2**32 - 1):
-            seed = board_seed(dealer, rand)
-            assert 0 < seed < 2**32 and deal_board(seed)[0] == dealer

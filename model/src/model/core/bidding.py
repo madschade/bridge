@@ -15,11 +15,12 @@ import numpy as np
 import torch
 
 from bidc.bidding.choose import Choice
-from bridgesim.core.hand import Bidding, Call, contract_of
+from bridgesim.core.hand import Bidding, Call
 from bridgesim.core.library import Library
+from bridgetypes.board import dealer, vulnerable
+from bridgetypes.calls import PASS, parse_call
 from bridgetypes.seats import Seat, Side
 from deals.core.corpus import Board
-from score.duplicate import dealer, vulnerable
 
 from .auction import AuctionState
 from .encode import CALLS, auction_vector, hand_vector, hands_vector, vul_vector
@@ -95,14 +96,14 @@ def bid_boards(
     n = len(boards)
     states = [AuctionState() for _ in range(n)]
     choices: list[list[Choice]] = [[] for _ in range(n)]
-    first = [Seat(dealer(b.board)) for b in boards]
+    first = [dealer(b.board) for b in boards]
     kept: dict[str, LearnerCalls] = {}
 
     def position(i: int) -> Seat:
         return first[i].after(states[i].to_call)
 
     def add(i: int, choice: Choice) -> None:
-        states[i].add(choice.call)
+        states[i].add(choice.call.segment)
         choices[i].append(choice)
 
     def model_calls(caller: Caller, rows: list[int]) -> None:
@@ -145,7 +146,7 @@ def bid_boards(
             k.deals.append(np.array(rows))
             k.north_south.append(np.array([p.side is Side.NS for p in positions]))
         for i, a in zip(rows, actions.tolist(), strict=True):
-            add(i, Choice(CALLS[a], "/".join(states[i].calls), True))
+            add(i, Choice(parse_call(CALLS[a]), "/".join(states[i].calls), True))
 
     active = list(range(n))
     while active:
@@ -154,10 +155,11 @@ def bid_boards(
             state, pos = states[i], position(i)
             caller = tables[i].caller(pos)
             if len(state.calls) >= MAX_AUCTION or caller.kind == "pass":
-                add(i, Choice("P", "/".join(state.calls), True))
+                add(i, Choice(PASS, "/".join(state.calls), True))
             elif caller.kind == "system":
                 bidder = models.library.bidder(caller.name)
-                add(i, bidder.choose(boards[i].deal[pos], state.calls))
+                auction = [parse_call(c) for c in state.calls]
+                add(i, bidder.choose(boards[i].deal[pos], auction))
             else:
                 waiting.setdefault(caller, []).append(i)
         for caller, rows in waiting.items():
@@ -168,7 +170,7 @@ def bid_boards(
     for i in range(len(boards)):
         seats = [first[i].after(k) for k in range(len(choices[i]))]
         calls = tuple(Call(s, c) for s, c in zip(seats, choices[i], strict=True))
-        biddings.append(Bidding(first[i], calls, contract_of([(c.seat, c.call) for c in calls])))
+        biddings.append(Bidding(first[i], calls))
     return biddings, kept
 
 

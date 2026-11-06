@@ -24,9 +24,9 @@ W = "system:sayc"
 from __future__ import annotations
 
 import tomllib
-from dataclasses import dataclass, fields
+from dataclasses import dataclass, fields, replace
 from pathlib import Path
-from typing import Any
+from typing import cast
 
 from bridgetypes.seats import Seat
 from deals.core.corpus import DEFAULT_PATH
@@ -99,28 +99,39 @@ class RunConfig:
         return cls.parse(tomllib.loads(path.read_text()), path.stem)
 
     @classmethod
-    def parse(cls, raw: dict[str, Any], default_name: str) -> RunConfig:
+    def parse(cls, raw: dict[str, object], default_name: str) -> RunConfig:
+        """The config a parsed TOML file holds; a setting unknown or of the
+        wrong type is a `ValueError` naming it."""
         _known(raw, {"name", "start", "data", "train", "table"}, "the config")
-        data = _section(Data, raw.get("data", {}), "[data]")
+        data_raw = _table(raw.get("data", {}), "[data]")
+        _known(data_raw, {f.name for f in fields(Data)}, "[data]")
+        default = Data()
         data = Data(
-            Path(data.corpus),
-            data.seed,
-            _span(data.train, "train"),
-            _span(data.holdout, "holdout"),
+            Path(_typed(data_raw.get("corpus", str(default.corpus)), str, "[data] corpus")),
+            _typed(data_raw.get("seed", default.seed), int, "[data] seed"),
+            _span(data_raw.get("train", default.train), "train"),
+            _span(data_raw.get("holdout", default.holdout), "holdout"),
         )
-        training = _section(Training, raw.get("train", {}), "[train]")
+        training = _training(_table(raw.get("train", {}), "[train]"))
         if training.reward not in ("par", "best"):
             raise ValueError(f"[train] reward is par or best, given {training.reward!r}")
+        tables_raw = raw.get("table", [])
+        if not isinstance(tables_raw, list):
+            raise ValueError("[[table]] is a list of tables")
         tables = []
-        for t in raw.get("table", []):
+        for item in cast(list[object], tables_raw):
+            t = _table(item, "a [[table]]")
             _known(t, {"weight", *Seat}, "a [[table]]")
             missing = [s for s in Seat if s not in t]
             if missing:
                 raise ValueError(f"a [[table]] has no seat for {', '.join(missing)}")
-            n, e, s, w = (t[seat] for seat in Seat)
-            tables.append(Table.parse(n, e, s, w, float(t.get("weight", 1))))
-        start = {str(k): str(v) for k, v in raw.get("start", {}).items()}
-        config = cls(raw.get("name", default_name), data, training, tuple(tables), start)
+            n, e, s, w = (_typed(t[seat], str, f"a [[table]]'s {seat}") for seat in Seat)
+            weight = _typed(t.get("weight", 1), (int, float), "a [[table]]'s weight")
+            tables.append(Table.parse(n, e, s, w, float(weight)))
+        start_raw = _table(raw.get("start", {}), "[start]")
+        start = {k: _typed(v, str, f"[start] {k}") for k, v in start_raw.items()}
+        name = _typed(raw.get("name", default_name), str, "name")
+        config = cls(name, data, training, tuple(tables), start)
         if not config.learners:
             raise ValueError("no table has a learner: nothing to train")
         strangers = set(start) - set(config.learners)
@@ -129,15 +140,38 @@ class RunConfig:
         return config
 
 
-def _known(raw: dict[str, Any], keys: set[str], where: str) -> None:
+def _known(raw: dict[str, object], keys: set[str], where: str) -> None:
     unknown = set(raw) - keys
     if unknown:
         raise ValueError(f"{where} has unknown settings: {', '.join(sorted(unknown))}")
 
 
-def _section[T](cls: type[T], raw: dict[str, Any], where: str) -> T:
-    _known(raw, {f.name for f in fields(cls)}, where)  # type: ignore[arg-type]
-    return cls(**raw)
+def _table(value: object, where: str) -> dict[str, object]:
+    """A TOML table: its keys are strings."""
+    if not isinstance(value, dict):
+        raise ValueError(f"{where} is a table of settings, given {value!r}")
+    return cast(dict[str, object], value)
+
+
+def _typed[T](value: object, kind: type[T] | tuple[type[T], ...], where: str) -> T:
+    """`value`, checked to be a `kind`; TOML's `true` is not a number here."""
+    if not isinstance(value, kind) or (isinstance(value, bool) and kind is not bool):
+        raise ValueError(f"{where} has the wrong type: {value!r}")
+    return value
+
+
+def _training(raw: dict[str, object]) -> Training:
+    """`[train]`: each setting the type of its default, an int allowed for a float."""
+    _known(raw, {f.name for f in fields(Training)}, "[train]")
+    default = Training()
+    values: dict[str, object] = {}
+    for name, value in raw.items():
+        kind = type(getattr(default, name))
+        if kind is float:
+            values[name] = float(_typed(value, (int, float), f"[train] {name}"))
+        else:
+            values[name] = _typed(value, kind, f"[train] {name}")
+    return replace(default, **values)  # type: ignore[arg-type]
 
 
 def _span(value: object, name: str) -> tuple[int, int]:

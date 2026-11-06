@@ -3,11 +3,11 @@
 from __future__ import annotations
 
 from bridgesim.core.dd import declarer_tricks
+from bridgetypes.contract import Contract
+from bridgetypes.deal import board_deal
 from bridgetypes.seats import Seat
 from bridgetypes.suits import Strain
 from deals.core import corpus
-from playc.core.cards import board_deal
-from playc.core.engine import Contract
 
 
 def test_corpus_builds_resumes_and_matches_the_solver(tmp_path):

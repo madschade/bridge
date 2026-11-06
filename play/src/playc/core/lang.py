@@ -31,30 +31,30 @@ Every expression is parsed to the JSON form the runtime evaluates, so what
 from __future__ import annotations
 
 import re
+from collections.abc import Callable
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Literal, overload
 
 from . import facts
+from .compiled import CardsExpr, Expr, ExprKind, NumberExpr, SuitExpr, Term, TestExpr
 from .engine import Visibility
-from .facts import ATTRIBUTES
+from .facts import On, merged
 from .lines import Loc, Node, SourceError
 
 #: What each `on` clause constrains. Clauses combine with commas; the more
 #: attributes a situation constrains, the more specific it is.
-CLAUSES: dict[str, dict[str, object]] = {
-    "any": {},
-    "declarer": {"role": "declarer"},
-    "defender": {"role": "defender"},
-    "leading": {"position": 1},
-    "second-hand": {"position": 2},
-    "third-hand": {"position": 3},
-    "fourth-hand": {"position": 4},
-    "trumps": {"denom": "trumps"},
-    "notrump": {"denom": "notrump"},
-    "opening-lead": {"role": "defender", "position": 1, "opening": True},
+CLAUSES: dict[str, On] = {
+    "any": On(),
+    "declarer": On(role="declarer"),
+    "defender": On(role="defender"),
+    "leading": On(position=1),
+    "second-hand": On(position=2),
+    "third-hand": On(position=3),
+    "fourth-hand": On(position=4),
+    "trumps": On(denom="trumps"),
+    "notrump": On(denom="notrump"),
+    "opening-lead": On(role="defender", position=1, opening=True),
 }
-
-Expr = dict[str, Any]
 
 
 @dataclass(slots=True)
@@ -67,12 +67,12 @@ class LookAhead:
 
 @dataclass(slots=True)
 class Rule:
-    cards: Expr
+    cards: CardsExpr
     loc: Loc
     #: `maximizing` or `minimizing`, with the number each card is judged by.
     direction: str = ""
-    measure: Expr | None = None
-    when: Expr | None = None
+    measure: NumberExpr | None = None
+    when: TestExpr | None = None
     #: Percent of the times the rule applies that it is followed.
     chance: int | None = None
     is_else: bool = False
@@ -87,17 +87,19 @@ class Rule:
         return self.when is None and self.chance is None and total(self.cards)
 
 
-def total(cards: Expr) -> bool:
+def total(cards: CardsExpr) -> bool:
     """Does this set always hold a legal card? Only `legal` and `hand` (which
     holds every legal card), and the highest or lowest of either."""
-    if cards.get("set") in ("legal", "hand"):
-        return True
-    return cards.get("pick") in facts.RANKED_PICKS and cards["n"] == 1 and total(cards["of"])
+    if "set" in cards:
+        return cards["set"] in ("legal", "hand")
+    if "pick" in cards:
+        return cards["pick"] in facts.RANKED_PICKS and cards["n"] == 1 and total(cards["of"])
+    return False
 
 
 @dataclass(slots=True)
 class Situation:
-    on: dict[str, object]
+    on: On
     text: str
     loc: Loc
     #: The `on` as written, for a strategy that inherits it to read again with
@@ -129,7 +131,7 @@ class Strategy:
     #: convention chosen for it.
     plays: dict[str, str] = field(default_factory=dict)
     #: The terms of those conventions, as they define them: (kind, expression).
-    terms: dict[str, tuple[str, Expr]] = field(default_factory=dict)
+    terms: dict[str, Term] = field(default_factory=dict)
     situations: list[Situation] = field(default_factory=list)
 
 
@@ -157,7 +159,7 @@ def plays(n: Node) -> list[str]:
 def parse_strategy(
     forests: list[list[Node]],
     inherited: dict[str, Node] | None = None,
-    terms: dict[str, tuple[str, Expr]] | None = None,
+    terms: dict[str, Term] | None = None,
 ) -> Strategy:
     """One strategy from the node forests of all of its files.
 
@@ -238,15 +240,14 @@ def _header(n: Node) -> Strategy:
 
 
 def parse_situation(n: Node, defs: Defs) -> Situation:
-    on: dict[str, object] = {}
+    on = On()
     for clause in (c.strip() for c in n.rest.split(",")):
         if clause not in CLAUSES:
             raise n.error(f"unknown situation {clause!r}", f"situations: {', '.join(CLAUSES)}")
-        for attr, value in CLAUSES[clause].items():
-            if on.get(attr, value) != value:
-                raise n.error(f"`{clause}` contradicts an earlier clause of `on {n.rest}`")
-            on[attr] = value
-    assert set(on) <= set(ATTRIBUTES)
+        both = merged(on, CLAUSES[clause])
+        if both is None:
+            raise n.error(f"`{clause}` contradicts an earlier clause of `on {n.rest}`")
+        on = both
     sit = Situation(on, n.rest, n.loc, n)
     for c in n.children:
         sit.rules.append(_rule(c, defs))
@@ -342,21 +343,17 @@ class CycleError(SourceError):
 class Defs:
     """The `def`s in scope, each parsed on first use, and `terms` already read."""
 
-    def __init__(
-        self, nodes: dict[str, Node], terms: dict[str, tuple[str, Expr]] | None = None
-    ) -> None:
+    def __init__(self, nodes: dict[str, Node], terms: dict[str, Term] | None = None) -> None:
         self.nodes = nodes
-        self.done: dict[str, tuple[str, Expr]] = dict(terms or {})
+        self.done: dict[str, Term] = dict(terms or {})
         self.parsing: list[str] = []
 
     def __contains__(self, name: str) -> bool:
         return name in self.nodes or name in self.done
 
-    def get(self, name: str) -> tuple[str, Expr]:
-        """(kind, expression), where kind is `test`, `number` or `cards`.
-
-        A body is read as a test if it can be, then a number, then cards.
-        """
+    def get(self, name: str) -> Term:
+        """(kind, expression). A body is read as a test if it can be, then a
+        number, then cards."""
         if name in self.done:
             return self.done[name]
         n = self.nodes[name]
@@ -365,17 +362,17 @@ class Defs:
         body = def_parts(n)[1]
         self.parsing.append(name)
         try:
-            for kind, method in (("test", "condition"), ("number", "number"), ("cards", "cards")):
+            for read in READINGS:
                 p = Parser(tokenize(body), self, n)
                 try:
-                    expr = getattr(p, method)()
+                    term = read(p)
                 except CycleError:
                     raise
                 except SourceError:
                     continue
                 if p.done():
-                    self.done[name] = (kind, expr)
-                    return self.done[name]
+                    self.done[name] = term
+                    return term
             raise n.error(f"cannot read `{body}` as a test, a number or a set of cards")
         finally:
             self.parsing.pop()
@@ -412,16 +409,23 @@ class Parser:
     def error(self, message: str, hint: str = "") -> SourceError:
         return self.node.error(message, hint)
 
-    def _def(self, kind: str) -> Expr | None:
+    @overload
+    def _def(self, kind: Literal[ExprKind.CARDS]) -> CardsExpr | None: ...
+    @overload
+    def _def(self, kind: Literal[ExprKind.NUMBER]) -> NumberExpr | None: ...
+    @overload
+    def _def(self, kind: Literal[ExprKind.TEST]) -> TestExpr | None: ...
+    def _def(self, kind: ExprKind) -> Expr | None:
+        """The `def` or term of this kind the next word names, taken."""
         word = self.peek()
-        if word in self.defs and self.defs.get(word)[0] == kind:
+        if word in self.defs and self.defs.get(word)[0] is kind:
             self.i += 1
             return self.defs.get(word)[1]
         return None
 
     # --- cards
 
-    def cards(self) -> Expr:
+    def cards(self) -> CardsExpr:
         word = self.peek()
         if word in facts.PICKS:
             self.i += 1
@@ -430,28 +434,37 @@ class Parser:
         if m and self.peek(1) in facts.PICKS:
             self.i += 2
             return {"pick": self.tokens[self.i - 1], "n": int(m[1]), "of": self.cards()}
-        out = self.card_atom()
+        out: CardsExpr = self.card_atom()
         while True:
             word = self.peek()
-            if word in facts.SUIT_FILTERS:
+            if word == "in":
                 self.i += 1
-                out = {word: self.suit(), "of": out}
-            elif word in facts.SET_FILTERS:
+                out = {"in": self.suit(), "of": out}
+            elif word == "not-in":
                 self.i += 1
-                out = {word: self.card_atom(), "of": out}
+                out = {"not-in": self.suit(), "of": out}
+            elif word == "above":
+                self.i += 1
+                out = {"above": self.card_atom(), "of": out}
+            elif word == "below":
+                self.i += 1
+                out = {"below": self.card_atom(), "of": out}
+            elif word == "except":
+                self.i += 1
+                out = {"except": self.card_atom(), "of": out}
             elif word in facts.PLAIN_FILTERS:
                 self.i += 1
                 out = {"filter": word, "of": out}
-            elif word in facts.NUMBER_FILTERS:
+            elif word == "heading":
                 self.i += 1
                 n = self.take()
                 if not n.isdigit() or int(n) < 2:
                     raise self.error(f"`{word}` takes a whole number of 2 or more")
-                out = {word: int(n), "of": out}
+                out = {"heading": int(n), "of": out}
             else:
                 return out
 
-    def card_atom(self) -> Expr:
+    def card_atom(self) -> CardsExpr:
         word = self.peek()
         if word == "(":
             self.i += 1
@@ -477,7 +490,7 @@ class Parser:
         if word in facts.SETS:
             self.i += 1
             return {"set": word}
-        found = self._def("cards")
+        found = self._def(ExprKind.CARDS)
         if found is not None:
             return found
         raise self.error(
@@ -486,7 +499,7 @@ class Parser:
             "a `def`, or ( ... )",
         )
 
-    def suit(self) -> Expr:
+    def suit(self) -> SuitExpr:
         word = self.take()
         if word in facts.SUITS_NAMED:
             return {"suit": word}
@@ -499,21 +512,21 @@ class Parser:
 
     # --- numbers
 
-    def number(self) -> Expr:
-        out = self._term()
+    def number(self) -> NumberExpr:
+        out: NumberExpr = self._term()
         while self.peek() in ("+", "-"):
             op = self.take()
             out = {"op": op, "args": [out, self._term()]}
         return out
 
-    def _term(self) -> Expr:
-        out = self._factor()
+    def _term(self) -> NumberExpr:
+        out: NumberExpr = self._factor()
         while self.peek() == "*":
             self.take()
             out = {"op": "*", "args": [out, self._factor()]}
         return out
 
-    def _factor(self) -> Expr:
+    def _factor(self) -> NumberExpr:
         word = self.peek()
         if word.isdigit():
             self.i += 1
@@ -523,13 +536,16 @@ class Parser:
             out = self.number()
             self.expect(")")
             return out
-        if word in ("count", "rank"):
+        if word == "count":
             self.i += 1
-            return {word: self.cards()}
+            return {"count": self.cards()}
+        if word == "rank":
+            self.i += 1
+            return {"rank": self.cards()}
         if word in facts.NUMBERS:
             self.i += 1
             return {"number": word}
-        found = self._def("number")
+        found = self._def(ExprKind.NUMBER)
         if found is not None:
             return found
         raise self.error(
@@ -539,25 +555,28 @@ class Parser:
 
     # --- tests
 
-    def condition(self) -> Expr:
+    def condition(self) -> TestExpr:
         parts = [self._test()]
         while self.peek() == ",":
             self.take()
             parts.append(self._test())
         return parts[0] if len(parts) == 1 else {"and": parts}
 
-    def _test(self) -> Expr:
+    def _test(self) -> TestExpr:
         word = self.peek()
         if word == "not":
             self.i += 1
             return {"not": self._test()}
-        if word in ("any", "no"):
+        if word == "any":
             self.i += 1
-            return {word: self.cards()}
+            return {"any": self.cards()}
+        if word == "no":
+            self.i += 1
+            return {"no": self.cards()}
         if word in facts.CONDITIONS:
             self.i += 1
             return {"test": word}
-        found = self._def("test")
+        found = self._def(ExprKind.TEST)
         if found is not None:
             return found
         left = self.number()
@@ -567,3 +586,11 @@ class Parser:
                 f"expected a comparison, found {op or 'the end of the line'!r}", "= != < <= > >="
             )
         return {"cmp": op, "args": [left, self.number()]}
+
+
+#: The ways a `def` body is read, in the order they are tried.
+READINGS: tuple[Callable[[Parser], Term], ...] = (
+    lambda p: (ExprKind.TEST, p.condition()),
+    lambda p: (ExprKind.NUMBER, p.number()),
+    lambda p: (ExprKind.CARDS, p.cards()),
+)

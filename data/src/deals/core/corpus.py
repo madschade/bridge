@@ -2,7 +2,7 @@
 
 A deal never changes, and neither do the tricks each strain takes from each
 seat with perfect play, so they are worth working out once and keeping. Each
-row is one board as the simulator deals it (`playc.core.cards.board_deal`), so
+row is one board as the simulator deals it (`bridgetypes.deal.board_deal`), so
 a corpus lines up with every run made from the same seed.
 
 One table, `deals`:
@@ -24,11 +24,12 @@ from pathlib import Path
 
 import dds3
 
+from bridgetypes.board import dealer, vulnerability
+from bridgetypes.contract import Contract
+from bridgetypes.dds import DDS_STRAINS
+from bridgetypes.deal import Deal, board_deal, deal_pbn, parse_deal
 from bridgetypes.seats import Seat
-from bridgetypes.suits import Strain, Suit
-from playc.core.cards import Deal, board_deal, deal_pbn, parse_deal
-from playc.core.engine import Contract
-from score import duplicate
+from bridgetypes.suits import Strain
 
 #: `data/deals.db`, beside this package's `src/`.
 DEFAULT_PATH = Path(__file__).resolve().parents[3] / "deals.db"
@@ -42,9 +43,6 @@ def column(strain: Strain, declarer: Seat) -> str:
 
 TRICK_COLUMNS = tuple(column(s, d) for s in Strain for d in Seat)
 
-#: DDS lists strains spades, hearts, diamonds, clubs, notrump.
-#: DDS lists strains spades first, notrump last.
-DDS_STRAINS = (*(s.strain for s in reversed(Suit)), Strain.NOTRUMP)
 #: Deals per call to DDS, which spreads each call over every core.
 _BATCH = 32
 
@@ -128,8 +126,8 @@ def build(
                 (
                     seed,
                     b,
-                    duplicate.dealer(b),
-                    duplicate.vulnerability(b),
+                    dealer(b),
+                    vulnerability(b),
                     deal_pbn(d),
                     *(t[c] for c in TRICK_COLUMNS),
                 )

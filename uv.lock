@@ -93,6 +93,7 @@ version = "0.1.0"
 source = { editable = "sim" }
 dependencies = [
     { name = "bidc" },
+    { name = "bridgetypes" },
     { name = "dds3" },
     { name = "playc" },
     { name = "score" },
@@ -101,6 +102,7 @@ dependencies = [
 [package.metadata]
 requires-dist = [
     { name = "bidc", editable = "bid" },
+    { name = "bridgetypes", editable = "types" },
     { name = "dds3" },
     { name = "playc", editable = "play" },
     { name = "score", editable = "score" },
@@ -287,7 +289,6 @@ source = { editable = "data" }
 dependencies = [
     { name = "bridgetypes" },
     { name = "dds3" },
-    { name = "playc" },
     { name = "score" },
 ]
 
@@ -300,7 +301,6 @@ dev = [
 requires-dist = [
     { name = "bridgetypes", editable = "types" },
     { name = "dds3" },
-    { name = "playc", editable = "play" },
     { name = "score", editable = "score" },
 ]
 
@@ -429,7 +429,9 @@ name = "model"
 version = "0.1.0"
 source = { editable = "model" }
 dependencies = [
+    { name = "bidc" },
     { name = "bridgesim" },
+    { name = "bridgetypes" },
     { name = "dds3" },
     { name = "deals" },
     { name = "numpy" },
@@ -439,7 +441,9 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [
+    { name = "bidc", editable = "bid" },
     { name = "bridgesim", editable = "sim" },
+    { name = "bridgetypes", editable = "types" },
     { name = "dds3" },
     { name = "deals", editable = "data" },
     { name = "numpy", specifier = ">=2.5.4" },

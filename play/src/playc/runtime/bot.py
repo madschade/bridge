@@ -29,18 +29,26 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from dataclasses import dataclass, field
-from typing import Any, Protocol
+from typing import Protocol
 
 from bridgetypes.cards import Card
+from bridgetypes.rng import Rng
 from bridgetypes.seats import Seat
 from bridgetypes.suits import Suit
 from playc.core import facts
+from playc.core.compiled import (
+    BodyJson,
+    CardsExpr,
+    NumberExpr,
+    RuleJson,
+    StrategyJson,
+    SuitExpr,
+    TestExpr,
+    measure,
+)
 from playc.core.engine import Table, View, Visibility
 from playc.core.facts import sample_deal, situation
-from playc.core.rng import Rng
 from playc.export.strategy import FORMAT
-
-Expr = dict[str, Any]
 
 
 class LoadError(ValueError):
@@ -62,14 +70,11 @@ class Decision:
 # --- expressions -------------------------------------------------------------
 
 
-def cards(e: Expr, view: View, it: set[Card]) -> set[Card]:
+def cards(e: CardsExpr, view: View, it: set[Card]) -> set[Card]:
+    if "seat" in e:
+        return facts.SEAT_SETS[e["set"]](view, facts.SEAT_WORDS[e["seat"]](view))
     if "set" in e:
-        name = e["set"]
-        if name == "it":
-            return set(it)
-        if name in facts.SEAT_SETS:
-            return facts.SEAT_SETS[name](view, facts.SEAT_WORDS[e["seat"]](view))
-        return facts.SETS[name](view)
+        return set(it) if e["set"] == "it" else facts.SETS[e["set"]](view)
     of = cards(e["of"], view, it)
     if "pick" in e:
         return facts.picked(view, of, e["pick"], e["n"])
@@ -92,14 +97,14 @@ def cards(e: Expr, view: View, it: set[Card]) -> set[Card]:
     raise LoadError(f"not a set of cards: {e}")
 
 
-def suit_of(e: Expr, view: View, it: set[Card]) -> Suit | None:
+def suit_of(e: SuitExpr, view: View, it: set[Card]) -> Suit | None:
     if "suit" in e:
         return facts.SUITS_NAMED[e["suit"]](view)
     found = cards(e["suit-of"], view, it)
     return max(found, key=lambda c: c.order).suit if found else None
 
 
-def number(e: Expr, view: View, it: set[Card]) -> float:
+def number(e: NumberExpr, view: View, it: set[Card]) -> float:
     if "num" in e:
         return e["num"]
     if "count" in e:
@@ -114,7 +119,7 @@ def number(e: Expr, view: View, it: set[Card]) -> float:
     return {"+": a + b, "-": a - b, "*": a * b}[e["op"]]
 
 
-def test(e: Expr, view: View, it: set[Card]) -> bool:
+def test(e: TestExpr, view: View, it: set[Card]) -> bool:
     if "and" in e:
         return all(test(x, view, it) for x in e["and"])
     if "not" in e:
@@ -133,7 +138,7 @@ def test(e: Expr, view: View, it: set[Card]) -> bool:
 
 
 class Bot:
-    def __init__(self, compiled: dict[str, Any]) -> None:
+    def __init__(self, compiled: StrategyJson) -> None:
         if compiled.get("format") != FORMAT:
             raise LoadError(
                 f"compiled format {compiled.get('format')}, this runtime reads {FORMAT}"
@@ -141,7 +146,7 @@ class Bot:
         self.id: str = compiled["id"]
         self.compiled = compiled
         #: Every strategy this one can look ahead with, itself included.
-        self.library: dict[str, dict[str, Any]] = {**compiled["library"], self.id: compiled}
+        self.library: dict[str, BodyJson] = {**compiled["library"], self.id: compiled}
         self.visibility = Visibility(compiled["visibility"])
 
     def choose(self, view: View, rng: Rng) -> Decision:
@@ -160,7 +165,7 @@ class Bot:
         cell = situation(view)
         legal = set(view.legal())
         for sit in body["situations"]:
-            if any(cell[k] != v for k, v in sit["on"].items()):
+            if not facts.applies(sit["on"], cell):
                 continue
             for rule in sit["rules"]:
                 if "when" in rule and not test(rule["when"], view, set()):
@@ -172,11 +177,11 @@ class Bot:
                     continue
                 values: dict[Card, float] = {}
                 pool = candidates
-                direction = "maximizing" if "maximizing" in rule else "minimizing"
-                if direction in rule:
+                judged = measure(rule)
+                if judged is not None:
+                    direction, by = judged
                     values = {
-                        c: self._judge(rule, direction, view, c, rng, horizon, table)
-                        for c in candidates
+                        c: self._judge(rule, by, view, c, rng, horizon, table) for c in candidates
                     }
                     target = (max if direction == "maximizing" else min)(values.values())
                     pool = [c for c in candidates if values[c] == target]
@@ -187,18 +192,17 @@ class Bot:
 
     def _judge(
         self,
-        rule: dict[str, Any],
-        direction: str,
+        rule: RuleJson,
+        by: NumberExpr,
         view: View,
         card: Card,
         rng: Rng,
         horizon: int | None,
         table: Table | None,
     ) -> float:
-        measure = rule[direction]
         ahead = rule.get("lookAhead")
         if ahead is None:
-            return number(measure, view, {card})
+            return number(by, view, {card})
         if "deals" in rule:
             worlds = [Table.at(view, sample_deal(view, rng)) for _ in range(rule["deals"])]
         else:
@@ -216,7 +220,7 @@ class Bot:
             while len(t.plays) < stop:
                 seat_view = t.view(t.player, sub)
                 t.apply(self._choose(ahead["with"], seat_view, rng, stop, t).card)
-            total += number(measure, t.seen_by(view.player, view.to_play, Visibility.ALL), {card})
+            total += number(by, t.seen_by(view.player, view.to_play, Visibility.ALL), {card})
             while len(t.plays) > start:
                 t.undo()
         return total / len(worlds)

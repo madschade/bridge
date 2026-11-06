@@ -21,9 +21,10 @@ from __future__ import annotations
 import json
 import re
 from pathlib import Path
-from typing import Any
 
 from playc.core.compile import Compiled
+from playc.core.compiled import CardsExpr, NumberExpr, RuleJson, SuitExpr, TestExpr, measure
+from playc.core.facts import On
 
 from .strategy import body_json
 
@@ -32,15 +33,13 @@ TS = Path(__file__).resolve().parents[1] / "runtime" / "ts"
 RUNTIME = TS / "runtime.ts"
 CONFORM = TS / "conform.ts"
 
-Expr = dict[str, Any]
-
 
 def ident(sid: str) -> str:
     """A strategy id as a TypeScript identifier: `double-dummy` -> `S_double_dummy`."""
     return "S_" + re.sub(r"\W", "_", sid)
 
 
-def lit(value: Any) -> str:
+def lit(value: object) -> str:
     """A JSON value as a TypeScript literal."""
     return json.dumps(value, ensure_ascii=False)
 
@@ -52,14 +51,11 @@ def lit(value: Any) -> str:
 CMP = {"=": "===", "!=": "!==", "<": "<", "<=": "<=", ">": ">", ">=": ">="}
 
 
-def cards(e: Expr) -> str:
+def cards(e: CardsExpr) -> str:
+    if "seat" in e:
+        return f"R.seatSets[{lit(e['set'])}](v, R.seatWords[{lit(e['seat'])}](v))"
     if "set" in e:
-        name = e["set"]
-        if name == "it":
-            return "it"
-        if "seat" in e:
-            return f"R.seatSets[{lit(name)}](v, R.seatWords[{lit(e['seat'])}](v))"
-        return f"R.sets[{lit(name)}](v)"
+        return "it" if e["set"] == "it" else f"R.sets[{lit(e['set'])}](v)"
     of = cards(e["of"])
     if "pick" in e:
         return f"R.picked(v, {of}, {lit(e['pick'])}, {e['n']})"
@@ -80,13 +76,13 @@ def cards(e: Expr) -> str:
     raise ValueError(f"not a set of cards: {e}")
 
 
-def suit(e: Expr) -> str:
+def suit(e: SuitExpr) -> str:
     if "suit" in e:
         return f"R.suits[{lit(e['suit'])}](v)"
     return f"R.suitOf({cards(e['suit-of'])})"
 
 
-def number(e: Expr) -> str:
+def number(e: NumberExpr) -> str:
     if "num" in e:
         return lit(e["num"])
     if "count" in e:
@@ -99,7 +95,7 @@ def number(e: Expr) -> str:
     return f"({a} {e['op']} {b})"
 
 
-def test(e: Expr) -> str:
+def test(e: TestExpr) -> str:
     if "and" in e:
         return "(" + " && ".join(test(x) for x in e["and"]) + ")"
     if "not" in e:
@@ -117,14 +113,14 @@ def test(e: Expr) -> str:
 # --- strategies --------------------------------------------------------------
 
 
-def _on(on: dict[str, Any]) -> str:
+def _on(on: On) -> str:
     """An `on` as a test of the turn's cell."""
     if not on:
         return "true"
     return " && ".join(f"cell.{k} === {lit(v)}" for k, v in on.items())
 
 
-def _rule(rule: dict[str, Any], sid: str, indent: str) -> list[str]:
+def _rule(rule: RuleJson, sid: str, indent: str) -> list[str]:
     """One rule: if it applies and names a legal card, it decides."""
     guards = []
     if "when" in rule:
@@ -132,28 +128,30 @@ def _rule(rule: dict[str, Any], sid: str, indent: str) -> list[str]:
     if "chance" in rule:
         # Drawn only once `when` holds, as the Python runtime does.
         guards.append(f"rng.below(100) < {rule['chance']}")
-    direction = next((d for d in ("maximizing", "minimizing") if d in rule), None)
-    if direction is None:
+    judged = measure(rule)
+    direction = None if judged is None else judged[0]
+    if judged is None:
         judge = "null"
     else:
-        measure = f"(v: R.View, it: R.CardSet) => {number(rule[direction])}"
+        by = f"(v: R.View, it: R.CardSet) => {number(judged[1])}"
         ahead = rule.get("lookAhead")
         if ahead is None:
-            judge = f"(c: R.Card) => ({measure})(v, new Set([c]))"
+            judge = f"(c: R.Card) => ({by})(v, new Set([c]))"
         else:
             target = "self" if ahead["with"] == sid else ident(ahead["with"])
             spec = (
                 f"{{ choose: {target}.choose, visibility: {target}.visibility, "
                 f"tricks: {lit(ahead['tricks'])}, deals: {lit(rule.get('deals'))} }}"
             )
-            judge = f"(c: R.Card) => R.lookAhead(v, c, rng, ctx, {spec}, {measure})"
+            judge = f"(c: R.Card) => R.lookAhead(v, c, rng, ctx, {spec}, {by})"
+    why = rule.get("why", "")
     body = [
-        f"// {rule['at']}" + (f"  {rule['why']}" if rule.get("why") else ""),
+        f"// {rule['at']}" + (f"  {why}" if why else ""),
         "{",
         f"  const cands = R.candidates({cards(rule['play'])}, legal)",
         "  if (cands.length) {",
         f"    return R.decide(cands, rng, {lit(direction)}, {judge}, "
-        f"{lit(rule['at'])}, {lit(rule.get('why', ''))})",
+        f"{lit(rule['at'])}, {lit(why)})",
         "  }",
         "}",
     ]
@@ -208,7 +206,7 @@ def module(compiled: Compiled) -> str:
     return "\n".join(lines)
 
 
-def _on_text(on: dict[str, Any]) -> str:
+def _on_text(on: On) -> str:
     return ", ".join(f"{k} {lit(v)}" for k, v in on.items()) or "any"
 
 

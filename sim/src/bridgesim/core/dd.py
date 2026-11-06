@@ -8,22 +8,20 @@ from functools import lru_cache
 import dds3
 
 from bridgetypes.cards import Card
+from bridgetypes.contract import Contract
+from bridgetypes.dds import DDS_STRAINS, DDS_SUITS
+from bridgetypes.deal import Deal, deal_pbn
 from bridgetypes.deck import HAND_SIZE
 from bridgetypes.ranks import Rank
 from bridgetypes.seats import Seat
-from bridgetypes.suits import Strain, Suit
-from playc.core.cards import Deal, deal_pbn
-from playc.core.engine import Contract, View, Visibility
+from bridgetypes.suits import Strain
+from playc.core.engine import View, Visibility
 
-# DDS numbers suits spades first, strains spades to notrump, ranks 2 to 14, and
-# seats N E S W, the order of `Seat`.
-_SUITS = tuple(reversed(Suit))
-_STRAINS = (*_SUITS, Strain.NOTRUMP)
 _RANKS = tuple(Rank)
 
 
 def _dds_suit(card: Card) -> int:
-    return _SUITS.index(card.suit)
+    return DDS_SUITS.index(card.suit)
 
 
 def _dds_rank(card: Card) -> int:
@@ -38,7 +36,7 @@ def _solve(hands: str, denom: Strain, first: Seat, trick: tuple[Card, ...] = ())
     played = [(_dds_suit(c), _dds_rank(c)) for c in trick]
     played += [(0, 0)] * (len(Seat) - 1 - len(played))
     args = {
-        "trump": _STRAINS.index(denom),
+        "trump": DDS_STRAINS.index(denom),
         "first": first.order,
         "current_trick_suit": tuple(s for s, _ in played),
         "current_trick_rank": tuple(r for _, r in played),
@@ -76,7 +74,7 @@ class DoubleDummySeat:
     def choose(self, view: View) -> Card:
         trick = view.current
         result = _solve(deal_pbn(view.hands), view.contract.denom, trick.leader, trick.cards)
-        card = Card.of(_SUITS[result["suit"][0]], _RANKS[result["rank"][0] - 2])
+        card = Card.of(DDS_SUITS[result["suit"][0]], _RANKS[result["rank"][0] - 2])
         if card not in view.legal():
             raise AssertionError(f"DDS chose {card}, which {view.to_play} cannot play")
         return card

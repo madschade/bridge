@@ -26,6 +26,8 @@ from pathlib import Path
 
 from bidc.core.hands.constraints.constraint import Constraint
 from bridgetypes.artifacts import SystemHeader
+from bridgetypes.calls import Call, parse_call
+from bridgetypes.cards import Card
 
 from .choose import Choice, Hand, Option, open_position, pick
 
@@ -84,7 +86,7 @@ class Bidder:
         ).fetchall()
         opts = [
             Option(
-                call=p.rsplit("/", 1)[-1],
+                call=parse_call(p.rsplit("/", 1)[-1]),
                 priority=prio or 0,
                 when=Constraint.from_json(json.loads(when)),
                 why=why or "",
@@ -96,7 +98,7 @@ class Bidder:
         # Stable: at equal priority, the export's order.
         return tuple(sorted(opts, key=lambda o: -o.priority))
 
-    def choose(self, cards: Iterable[str] | Hand, auction: Sequence[str]) -> Choice:
+    def choose(self, cards: Iterable[Card] | Hand, auction: Sequence[Call]) -> Choice:
         """The call the system makes holding `cards` after `auction`."""
         hand = cards if isinstance(cards, Hand) else Hand.of(cards)
         path = open_position(auction)

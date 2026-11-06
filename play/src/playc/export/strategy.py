@@ -2,16 +2,15 @@
 
 from __future__ import annotations
 
-from typing import Any
-
 from playc.core.compile import Compiled
+from playc.core.compiled import BodyJson, HeadJson, RuleBody, RuleJson, StrategyJson
 from playc.core.lang import Rule, Strategy
 
 #: Bumped when the compiled JSON changes in a way a runtime must know about.
 FORMAT = 2
 
 
-def body_json(strategy: Strategy) -> dict[str, Any]:
+def body_json(strategy: Strategy) -> BodyJson:
     """How one strategy plays. Situations are in the order a runtime consults
     them: most specific first. A runtime walks the ones that apply to the turn,
     and in each the rules in order, and follows the first rule that applies
@@ -26,16 +25,16 @@ def body_json(strategy: Strategy) -> dict[str, Any]:
     }
 
 
-def to_json(compiled: Compiled) -> dict[str, Any]:
+def to_json(compiled: Compiled) -> StrategyJson:
     """The compiled strategy, with every strategy its look-aheads reach."""
     s = compiled.strategy
+    head: HeadJson = {"format": FORMAT, "id": s.id, "name": s.name or s.id, "summary": s.summary}
+    if s.extends:
+        head["extends"] = s.extends
+    if s.plays:
+        head["agreements"] = s.plays
     return {
-        "format": FORMAT,
-        "id": s.id,
-        "name": s.name or s.id,
-        "summary": s.summary,
-        **({"extends": s.extends} if s.extends else {}),
-        **({"agreements": s.plays} if s.plays else {}),
+        **head,
         **body_json(s),
         "library": {
             sid: body_json(other) for sid, other in sorted(compiled.library.items()) if sid != s.id
@@ -43,10 +42,13 @@ def to_json(compiled: Compiled) -> dict[str, Any]:
     }
 
 
-def _rule_json(rule: Rule) -> dict[str, Any]:
-    out: dict[str, Any] = {"play": rule.cards}
-    if rule.direction:
-        out[rule.direction] = rule.measure
+def _rule_json(rule: Rule) -> RuleJson:
+    out: RuleBody = {"play": rule.cards}
+    if rule.measure is not None:
+        if rule.direction == "maximizing":
+            out["maximizing"] = rule.measure
+        else:
+            out["minimizing"] = rule.measure
     if rule.when is not None:
         out["when"] = rule.when
     if rule.chance is not None:
@@ -57,5 +59,4 @@ def _rule_json(rule: Rule) -> dict[str, Any]:
         out["deals"] = rule.deals
     if rule.why:
         out["why"] = rule.why
-    out["at"] = str(rule.loc)
-    return out
+    return {**out, "at": str(rule.loc)}

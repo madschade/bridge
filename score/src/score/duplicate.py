@@ -1,33 +1,16 @@
-"""Duplicate scoring: boards, vulnerability, the score of a result, and IMPs."""
+"""Duplicate scoring: the score of a result, and IMPs.
+
+`score(4, Strain.SPADES, Doubled.UNDOUBLED, vul=False, tricks=11)` is 450;
+`imps(450 - 420)` is 1.
+"""
 
 from __future__ import annotations
 
 from bisect import bisect_right
 
+from bridgetypes.deck import HAND_SIZE
 from bridgetypes.doubled import Doubled
-from bridgetypes.seats import Seat
 from bridgetypes.suits import Strain
-from bridgetypes.vulnerability import Vulnerability
-
-_V = Vulnerability
-#: Dealer and vulnerability repeat every 16 boards.
-_VUL = (
-    _V.NONE, _V.NS, _V.EW, _V.ALL, _V.NS, _V.EW, _V.ALL, _V.NONE,
-    _V.EW, _V.ALL, _V.NONE, _V.NS, _V.ALL, _V.NONE, _V.NS, _V.EW,
-)  # fmt: skip
-
-
-def dealer(board: int) -> Seat:
-    """Board 1 is dealt by North, board 2 by East, and so on round the table."""
-    return Seat.NORTH.after(board - 1)
-
-
-def vulnerability(board: int) -> Vulnerability:
-    return _VUL[(board - 1) % 16]
-
-
-def vulnerable(board: int, seat: Seat | str) -> bool:
-    return vulnerability(board).covers(Seat(seat))
 
 
 def _per_trick(denom: Strain) -> int:
@@ -61,13 +44,15 @@ def penalty(doubled: Doubled, vul: bool, down: int) -> int:
     return doubled_penalty * doubled  # redoubled is twice doubled
 
 
-def score(level: int, denom: Strain | str, doubled: Doubled | int, vul: bool, tricks: int) -> int:
+def score(level: int, denom: Strain, doubled: Doubled, vul: bool, tricks: int) -> int:
     """The declaring side's score: positive when the contract makes.
 
-    `tricks` is declarer's total, 0 to 13. `denom` and `doubled` may be given
-    as their letter and number: `"S"`, `0`.
+    `level` is 1 to 7, and `tricks` declarer's total, 0 to 13.
     """
-    denom, doubled = Strain(denom), Doubled(doubled)
+    if not 1 <= level <= 7:
+        raise ValueError(f"a contract's level is 1 to 7, not {level}")
+    if not 0 <= tricks <= HAND_SIZE:
+        raise ValueError(f"declarer takes 0 to {HAND_SIZE} tricks, not {tricks}")
     need = level + 6
     if tricks < need:
         return -penalty(doubled, vul, need - tricks)

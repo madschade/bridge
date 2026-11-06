@@ -12,17 +12,27 @@ import heapq
 from collections import Counter
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
-from typing import Any
+from typing import TypedDict
 
-from bridgesim.core.hand import Bidding, bid_hand
+from bridgesim.core.hand import Bidding, BiddingJson, bid_hand
 from bridgesim.core.library import Library, Lineup, Team
+from bridgetypes.board import dealer, vulnerable
 from bridgetypes.seats import Side
 from deals.core.corpus import Board, Corpus
 from deals.core.par import par_score
-from score.duplicate import dealer, imps, score, vulnerable
+from score.duplicate import imps, score
 
 #: The bands of `Summary.bands`: boards whose IMPs from par fall in each.
 BANDS = ((0, 0), (1, 2), (3, 5), (6, 9), (10, 24))
+
+
+class BoardResultJson(TypedDict):
+    board: int
+    bidding: BiddingJson
+    tricks: int | None
+    score: int
+    par: int
+    imps: int
 
 
 @dataclass(frozen=True, slots=True)
@@ -49,17 +59,17 @@ class BoardResult:
     def contract(self) -> str:
         """The contract as `4S` or `3NX`, or `passed out`."""
         c = self.bidding.contract
-        return "passed out" if c is None else f"{c.level}{c.denom}{'X' * c.doubled}"
+        return "passed out" if c is None else c.text
 
-    def to_json(self) -> dict[str, Any]:
-        return {
-            "board": self.board,
-            "bidding": self.bidding.to_json(),
-            "tricks": self.tricks,
-            "score": self.score,
-            "par": self.par,
-            "imps": self.imps,
-        }
+    def to_json(self) -> BoardResultJson:
+        return BoardResultJson(
+            board=self.board,
+            bidding=self.bidding.to_json(),
+            tricks=self.tricks,
+            score=self.score,
+            par=self.par,
+            imps=self.imps,
+        )
 
 
 #: A way of bidding: the auction of a board.

@@ -11,6 +11,7 @@ import pytest
 import torch
 
 from bridgetypes.auction import parse_path
+from bridgetypes.calls import PASS
 from bridgetypes.seats import Seat
 from model.core.auction import AuctionState
 from model.core.bidding import Models, bid_boards
@@ -91,6 +92,11 @@ def test_config_reads_tables_and_settings():
         {"table": [{"N": "pass", "E": "pass", "S": "pass", "W": "pass"}]},
         {"table": [TABLE], "start": {"b": "run/b/latest"}},
         {"table": [TABLE], "train": {"reward": "imps"}},
+        {"table": [TABLE], "train": {"rounds": "3"}},
+        {"table": [TABLE], "train": {"rounds": True}},
+        {"table": [TABLE | {"weight": "2"}]},
+        {"table": [TABLE], "data": {"seed": 1.5}},
+        {"table": TABLE},
     ],
 )
 def test_config_refuses_mistakes(raw):
@@ -120,8 +126,8 @@ def test_learners_make_legal_calls_and_keep_them(setup):
     )
     learner_calls = 0
     for b in biddings:
-        assert parse_path("/".join(b.auction)).finished
-        assert all(c.call == "P" for c in b.calls if c.seat == "E")
+        assert b.auction.finished
+        assert all(c.call == PASS for c in b.calls if c.seat == "E")
         learner_calls += sum(c.seat in "NS" for c in b.calls)
     calls = kept["a"]
     assert len(calls) == learner_calls

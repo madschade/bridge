@@ -1,14 +1,12 @@
-"""Duplicate scores, IMPs, board rotation, and scores across contracts."""
+"""Duplicate scores, IMPs, and scores across contracts."""
 
 from __future__ import annotations
 
 import pytest
 
 from bridgetypes.doubled import Doubled
-from bridgetypes.seats import Seat
 from bridgetypes.suits import Strain
-from bridgetypes.vulnerability import Vulnerability
-from score.duplicate import dealer, imps, score, vulnerability, vulnerable
+from score.duplicate import imps, score
 from score.expected import expected_score, level_scores
 
 C, D, H, S, NT = Strain
@@ -40,11 +38,10 @@ def test_imps():
     assert [imps(d) for d in (0, 10, 20, 450, -50, 5000)] == [0, 0, 1, 10, -2, 24]
 
 
-def test_board_rotation():
-    assert [dealer(b) for b in (1, 2, 5)] == [Seat.NORTH, Seat.EAST, Seat.NORTH]
-    V = Vulnerability
-    assert [vulnerability(b) for b in (1, 2, 3, 4, 17)] == [V.NONE, V.NS, V.EW, V.ALL, V.NONE]
-    assert vulnerable(2, Seat.SOUTH) and not vulnerable(2, Seat.EAST)
+@pytest.mark.parametrize(("level", "tricks"), [(0, 7), (8, 13), (4, -1), (4, 14)])
+def test_score_rejects_a_level_or_tricks_out_of_range(level, tricks):
+    with pytest.raises(ValueError):
+        score(level, S, X0, False, tricks)
 
 
 def test_level_scores():

@@ -17,6 +17,7 @@ from .conform import cmd_conform
 from .editor import EDITOR_DIRS, cmd_editor_install, cmd_editor_uninstall
 from .explain import cmd_explain
 from .export import cmd_export
+from .runtime import cmd_runtime
 from .stats import cmd_stats
 
 
@@ -74,6 +75,19 @@ def main(argv: list[str] | None = None) -> int:
     cf.add_argument("--system", help="which system, when several are present")
     cf.add_argument("-v", "--verbose", action="store_true", help="list passing cases too")
     cf.set_defaults(fn=cmd_conform)
+
+    rt = sub.add_parser(
+        "runtime",
+        help="write the TypeScript bidding runtime and its conformance cases, or --check them",
+    )
+    rt.add_argument("--out", type=Path, required=True, help="directory for runtime.ts")
+    rt.add_argument("--seed", type=int, default=1, help="seed for the conformance cases")
+    rt.add_argument(
+        "--check",
+        action="store_true",
+        help="check Python and TypeScript against the cases in --out",
+    )
+    rt.set_defaults(fn=cmd_runtime)
 
     s = sub.add_parser("stats", help="size and shape of the compiled graph")
     s.add_argument("--system", help="which system, when several are present")

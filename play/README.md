@@ -410,7 +410,7 @@ from it: the rule that decides (`at`), the `candidates` it names, the `values`
 it gives them when it judges, and the `card` played. `playc conform` checks
 this runtime against `out/`.
 
-The generator is SplitMix64 (`core/rng.py`), and the runtime draws from it in a
+The generator is SplitMix64 (`bridgetypes.rng`), and the runtime draws from it in a
 fixed order: once for each `chance` that is tested; while imagining deals,
 to shuffle and deal the unseen cards; and once to choose among the
 candidates, which are kept from clubs to spades, two to ace.

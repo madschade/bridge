@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import subprocess
 import sys
+from typing import cast
 
 import pytest
 
@@ -14,7 +15,7 @@ from bidc.export.db import write_db
 from bidc.export.rows import FlatRows
 from bidc.export.shards import write_shards
 
-from .test_bidder import STRONG, WEAK
+from .test_bidder import STRONG, WEAK, calls
 
 
 @pytest.fixture(scope="module")
@@ -54,14 +55,15 @@ def test_a_position_the_system_does_not_reach_is_none_in_both(both):
 def test_the_same_hand_gets_the_same_call(both):
     db, web = both
     for hand in (STRONG, WEAK):
-        for auction in ([], ["P"], ["P", "P", "P"], ["1C"], ["1C", "P"]):
+        for path in ("", "P", "P/P/P", "1C", "1C/P"):
+            auction = calls(path)
             assert asyncio.run(web.choose(hand, auction)) == db.choose(hand, auction)
 
 
 def test_a_finished_auction_takes_no_call(both):
     _, web = both
     with pytest.raises(ValueError, match="is over"):
-        asyncio.run(web.choose(STRONG, ["P", "P", "P", "P"]))
+        asyncio.run(web.choose(STRONG, calls("P/P/P/P")))
 
 
 def test_each_shard_is_loaded_once(tmp_path, compiled):
@@ -86,3 +88,33 @@ def test_the_reader_loads_without_sqlite():
     """A Python Worker has no SQLite; the reader must not need it."""
     code = "import sys; sys.modules['sqlite3'] = None; import bidc.bidding.shards"
     subprocess.run([sys.executable, "-c", code], check=True)
+
+
+@pytest.mark.parametrize(
+    ("bad", "message"),
+    [
+        ("index.json", "index.json is not a shard index"),
+        ("meanings.json", r"meanings.json\[0\] is not a meaning"),
+        ("nodes/0.json", "nodes/0.json is not a list of nodes"),
+    ],
+)
+def test_a_file_of_the_wrong_shape_is_refused(tmp_path, compiled, bad, message):
+    write_shards(FlatRows(compiled), tmp_path, "test", shard_size=7)
+    read = files(tmp_path)
+
+    async def load(name: str) -> object:
+        value = await read(name)
+        if name != bad:
+            return value
+        if name == "index.json":
+            return {**cast(dict[str, object], value), "roots": ["1C"]}
+        if name == "meanings.json":
+            return [{"call": {"kind": "pass"}}]
+        return [["0"]]
+
+    async def walk() -> None:
+        web = await ShardBidder.open("mini", load)
+        await web.options("1C")
+
+    with pytest.raises(ValueError, match=message):
+        asyncio.run(walk())

@@ -95,7 +95,7 @@ directory to read systems and strategies from. Every result has `to_json`.
 ### Boards and workers
 
 Each board is dealt from the seed and its own number alone
-(`playc.core.cards.board_deal(seed, board)`), so the same seed gives the same
+(`bridgetypes.deal.board_deal(seed, board)`), so the same seed gives the same
 deals and the same play, and any board can be made without the ones before it.
 `run_batch`,
 `run_matches` and `compare` take `first`, the board to start from, and

@@ -15,14 +15,14 @@ from __future__ import annotations
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 from enum import StrEnum
-from typing import Any
+from typing import TypedDict
 
 from bridgetypes.cards import Card
+from bridgetypes.contract import Contract, ContractJson
+from bridgetypes.deal import Deal, ordered
 from bridgetypes.deck import HAND_SIZE
 from bridgetypes.seats import Seat
-from bridgetypes.suits import Strain, Suit
-
-from .cards import Deal, ordered
+from bridgetypes.suits import Suit
 
 
 class Visibility(StrEnum):
@@ -33,67 +33,31 @@ class Visibility(StrEnum):
     ALL = "all"
 
 
+class TrickJson(TypedDict):
+    leader: str
+    cards: list[str]
+
+
+class ViewJson(TypedDict):
+    contract: ContractJson
+    toPlay: str
+    player: str
+    visibility: str
+    hands: dict[str, list[str]]
+    tricks: list[TrickJson]
+    current: TrickJson
+    declarerTricks: int
+    defenderTricks: int
+
+
+class LogJson(TypedDict):
+    deal: dict[str, list[str]]
+    contract: ContractJson
+    plays: list[str]
+
+
 class PlayError(ValueError):
     """An illegal action: a card not held, a revoke, play after the last trick."""
-
-
-@dataclass(frozen=True, slots=True)
-class Contract:
-    level: int
-    denom: Strain
-    declarer: Seat
-    #: 0 undoubled, 1 doubled, 2 redoubled.
-    doubled: int = 0
-
-    def __post_init__(self) -> None:
-        if not 1 <= self.level <= 7 or self.denom not in Strain or self.declarer not in Seat:
-            raise ValueError(f"not a contract: {self.level}{self.denom} by {self.declarer}")
-        if self.doubled not in (0, 1, 2):
-            raise ValueError("doubled is 0, 1 or 2")
-
-    @classmethod
-    def parse(cls, text: str, declarer: str) -> Contract:
-        """`3N`, `4S`, `4SX`, `6HXX`; `NT` is accepted for `N`."""
-        body = text.upper().replace("NT", "N")
-        doubled = len(body) - len(body.rstrip("X"))
-        body = body.rstrip("X")
-        if len(body) != 2 or not body[0].isdigit():
-            raise ValueError(f"not a contract: {text!r}")
-        if body[1] not in Strain or declarer.upper() not in Seat:
-            raise ValueError(f"not a contract: {text} by {declarer}")
-        return cls(int(body[0]), Strain(body[1]), Seat(declarer.upper()), doubled)
-
-    @property
-    def trump(self) -> Suit | None:
-        return self.denom.suit
-
-    @property
-    def dummy(self) -> Seat:
-        return self.declarer.partner
-
-    @property
-    def leader(self) -> Seat:
-        """Who makes the opening lead: declarer's left-hand opponent."""
-        return self.declarer.after()
-
-    @property
-    def tricks_needed(self) -> int:
-        return self.level + 6
-
-    def __str__(self) -> str:
-        return f"{self.level}{self.denom}{'X' * self.doubled} by {self.declarer}"
-
-    def to_json(self) -> dict[str, Any]:
-        return {
-            "level": self.level,
-            "denom": self.denom,
-            "declarer": self.declarer,
-            "doubled": self.doubled,
-        }
-
-    @classmethod
-    def from_json(cls, d: dict[str, Any]) -> Contract:
-        return cls(d["level"], Strain(d["denom"]), Seat(d["declarer"]), d.get("doubled", 0))
 
 
 def beats(card: Card, best: Card, trump: Suit | None) -> bool:
@@ -135,11 +99,11 @@ class Trick:
                 best = i
         return self.seat_of(best), self.cards[best]
 
-    def to_json(self) -> dict[str, Any]:
-        return {"leader": self.leader, "cards": list(self.cards)}
+    def to_json(self) -> TrickJson:
+        return TrickJson(leader=self.leader, cards=list(self.cards))
 
     @classmethod
-    def from_json(cls, d: dict[str, Any]) -> Trick:
+    def from_json(cls, d: TrickJson) -> Trick:
         return cls(Seat(d["leader"]), tuple(Card(c) for c in d["cards"]))
 
 
@@ -191,21 +155,21 @@ class View:
             out.extend((t.seat_of(i), c) for i, c in enumerate(t.cards))
         return out
 
-    def to_json(self) -> dict[str, Any]:
-        return {
-            "contract": self.contract.to_json(),
-            "toPlay": self.to_play,
-            "player": self.player,
-            "visibility": str(self.visibility),
-            "hands": {s: list(h) for s, h in self.hands.items()},
-            "tricks": [t.to_json() for t in self.tricks],
-            "current": self.current.to_json(),
-            "declarerTricks": self.declarer_tricks,
-            "defenderTricks": self.defender_tricks,
-        }
+    def to_json(self) -> ViewJson:
+        return ViewJson(
+            contract=self.contract.to_json(),
+            toPlay=self.to_play,
+            player=self.player,
+            visibility=str(self.visibility),
+            hands={s: list(h) for s, h in self.hands.items()},
+            tricks=[t.to_json() for t in self.tricks],
+            current=self.current.to_json(),
+            declarerTricks=self.declarer_tricks,
+            defenderTricks=self.defender_tricks,
+        )
 
     @classmethod
-    def from_json(cls, d: dict[str, Any]) -> View:
+    def from_json(cls, d: ViewJson) -> View:
         return cls(
             contract=Contract.from_json(d["contract"]),
             to_play=Seat(d["toPlay"]),
@@ -340,12 +304,12 @@ class Table:
 
     # --- the log -----------------------------------------------------------
 
-    def to_log(self) -> dict[str, Any]:
-        return {
-            "deal": {s: list(self.deal[s]) for s in Seat},
-            "contract": self.contract.to_json(),
-            "plays": list(self.plays),
-        }
+    def to_log(self) -> LogJson:
+        return LogJson(
+            deal={s: list(self.deal[s]) for s in Seat},
+            contract=self.contract.to_json(),
+            plays=list(self.plays),
+        )
 
     @classmethod
     def at(cls, view: View, hands: Deal | None = None) -> Table:
@@ -363,7 +327,7 @@ class Table:
         return table
 
     @classmethod
-    def from_log(cls, log: dict[str, Any]) -> Table:
+    def from_log(cls, log: LogJson) -> Table:
         deal = {Seat(s): tuple(Card(c) for c in h) for s, h in log["deal"].items()}
         table = cls(deal, Contract.from_json(log["contract"]))
         for card in log["plays"]:

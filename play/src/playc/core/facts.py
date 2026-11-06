@@ -16,45 +16,84 @@ When declarer plays from dummy, `me` is declarer and `hand` is dummy's cards.
 from __future__ import annotations
 
 from collections.abc import Callable
+from typing import Literal, TypedDict
 
 from bridgetypes.cards import DECK, Card
+from bridgetypes.deal import Deal
 from bridgetypes.deck import HAND_SIZE
 from bridgetypes.ranks import Rank
+from bridgetypes.rng import Rng
 from bridgetypes.seats import Seat
 from bridgetypes.suits import Suit
 
-from .cards import Deal
 from .engine import View, beats
-from .rng import Rng
 
 #: The ranks in order, two first: rank `i` is `_RANKS[i]`.
 _RANKS = tuple(Rank)
 
 # --- situations ------------------------------------------------------------
 
-#: Each attribute and the values it takes. Every turn has one value of each,
-#: and `on` clauses constrain them.
-ATTRIBUTES: dict[str, tuple[object, ...]] = {
-    "role": ("declarer", "defender"),
-    "position": (1, 2, 3, 4),
-    "denom": ("trumps", "notrump"),
-    "opening": (True, False),
-}
+type Role = Literal["declarer", "defender"]
+type Position = Literal[1, 2, 3, 4]
+type Denom = Literal["trumps", "notrump"]
+type Attribute = Literal["role", "position", "denom", "opening"]
+
+ROLES: tuple[Role, ...] = ("declarer", "defender")
+POSITIONS: tuple[Position, ...] = (1, 2, 3, 4)
+DENOMS: tuple[Denom, ...] = ("trumps", "notrump")
+#: The attributes of a turn.
+ATTRIBUTES: tuple[Attribute, ...] = ("role", "position", "denom", "opening")
 
 
-def situation(view: View) -> dict[str, object]:
+class Cell(TypedDict):
+    """A turn's value of every attribute."""
+
+    role: Role
+    position: Position
+    denom: Denom
+    #: The opening lead.
+    opening: bool
+
+
+class On(TypedDict, total=False):
+    """The attributes a situation constrains, and the value each must have;
+    `{}` applies to every turn."""
+
+    role: Role
+    position: Position
+    denom: Denom
+    opening: bool
+
+
+def situation(view: View) -> Cell:
     """This turn's value of every attribute."""
     declaring = view.player.side == view.contract.declarer.side
-    position = len(view.current.cards) + 1
-    return {
-        "role": "declarer" if declaring else "defender",
-        "position": position,
-        "denom": "notrump" if view.trump is None else "trumps",
-        "opening": not view.tricks and position == 1,
-    }
+    position = POSITIONS[len(view.current.cards)]
+    return Cell(
+        role="declarer" if declaring else "defender",
+        position=position,
+        denom="notrump" if view.trump is None else "trumps",
+        opening=not view.tricks and position == 1,
+    )
 
 
-def possible(cell: dict[str, object]) -> bool:
+def applies(on: On, cell: Cell) -> bool:
+    """Does a situation that constrains `on` apply at a turn of `cell`?"""
+    return all(on.get(a, cell[a]) == cell[a] for a in ATTRIBUTES)
+
+
+def merged(a: On, b: On) -> On | None:
+    """Both constraints at once; None when they want different values."""
+    for name in ATTRIBUTES:
+        x, y = a.get(name), b.get(name)
+        if x is not None and y is not None and x != y:
+            return None
+    out = On(**a)
+    out.update(b)
+    return out
+
+
+def possible(cell: Cell) -> bool:
     """Can a turn have exactly these attribute values? Only the opening lead is
     constrained: it is always a defender, leading."""
     if cell["opening"]:

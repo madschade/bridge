@@ -3,7 +3,7 @@ name = "deals"
 version = "0.1.0"
 description = "The deal corpus: deals with their double-dummy tables, and their par scores"
 requires-python = ">=3.14"
-dependencies = ["bridgetypes", "playc", "score", "dds3"]
+dependencies = ["bridgetypes", "score", "dds3"]
 
 [project.scripts]
 deals = "deals.cli.main:main"
@@ -16,7 +16,7 @@ build-backend = "hatchling.build"
 packages = ["src/deals"]
 
 [tool.uv.sources]
-playc = { workspace = true }
+bridgetypes = { workspace = true }
 score = { workspace = true }
 bridgesim = { workspace = true }
 

@@ -1,20 +1,24 @@
 """Deals: hands written as PBN, and the deals a seed or a board number names.
 
+`parse_deal("N:AKQJ.AKQ.AKQ.AKQ 432.432.432.5432 T98.T98.T98.T987 765.J765.J765.J6")`
+is a `Deal`, North's hand first; `deal_pbn` writes it back. `board_deal(seed, board)`
+is board `board` of a run seeded `seed`, and `deal_board(seed)` the board a
+seed names on the website.
+
 A card is a `Card`, two letters (`SA`), and a hand a tuple of them in card
-order, so every view, log and compiled strategy is JSON as-is, and a runtime
-in another language needs no conversion layer.
+order, so a deal is JSON as-is, and a runtime in another language needs no
+conversion layer.
 """
 
 from __future__ import annotations
 
 from collections.abc import Iterable, Iterator, Mapping, Sequence
 
-from bridgetypes.cards import DECK, Card
-from bridgetypes.deck import HAND_SIZE
-from bridgetypes.seats import Seat
-from bridgetypes.suits import Suit
-
+from .cards import DECK, Card
+from .deck import HAND_SIZE
 from .rng import Rng
+from .seats import Seat
+from .suits import Suit
 
 #: The four hands, by seat, each in card order.
 Deal = dict[Seat, tuple[Card, ...]]

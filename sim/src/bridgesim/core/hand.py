@@ -1,32 +1,64 @@
 """One deal at one table: the auction, the play, and the score.
 
-A deal is the four hands, `{"N": (...13 cards), "E": ..., "S": ..., "W": ...}`,
-each card two characters, suit then rank (`SA`, `HT`, `C2`). Every result is
-plain JSON through `to_json`, so a batch can be saved and read back.
+`run_hand(deal, lineup, board)` bids `deal` as board `board`, each seat by its
+team's system, plays the contract by the teams' strategies, and scores it at
+duplicate: a `HandResult`. Every result is plain JSON through `to_json`, so a
+batch can be saved and read back.
 """
 
 from __future__ import annotations
 
 from collections.abc import Iterator
 from dataclasses import dataclass
-from typing import Any
+from typing import TypedDict
 
-from bidc.bidding.choose import Choice
+from bidc.bidding.choose import Choice, ChoiceJson
+from bridgetypes import calls
+from bridgetypes.auction import Auction
+from bridgetypes.board import dealer, vulnerability, vulnerable
+from bridgetypes.contract import Contract, ContractJson
+from bridgetypes.deal import Deal, board_deal
+from bridgetypes.rng import Rng
 from bridgetypes.seats import Seat, Side
-from bridgetypes.suits import Strain
-from playc.core.cards import Deal, board_deal
-from playc.core.engine import Contract, Table
-from playc.core.rng import Rng
+from bridgetypes.vulnerability import Vulnerability
+from playc.core.engine import Table
 from playc.runtime.bot import BotPlayer, Player, play_out
 from score import duplicate
 
 from . import dd
-from .library import Library, Lineup, default_library
+from .library import Library, Lineup, LineupJson, default_library
 from .parallel import boards
 
 #: An auction has at most 319 calls; this is far more than any system makes,
 #: so reaching it means bidders are trading calls without end.
 MAX_CALLS = 120
+
+
+class CallJson(ChoiceJson):
+    seat: str
+
+
+class BiddingJson(TypedDict):
+    dealer: str
+    calls: list[CallJson]
+    contract: ContractJson | None
+
+
+class PlayJson(TypedDict):
+    contract: ContractJson
+    tricks: int
+    cards: list[str]
+
+
+class HandJson(TypedDict):
+    board: int
+    dealer: str
+    vulnerability: str
+    deal: dict[str, list[str]]
+    lineup: LineupJson
+    bidding: BiddingJson
+    play: PlayJson | None
+    score: int
 
 
 @dataclass(frozen=True, slots=True)
@@ -35,23 +67,26 @@ class Call:
     choice: Choice
 
     @property
-    def call(self) -> str:
+    def call(self) -> calls.Call:
         return self.choice.call
 
-    def to_json(self) -> dict[str, Any]:
-        return {"seat": self.seat, **self.choice.to_json()}
+    def to_json(self) -> CallJson:
+        return CallJson(seat=self.seat, **self.choice.to_json())
 
 
 @dataclass(frozen=True, slots=True)
 class Bidding:
     dealer: Seat
     calls: tuple[Call, ...]
-    #: None when all four players passed.
-    contract: Contract | None
 
     @property
-    def auction(self) -> list[str]:
-        return [c.call for c in self.calls]
+    def auction(self) -> Auction:
+        return Auction(tuple(c.call for c in self.calls), self.dealer)
+
+    @property
+    def contract(self) -> Contract | None:
+        """None when all four players passed."""
+        return self.auction.contract
 
     @property
     def unfound(self) -> int:
@@ -59,14 +94,15 @@ class Bidding:
         return sum(not c.choice.found for c in self.calls)
 
     def __str__(self) -> str:
-        return " ".join(self.auction)
+        return " ".join(c.call.segment for c in self.calls)
 
-    def to_json(self) -> dict[str, Any]:
-        return {
-            "dealer": self.dealer,
-            "calls": [c.to_json() for c in self.calls],
-            "contract": self.contract.to_json() if self.contract else None,
-        }
+    def to_json(self) -> BiddingJson:
+        contract = self.contract
+        return BiddingJson(
+            dealer=self.dealer,
+            calls=[c.to_json() for c in self.calls],
+            contract=contract.to_json() if contract else None,
+        )
 
 
 @dataclass(frozen=True, slots=True)
@@ -83,12 +119,10 @@ class Play:
         """Over- or undertricks: 0 when the contract makes exactly."""
         return self.tricks - self.contract.tricks_needed
 
-    def to_json(self) -> dict[str, Any]:
-        return {
-            "contract": self.contract.to_json(),
-            "tricks": self.tricks,
-            "cards": list(self.cards),
-        }
+    def to_json(self) -> PlayJson:
+        return PlayJson(
+            contract=self.contract.to_json(), tricks=self.tricks, cards=list(self.cards)
+        )
 
 
 @dataclass(frozen=True, slots=True)
@@ -107,42 +141,20 @@ class HandResult:
         return self.bidding.contract
 
     @property
-    def vulnerability(self) -> str:
-        return duplicate.vulnerability(self.board)
+    def vulnerability(self) -> Vulnerability:
+        return vulnerability(self.board)
 
-    def to_json(self) -> dict[str, Any]:
-        return {
-            "board": self.board,
-            "dealer": self.bidding.dealer,
-            "vulnerability": self.vulnerability,
-            "deal": {s: list(self.deal[s]) for s in Seat},
-            "lineup": self.lineup.to_json(),
-            "bidding": self.bidding.to_json(),
-            "play": self.play.to_json() if self.play else None,
-            "score": self.score,
-        }
-
-
-def contract_of(calls: list[tuple[Seat, str]]) -> Contract | None:
-    """The final contract of a finished auction of `(seat, call)`: the last bid,
-    doubled as it stands, declared by whichever partner named its strain first."""
-    last = next((i for i in range(len(calls) - 1, -1, -1) if calls[i][1][0].isdigit()), None)
-    if last is None:
-        return None
-    seat, bid = calls[last]
-    level, denom = int(bid[0]), Strain(bid[1])
-    doubled = 0
-    for _, c in calls[last + 1 :]:
-        doubled = {"X": 1, "XX": 2}.get(c, doubled)
-    side = {seat, seat.partner}
-    declarer = next(s for s, c in calls if s in side and c[0].isdigit() and c[1] == denom)
-    return Contract(level, denom, declarer, doubled)
-
-
-def _finished(calls: list[str]) -> bool:
-    if len(calls) < 4 or any(c != "P" for c in calls[-3:]):
-        return False
-    return len(calls) == 4 or any(c != "P" for c in calls[:-3])
+    def to_json(self) -> HandJson:
+        return HandJson(
+            board=self.board,
+            dealer=self.bidding.dealer,
+            vulnerability=self.vulnerability,
+            deal={s: list(self.deal[s]) for s in Seat},
+            lineup=self.lineup.to_json(),
+            bidding=self.bidding.to_json(),
+            play=self.play.to_json() if self.play else None,
+            score=self.score,
+        )
 
 
 def bid_hand(
@@ -150,15 +162,16 @@ def bid_hand(
 ) -> Bidding:
     """Bid `deal` from `dealer`: each seat calls by its team's system."""
     lib = library or default_library()
-    calls: list[Call] = []
-    seat = dealer
-    while not _finished([c.call for c in calls]):
-        if len(calls) >= MAX_CALLS:
-            raise RuntimeError(f"no end to the auction: {' '.join(c.call for c in calls)}")
-        bidder = lib.bidder(lineup.team(seat).system)
-        calls.append(Call(seat, bidder.choose(deal[seat], [c.call for c in calls])))
-        seat = seat.after()
-    return Bidding(dealer, tuple(calls), contract_of([(c.seat, c.call) for c in calls]))
+    made: list[Call] = []
+    auction = Auction(dealer=dealer)
+    while not auction.finished:
+        if len(auction) >= MAX_CALLS:
+            raise RuntimeError(f"no end to the auction: {auction.path}")
+        seat = auction.seat
+        choice = lib.bidder(lineup.team(seat).system).choose(deal[seat], auction.calls)
+        made.append(Call(seat, choice))
+        auction = auction.then(choice.call)
+    return Bidding(dealer, tuple(made))
 
 
 def play_hand(
@@ -197,7 +210,7 @@ def run_hand(
     """Bid and play `deal` as board `board`, which sets the dealer and
     vulnerability, and score it. When both teams are double dummy, declarer's
     tricks come from the solver without playing the cards."""
-    bidding = bid_hand(deal, lineup, Seat(duplicate.dealer(board)), library)
+    bidding = bid_hand(deal, lineup, dealer(board), library)
     contract = bidding.contract
     if contract is None:
         return HandResult(board, deal, lineup, bidding, None, 0)
@@ -209,7 +222,7 @@ def run_hand(
         contract.level,
         contract.denom,
         contract.doubled,
-        duplicate.vulnerable(board, contract.declarer),
+        vulnerable(board, contract.declarer),
         play.tricks,
     )
     score = declarer_score if contract.declarer.side is Side.NS else -declarer_score

@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 from dataclasses import dataclass
 from pathlib import Path
+from typing import NotRequired, TypedDict
 
 from bidc.bidding.db import Bidder
 from bridgetypes.seats import Seat, Side
@@ -14,6 +15,17 @@ ROOT = Path(__file__).resolve().parents[3]
 #: `systems/<id>/` as `bidc export --all` writes them, and `strategies/<id>/`
 #: as `playc build` writes them.
 DEFAULT_OUT = ROOT / "out"
+
+
+class TeamJson(TypedDict):
+    system: str
+    strategy: str | None
+    doubleDummy: NotRequired[bool]
+
+
+class LineupJson(TypedDict):
+    ns: TeamJson
+    ew: TeamJson
 
 
 @dataclass(frozen=True, slots=True)
@@ -35,8 +47,8 @@ class Team:
             return f"{self.system} (double dummy)"
         return f"{self.system}/{self.strategy}" if self.strategy else self.system
 
-    def to_json(self) -> dict[str, str | bool | None]:
-        out: dict[str, str | bool | None] = {"system": self.system, "strategy": self.strategy}
+    def to_json(self) -> TeamJson:
+        out = TeamJson(system=self.system, strategy=self.strategy)
         if self.double_dummy:
             out["doubleDummy"] = True
         return out
@@ -56,8 +68,8 @@ class Lineup:
         """The same teams, sitting the other way round."""
         return Lineup(self.ew, self.ns)
 
-    def to_json(self) -> dict[str, dict[str, str | bool | None]]:
-        return {"ns": self.ns.to_json(), "ew": self.ew.to_json()}
+    def to_json(self) -> LineupJson:
+        return LineupJson(ns=self.ns.to_json(), ew=self.ew.to_json())
 
 
 class Library:

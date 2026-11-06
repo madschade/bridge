@@ -27,7 +27,7 @@ from pathlib import Path
 
 from . import agreements, lang
 from .engine import Visibility
-from .facts import ATTRIBUTES, possible
+from .facts import DENOMS, POSITIONS, ROLES, Cell, applies, possible
 from .lang import Defs, Rule, Situation, Strategy, parse_situation, parse_strategy
 from .lines import Loc, SourceError, read_file
 
@@ -175,34 +175,24 @@ def resolve(
 # --- proofs ------------------------------------------------------------------
 
 
-def cells() -> list[dict[str, object]]:
+def cells() -> list[Cell]:
     """Every combination of attribute values a turn can have."""
-    names = list(ATTRIBUTES)
-    out = []
-    for values in itertools.product(*ATTRIBUTES.values()):
-        cell = dict(zip(names, values, strict=True))
-        if possible(cell):
-            out.append(cell)
-    return out
+    every = itertools.product(ROLES, POSITIONS, DENOMS, (True, False))
+    out = [Cell(role=r, position=p, denom=d, opening=o) for r, p, d, o in every]
+    return [c for c in out if possible(c)]
 
 
-def applies(sit: Situation, cell: dict[str, object]) -> bool:
-    return all(cell[k] == v for k, v in sit.on.items())
-
-
-def describe(cell: dict[str, object]) -> str:
+def describe(cell: Cell) -> str:
     """A cell as the `on` clauses that name it exactly."""
-    position = cell["position"]
-    assert isinstance(position, int)
-    position = ("leading", "second-hand", "third-hand", "fourth-hand")[position - 1]
+    position = ("leading", "second-hand", "third-hand", "fourth-hand")[cell["position"] - 1]
     if cell["opening"]:
         return f"opening-lead, {cell['denom']}"
     return f"{cell['role']}, {position}, {cell['denom']}"
 
 
-def chain(strategy: Strategy, cell: dict[str, object]) -> list[Situation]:
+def chain(strategy: Strategy, cell: Cell) -> list[Situation]:
     """The situations consulted at a turn, most specific first."""
-    hits = [s for s in strategy.situations if applies(s, cell)]
+    hits = [s for s in strategy.situations if applies(s.on, cell)]
     return sorted(hits, key=lambda s: -s.specificity)
 
 

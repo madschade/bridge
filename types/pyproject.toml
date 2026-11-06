@@ -1,7 +1,7 @@
 [project]
 name = "bridgetypes"
 version = "0.1.0"
-description = "The vocabulary of bridge as types — suits, ranks, cards, seats, calls, auctions — shared by every package"
+description = "The vocabulary of bridge as types — suits, ranks, cards, seats, calls, auctions, contracts, deals, boards — shared by every package"
 requires-python = ">=3.12"
 dependencies = []
 

@@ -29,17 +29,12 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
 
+from .compiled import ExprKind, Term
 from .lang import Defs, def_parts
 from .lines import Loc, Node, SourceError, read_file
 
 AGREEMENT_FILE = "00-agreement.play"
-
-#: What a term may be, as `def` bodies are read.
-TERM_KINDS = ("cards", "number", "test")
-
-Expr = dict[str, Any]
 
 
 @dataclass(slots=True)
@@ -49,7 +44,7 @@ class Convention:
     name: str = ""
     summary: str = ""
     #: Each term, read as the convention defines it: (kind, expression).
-    terms: dict[str, tuple[str, Expr]] = field(default_factory=dict)
+    terms: dict[str, Term] = field(default_factory=dict)
 
 
 @dataclass(slots=True)
@@ -61,7 +56,7 @@ class Agreement:
     #: The convention a partnership plays when it chooses none.
     default: str = ""
     #: Each term's kind.
-    terms: dict[str, str] = field(default_factory=dict)
+    terms: dict[str, ExprKind] = field(default_factory=dict)
     conventions: dict[str, Convention] = field(default_factory=dict)
 
 
@@ -117,11 +112,11 @@ def _agreement(nodes: list[Node], aid: str) -> Agreement:
     a.default = attrs["default"]
     for n in nodes[1:]:
         parts = n.rest.split()
-        if n.head != "term" or len(parts) != 2 or parts[1] not in TERM_KINDS:
-            raise n.error("expected `term <name> <kind>`", f"kinds: {', '.join(TERM_KINDS)}")
+        if n.head != "term" or len(parts) != 2 or parts[1] not in tuple(ExprKind):
+            raise n.error("expected `term <name> <kind>`", f"kinds: {', '.join(ExprKind)}")
         if parts[0] in a.terms:
             raise n.error(f"term {parts[0]!r} is named twice")
-        a.terms[parts[0]] = parts[1]
+        a.terms[parts[0]] = ExprKind(parts[1])
     return a
 
 

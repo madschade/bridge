@@ -8,16 +8,17 @@ import pytest
 
 from bidc.cli.main import main as bidc
 from bridgesim.core.dd import declarer_tricks
-from bridgesim.core.hand import bid_hand, contract_of, deals, play_hand, run_batch, run_hand
+from bridgesim.core.hand import bid_hand, deals, play_hand, run_batch, run_hand
 from bridgesim.core.library import Library, Lineup, Team
 from bridgesim.core.match import compare, run_matches
 from bridgetypes.cards import DECK, Card
+from bridgetypes.contract import Contract
+from bridgetypes.deal import board_deal
+from bridgetypes.doubled import Doubled
 from bridgetypes.ranks import Rank
 from bridgetypes.seats import Seat
 from bridgetypes.suits import Strain, Suit
 from playc.cli.main import main as playc
-from playc.core.cards import board_deal
-from playc.core.engine import Contract
 from score.duplicate import score
 
 TINY = """\
@@ -64,26 +65,16 @@ def library(tmp_path_factory) -> Iterator[Library]:
 # --- the auction -----------------------------------------------------------
 
 
-def test_contract_of():
-    calls = list(zip([*Seat, *Seat], ["1H", "P", "2H", "P", "P", "P"], strict=False))
-    assert contract_of(calls) == Contract(2, Strain.HEARTS, Seat.NORTH)
-    # South named hearts first, so South declares North's 2H.
-    seats = [*Seat, *Seat, Seat.NORTH]
-    calls = list(zip(seats, ["1C", "P", "1H", "P", "2H", "X", "P", "P", "P"], strict=True))
-    assert contract_of(calls) == Contract(2, Strain.HEARTS, Seat.SOUTH, 1)
-    assert contract_of(list(zip(Seat, ["P"] * 4, strict=True))) is None
-
-
 def test_bid_hand(library):
     b = bid_hand(DEAL, LINEUP, Seat.NORTH, library)
-    assert b.auction == ["1S", "P", "P", "P"]
+    assert b.auction.path == "1S/P/P/P"
     assert b.contract == Contract(1, Strain.SPADES, Seat.NORTH)
     # The fixture says nothing after 1S, so the other three pass for want of a rule.
     assert b.unfound == 3
 
 
 def test_leading_passes_open_from_the_root(library):
-    assert bid_hand(DEAL, LINEUP, Seat.WEST, library).auction == ["P", "1S", "P", "P", "P"]
+    assert bid_hand(DEAL, LINEUP, Seat.WEST, library).auction.path == "P/1S/P/P/P"
 
 
 # --- play and whole hands --------------------------------------------------
@@ -98,7 +89,7 @@ def test_play_hand(library):
 def test_run_hand_scores_from_north_south(library):
     r = run_hand(DEAL, LINEUP, 1, 7, library)
     assert r.play is not None
-    expected = score(1, "S", 0, False, r.play.tricks)
+    expected = score(1, Strain.SPADES, Doubled.UNDOUBLED, False, r.play.tricks)
     assert r.score == expected
     assert r.to_json()["bidding"]["contract"] == {
         "level": 1,
@@ -159,7 +150,7 @@ def test_two_double_dummy_teams_take_the_solvers_tricks(library):
     r = run_hand(DEAL, Lineup(DD, DD), 1, 7, library)
     assert r.play is not None and r.play.cards == ()
     assert r.play.tricks == declarer_tricks(DEAL, Contract(1, Strain.SPADES, Seat.NORTH))
-    assert r.score == score(1, "S", 0, False, r.play.tricks)
+    assert r.score == score(1, Strain.SPADES, Doubled.UNDOUBLED, False, r.play.tricks)
 
 
 def test_double_dummy_plays_a_strategy_card_by_card(library):

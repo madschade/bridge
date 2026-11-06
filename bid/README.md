@@ -425,22 +425,32 @@ tree in shards of 1,024 nodes, each node `[meaning, ...children]`; and
 content, for the pages to fetch the other files with `?v=<version>` so a browser
 never mixes two exports. `bidc/export/shards.py` describes the layout.
 
+### The TypeScript runtime
+
+`bidc runtime --out <dir>` writes `runtime.ts`, the rules a website needs to bid
+by an export: a hand's facts and valuations, whether it meets a `when`, the
+laws of the auction, the contract an auction reaches, and the result of a
+contract. Beside it, `conformance.json` holds Python's answers on seeded hands,
+`when`s and auctions; `bidc runtime --out <dir> --check` checks both runtimes
+against them (the TypeScript under `node`, 22.18 or later).
+
 ### Bidding a hand
 
 `bidc.bidding.db` reads an export and bids dealt hands from it:
 
 ```python
 from bidc.bidding.db import Bidder
+from bridgetypes.calls import PASS
+from bridgetypes.cards import Card
 
+hand = [Card(c) for c in "SA SK SQ S3 S2 HA HK H2 D4 D3 D2 C3 C2".split()]
 with Bidder("out/sayc") as sayc:  # the directory holding bids.db
-    c = sayc.choose(
-        ["SA", "SK", "SQ", "S3", "S2", "HA", "HK", "H2", "D4", "D3", "D2", "C3", "C2"], ["P"]
-    )
-    c.call, c.why  # "1S", and the rule's reason
+    c = sayc.choose(hand, [PASS])
+    c.call, c.why  # Bid(1, S), and the rule's reason
 ```
 
-A card is suit then rank (`SA`, `HT`, `C2`); the auction is the calls so far,
-as path segments. `choose` takes the highest-priority call at the position
+The hand is thirteen `Card`s, suit then rank (`SA`, `HT`, `C2`); the auction is
+the `Call`s so far, from the dealer. `choose` takes the highest-priority call at the position
 whose `when` the hand satisfies, the resolution described above. Leading passes
 are dropped before the lookup, since the export starts every auction at its
 first bid.

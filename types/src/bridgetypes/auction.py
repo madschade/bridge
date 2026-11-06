@@ -27,6 +27,7 @@ from .calls import (
     all_bids,
     parse_call,
 )
+from .contract import Contract
 from .doubled import Doubled
 from .seats import Seat, Side
 
@@ -173,6 +174,17 @@ class Auction:
             if c.strain == bid.strain:
                 return self.seat_of(i)
         return seat
+
+    @property
+    def contract(self) -> Contract | None:
+        """The standing bid, doubled as it stands, played by `declarer`. None
+        before any bid, and when the auction is passed out."""
+        last = self.last_bid()
+        declarer = self.declarer
+        if last is None or declarer is None:
+            return None
+        bid, _ = last
+        return Contract(bid.level, bid.strain, declarer, self.doubled_state())
 
     @property
     def finished(self) -> bool:

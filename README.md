@@ -2,7 +2,7 @@
 
 | directory | what it is |
 |---|---|
-| [`types/`](./types) | `bridgetypes`: the vocabulary of bridge as types (suits, strains, ranks, cards, seats, calls, auctions, vulnerability), shared by every package |
+| [`types/`](./types) | `bridgetypes`: the vocabulary of bridge as types (suits, strains, ranks, cards, seats, calls, auctions, contracts, deals, boards, vulnerability), shared by every package |
 | [`bid/`](./bid) | the `.bid` bidding-system language, the `bidc` compiler, and SAYC and 2/1 Game Force written in it |
 | [`play/`](./play) | the `.play` card-play strategy language, the `playc` compiler, the table, and the Python runtime |
 | [`sim/`](./sim) | `bridgesim`: bots bidding and playing deals against each other, scored at duplicate |

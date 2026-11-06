@@ -1,8 +1,9 @@
 """The random number generator every runtime implements identically.
 
-SplitMix64. Bots, deal sampling and selectors draw only from this, so a
-strategy given the same view and seed chooses the same card in every runtime,
-which is what makes a conformance file checkable.
+SplitMix64. Dealing, bots, deal sampling and selectors draw only from this, so
+a seed deals the same board, and a strategy given the same view and seed
+chooses the same card, in every runtime, which is what makes a conformance
+file checkable.
 """
 
 from __future__ import annotations

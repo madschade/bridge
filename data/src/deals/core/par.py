@@ -13,13 +13,15 @@ from functools import cache
 
 import dds3
 
+from bridgetypes.board import dealer, vulnerability, vulnerable
+from bridgetypes.dds import DDS_STRAINS
+from bridgetypes.doubled import Doubled
 from bridgetypes.seats import Seat, Side
 from bridgetypes.suits import Strain
 from bridgetypes.vulnerability import Vulnerability
-from score.duplicate import dealer, vulnerability, vulnerable
 from score.expected import level_scores
 
-from .corpus import DDS_STRAINS, Board, column
+from .corpus import Board, column
 
 _DDS_VUL = {Vulnerability.NONE: 0, Vulnerability.ALL: 1, Vulnerability.NS: 2, Vulnerability.EW: 3}
 
@@ -49,4 +51,4 @@ def best_score(board: Board, side: Side) -> int:
 
 @cache
 def _levels(denom: Strain, vul: bool, tricks: int) -> tuple[int, ...]:
-    return level_scores(denom, 0, vul, tricks)
+    return level_scores(denom, Doubled.UNDOUBLED, vul, tricks)
