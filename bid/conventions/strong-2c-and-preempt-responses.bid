@@ -156,7 +156,7 @@ on opener, we-opened 2C, our-calls 1, below-game, they-overcalled as T, conteste
 # --- after a weak two ------------------------------------------------------
 # Opener is limited to 10 and has exactly six trumps, so responder is captain.
 
-on responder, partner-opened weak-two as T, our-first-turn, uncontested
+on responder, partner-opened @weak-two as T, our-first-turn, uncontested
   cover
   trump {T}
   2NT  hcp 15+, {T} <=2   priority 4   @feature-ask
@@ -206,7 +206,7 @@ ladder weak-two-new-suit(V, T, prio)
 
 # Opener over the forcing new suit: raise a major with three, otherwise rebid the
 # suit with a minimum (5-8) or show a maximum (9-11) in notrump.
-on opener, we-opened weak-two as T, partner-bid suit as R, forcing, no-intervening-bid
+on opener, we-opened @weak-two as T, partner-bid suit as R, forcing, no-intervening-bid
   cover
   ^{R}  {R} 3+   priority 3   agree {R}   if {R} != {T}
     shows three+ {R:name}
@@ -230,7 +230,7 @@ ladder feature(V, T, prio)
 # The asking state is cancelled by a bid of theirs over the 2NT, so it alone says
 # the question is still live — whether or not they came in before it (SAYC: the
 # 2NT enquiry stays on over interference).
-on opener, we-opened weak-two as T, asking feature
+on opener, we-opened @weak-two as T, asking feature
   cover
   trump {T}
   3NT  hcp 9+, side-ak 0   priority 0
@@ -249,7 +249,7 @@ on opener, we-opened weak-two as T, asking feature
 # Responder over an overcall of our weak two. SAYC: 2NT is still the forcing
 # enquiry; raises are still to play; a double is for penalties, and without any
 # of these, pass.
-on responder, partner-opened weak-two as T, our-first-turn, they-overcalled as O, contested
+on responder, partner-opened @weak-two as T, our-first-turn, they-overcalled as O, contested
   cover
   trump {T}
   2NT  hcp 15+, {T} <=2   priority 4   if level <=2   @feature-ask
@@ -275,7 +275,7 @@ on responder, partner-opened weak-two as T, our-first-turn, they-overcalled as O
 # described the hand and partner has chosen the level, so opener passes —
 # whatever the level, and over a double too. Outranks the "at game" slam set,
 # which would otherwise read a raise to game as a try.
-on opener, we-opened weak-two as T, partner-bid suit as T, our-calls 1, partner-calls 1, partner-contract, unforced
+on opener, we-opened @weak-two as T, partner-bid suit as T, our-calls 1, partner-calls 1, partner-contract, unforced
   cover
   pass   priority -1   else
     shows nothing more to say
@@ -284,7 +284,7 @@ on opener, we-opened weak-two as T, partner-bid suit as T, our-calls 1, partner-
 
 # --- after a three-level preempt -------------------------------------------
 
-on responder, partner-opened preempt as T, our-first-turn, uncontested
+on responder, partner-opened @preempt as T, our-first-turn, uncontested
   cover
   trump {T}
   4{T}  sp 13+, {T} 2+   priority 2
@@ -315,7 +315,7 @@ on responder, partner-opened preempt as T, our-first-turn, uncontested
 
 # Responder over an overcall of our three-level preempt: raise to play by the
 # trumps (opener has seven), double for penalties, or pass.
-on responder, partner-opened preempt as T, our-first-turn, they-overcalled as O, contested
+on responder, partner-opened @preempt as T, our-first-turn, they-overcalled as O, contested
   cover
   trump {T}
   4{T}  sp 13+, {T} 2+ | {T} 3+, hcp <=12   priority 3   agree {T}   if {T} > D
@@ -339,7 +339,7 @@ on responder, partner-opened preempt as T, our-first-turn, they-overcalled as O,
           let them play.
 
 # The same after a three-level preempt raised by partner: to play.
-on opener, we-opened preempt as T, partner-bid suit as T, our-calls 1, partner-calls 1, partner-contract, unforced
+on opener, we-opened @preempt as T, partner-bid suit as T, our-calls 1, partner-calls 1, partner-contract, unforced
   cover
   pass   priority -1   else
     shows nothing more to say

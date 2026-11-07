@@ -22,7 +22,7 @@ ladder weak-two(T, prio)
 ladder three-level(T, prio)
   domain {T} 7+
   trump  {T}
-  3{T}  hcp 5-11, {T} 7+   priority {prio}
+  3{T}  hcp 5-11, {T} 7+   priority {prio}   @preempt
     shows 5-11 HCP; seven+ {T:name}
     why   Seven cards and no opening values: bid to the level your own trumps
           will stand up at, immediately, before the opponents can describe
@@ -34,7 +34,7 @@ ladder three-level(T, prio)
 ladder four-level(T, prio)
   domain {T} 8+
   trump  {T}
-  4{T}  hcp 5-11, {T} 8+   priority {prio}
+  4{T}  hcp 5-11, {T} 8+   priority {prio}   @preempt
     shows 5-11 HCP; eight+ {T:name}
     why   Eight trumps and no defence: take the auction to the four level at
           once.

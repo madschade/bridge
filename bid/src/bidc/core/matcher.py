@@ -24,7 +24,7 @@ from bridgetypes.doubled import Doubled
 from bridgetypes.seats import Seat
 from bridgetypes.suits import Strain, Suit
 
-from .conditions import Condition, Conditions, Slot, compare
+from .conditions import Condition, Conditions, Slot, compare, is_tag
 from .state import State
 
 #: Every condition an `on` guard can test.
@@ -543,13 +543,13 @@ class Matcher:
         if seat != want:
             return False
         call = self.st.opening_call()
-        if call is None or not is_class(call, cls):
+        if call is None or not _names(cls, call, self.st.opening_tag()):
             return False
         return self._bind(var, call.strain) if var else True
 
     def _bid_by(self, seat: Seat, cls: str, var: str | None) -> bool:
         call = self.st.last_bid_by(seat)
-        if call is None or not is_class(call, cls):
+        if call is None or not _names(cls, call, self.st.last_bid_tag(seat)):
             return False
         return self._bind(var, call.strain) if var else True
 
@@ -558,7 +558,7 @@ class Matcher:
         if seat is None or seat.side is self.st.side:
             return False
         call = self.st.opening_call()
-        if call is None or not is_class(call, cls):
+        if call is None or not _names(cls, call, self.st.opening_tag()):
             return False
         return self._bind(var, call.strain) if var else True
 
@@ -607,6 +607,14 @@ class Matcher:
         """That seat's most recent call, or None if it has not called."""
         mine = self.st.auction.calls_by(seat=seat)
         return mine[-1][1] if mine else None
+
+
+def _names(cls: str, call: Bid, tag: str) -> bool:
+    """Is `call`, made by a rule tagged `tag`, what a guard's `cls` names: a
+    call class, or a tag?"""
+    if is_tag(cls):
+        return tag == cls[1:]
+    return is_class(call, cls)
 
 
 def _role_is(role: Role) -> Callable[[Matcher], bool]:

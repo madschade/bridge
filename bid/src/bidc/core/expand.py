@@ -78,10 +78,10 @@ class Expander:
         self.delegated: list[str] = []
         #: The position the job's prefix leads to, once the walk reaches it.
         self.target: State | None = None
-        self._dispatcher = Dispatcher(program, self.report)
         self._memo: dict[tuple, list[str]] = {}
         self._constraints: dict[tuple[str, str | None, Bounds | None], Constraint] = {}
         self._seen: set[tuple[Level, str, Loc | None]] = set()
+        self._dispatcher = Dispatcher(program, self.report)
         self.defs = self._resolve_defs()
 
     # -- setup ------------------------------------------------------------
@@ -432,6 +432,7 @@ class Expander:
             force=(r.force or Force.NONE),
             asking=(r.asking or None),
             add_flags=frozenset(r.sets),
+            tag=r.convention if r.convention in self._dispatcher.read_tags else "",
         )
         # The checks at this position are done; the node keeps its terms.
         node.when.drop_masks()

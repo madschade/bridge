@@ -19,8 +19,6 @@ from bridgetypes.calls import DOUBLE, PASS, parse_call
         ("3NT", ["3N"], ["4N"]),
         ("4N", ["4N"], ["3N"]),
         ("2C", ["2C"], ["2D", "3C"]),
-        ("weak-two", ["2D", "2H", "2S"], ["2C", "2N", "3S"]),
-        ("preempt", ["3C", "4S", "5D"], ["2S", "3N"]),
         ("major", ["1H", "4S"], ["1N", "3D"]),
         ("minor", ["2C", "5D"], ["2H"]),
         ("suit", ["1C", "7S"], ["3N"]),

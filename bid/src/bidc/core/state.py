@@ -1,7 +1,8 @@
 """`State`: a position, as a rule sees it (see Position in ARCHITECTURE.md).
 
 Who is to call, what each seat has shown, each side's fit, suits, force and
-question awaited, the standing contract, and flags. Never the literal calls.
+question awaited, the standing contract, flags, and the tags guards read. Never
+the literal calls.
 
 The dealer is North, and "our" side is the dealer's: North-South.
 
@@ -80,6 +81,9 @@ class State:
     askings: BySide[str | None] = _NEITHER
     #: Free-form flags a rule can test, set by rules (`sets fourth-suit`).
     flags: frozenset[str] = frozenset()
+    #: Each call's tag (`@weak-two`), one per call of the auction: "" for a call
+    #: whose rule has none, or has one no guard reads.
+    tags: tuple[str, ...] = ()
 
     # -- seat arithmetic ---------------------------------------------------
 
@@ -173,6 +177,16 @@ class State:
         bids = self.auction.bids_by(seat=seat)
         return bids[-1][1] if bids else None
 
+    def opening_tag(self) -> str:
+        """The tag of the first bid's rule, or ""."""
+        opening = self.auction.opening()
+        return "" if opening is None else self.tags[opening[0]]
+
+    def last_bid_tag(self, seat: Seat) -> str:
+        """The tag of the rule that made that seat's most recent bid, or ""."""
+        bids = self.auction.bids_by(seat=seat)
+        return self.tags[bids[-1][0]] if bids else ""
+
     def bids_by(self, seat: Seat) -> tuple[Bid, ...]:
         """Every bid that seat has made, in order."""
         return tuple(c for _, c in self.auction.bids_by(seat=seat))
@@ -264,8 +278,10 @@ class State:
         force: Force = Force.NONE,
         asking: str | None = None,
         add_flags: frozenset[str] = frozenset(),
+        tag: str = "",
     ) -> State:
-        """The state after `call` is made with the given promise."""
+        """The state after `call` is made with the given promise, by a rule
+        tagged `tag`."""
         seat, side, other = self.seat, self.side, self.side.other
         # The mask is taken from both sides rather than rebuilt from the joined
         # terms: a promise can be narrower than its terms spell — the hands a
@@ -334,6 +350,7 @@ class State:
             forces=forces,
             askings=askings,
             flags=self.flags | add_flags,
+            tags=(*self.tags, tag),
         )
 
     # -- identity ----------------------------------------------------------
@@ -429,7 +446,10 @@ class State:
         Per seat: how many calls, how many since the opening, how many since its
         partner's first bid, its last bid, the kind of its last call. Per side:
         its most recent bid and which of its seats acted first. And who opened,
-        with what. Nothing else about the path is observable to a guard.
+        with what. The opening's tag and each seat's last bid's tag are added
+        only when there is one, so a system whose guards read no tags keys its
+        positions as if tags did not exist. Nothing else about the path is
+        observable to a guard.
         """
         # Plain data only — counts, indices, segments — since a node's id is a
         # hash of this key's `repr`.
@@ -455,6 +475,7 @@ class State:
                 len(auction.calls_by(seat=s, after=partner_in[0][0])) if partner_in else 0,
                 last_bid(auction.bids_by(seat=s)),
                 mine[-1][1].kind if mine else None,
+                *_present(self.last_bid_tag(s)),
             )
 
         def relative(i: int) -> int:
@@ -469,7 +490,9 @@ class State:
             )
 
         return (
-            None if opening is None else (relative(opening[0]), opening[1].segment),
+            None
+            if opening is None
+            else (relative(opening[0]), opening[1].segment, *_present(self.opening_tag())),
             tuple(seat_facts(self.seat.after(r)) for r in range(len(Seat))),
             (side_facts(self.side), side_facts(self.side.other)),
         )
@@ -497,3 +520,8 @@ def replace_state(st: State, **kw) -> State:
 
 def _reaches_game(call: Call) -> bool:
     return isinstance(call, Bid) and call.level >= call.strain.game_level
+
+
+def _present(tag: str) -> tuple[str, ...]:
+    """A tag as a key fact: nothing when there is none."""
+    return (tag,) if tag else ()

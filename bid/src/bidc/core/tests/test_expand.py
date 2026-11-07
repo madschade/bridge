@@ -371,6 +371,70 @@ on advancer
     assert "1H/P/2H" not in paths
 
 
+# Two weak-two openings, only one of them tagged.
+TAGGED = """
+open
+  cover
+  2H  hcp 5-10, H 6   priority 2   @weak
+  2S  hcp 5-10, S 6   priority 1
+  pass  priority -1   else
+on responder, partner-opened @weak as T
+  cover
+  3{T}  {T} 3+   priority 1
+  pass  priority -1   else
+on responder
+  cover
+  2NT  hcp 15+   priority 1
+  pass  priority -1   else
+on overcaller
+  pass any   priority -1
+"""
+
+
+def test_a_guard_names_a_call_by_its_rules_tag():
+    """`partner-opened @weak` holds after the tagged 2H only: the untagged 2S
+    falls to the less specific situation."""
+    g = compile_src(TAGGED)
+    assert g.errors == []
+    roots = {g.nodes[i].call.segment: g.nodes[i] for i in g.roots}
+
+    def responses(opening: str) -> set[str]:
+        (after_pass,) = roots[opening].children
+        return {g.nodes[i].call.segment for i in g.nodes[after_pass].children}
+
+    assert responses("2H") == {"3H", "P"}
+    assert responses("2S") == {"2N", "P"}
+
+
+def test_a_guard_naming_a_tag_no_rule_carries_is_an_error():
+    g = compile_src(TAGGED.replace("partner-opened @weak", "partner-opened @waek"))
+    (err,) = [d for d in g.errors if "tagged" in d.message]
+    assert err.message == "no rule is tagged @waek"
+    assert err.hint == "did you mean @weak?"
+
+
+def test_a_tag_no_guard_reads_leaves_the_state_unchanged():
+    """Only tags a guard names are recorded, so tagging a rule nothing reads
+    changes no node id."""
+    src = """
+open
+  cover
+  1H  hcp 13+, H 5+   priority 1TAG
+  pass  priority -1   else
+on responder, partner-opened 1-major as M
+  cover
+  2{M}  hcp 6+, {M} 3+   priority 1
+  pass  priority -1   else
+on overcaller
+  pass any   priority -1
+"""
+    plain = compile_src(src.replace("TAG", ""))
+    tagged = compile_src(src.replace("TAG", "   @five-card-major"))
+    assert plain.errors == tagged.errors == []
+    assert len(plain.nodes) > 3
+    assert set(plain.nodes) == set(tagged.nodes)
+
+
 # --- sharing and comprehensiveness ---------------------------------------
 
 

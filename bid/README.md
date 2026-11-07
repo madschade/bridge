@@ -143,6 +143,21 @@ and roles are read relative to whoever is to call. `bidc check` lists the full
 condition vocabulary when it meets an unknown one. `not` negates any condition
 that binds nothing (`not partner-passed`); it counts as one clause.
 
+A condition about a bid (`partner-opened`, `we-opened`, `they-opened`,
+`partner-bid`, `we-bid`) names it by kind — `1-major`, `1-minor`, `1-suit`,
+`1NT` to `4NT`, `2C`, `major`, `minor`, `suit`, `notrump`, `any` — or by the tag
+of the rule that made it:
+
+```
+on responder, partner-opened @weak-two as T, our-first-turn, uncontested
+```
+
+The kinds say only what the call is. What a call means belongs to the system,
+so a guard that depends on it names the tag: a system whose 2♥ is strong tags it
+differently, and the weak-two situations do not apply to it. A tag no rule in
+the system carries is an error. Written inline at the end of a call line, a tag
+is that rule's own, so an `if` naming a tag goes on a line of its own.
+
 ### A call rule
 
 The head is the call. What follows is the constraint, then inline attributes,

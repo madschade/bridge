@@ -9,7 +9,7 @@ one set, which `on` guards and rules' `if`s both use.
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from enum import Enum, auto
 from typing import Any
@@ -21,7 +21,8 @@ from bidc.core.lang.errors import Loc, SourceError
 class Slot(Enum):
     """A place in a condition that takes a word of the author's."""
 
-    #: A class of bid: `1-major`, `suit`.
+    #: A class of bid, `1-major`, `suit`, or a rule's tag, `@weak-two`: the
+    #: bids made by rules carrying that tag.
     CLASS = auto()
     #: A name to bind what the condition finds to: `M`.
     VAR = auto()
@@ -59,11 +60,12 @@ class Condition:
                     if word != part:
                         return None
                 case Slot.CLASS:
-                    if word not in CALL_CLASSES:
+                    if word not in CALL_CLASSES and not is_tag(word):
                         raise SourceError(
                             loc,
                             f"unknown call class {word!r}",
-                            f"one of: {', '.join(sorted(CALL_CLASSES))}",
+                            f"one of: {', '.join(sorted(CALL_CLASSES))}, "
+                            "or a rule's tag: @weak-two",
                         )
                     out.append(word)
                 case Slot.COUNT:
@@ -100,6 +102,16 @@ class Conditions:
     def vocabulary(self) -> tuple[str, ...]:
         """Every condition's leading word."""
         return tuple(sorted(self.by_word))
+
+
+def is_tag(word: str) -> bool:
+    """Is `word` a rule's tag as a guard names it: `@weak-two`?"""
+    return len(word) > 1 and word.startswith("@")
+
+
+def tags_in(words: Iterable[str]) -> set[str]:
+    """The tags `words` name, without their `@`."""
+    return {w[1:] for w in words if is_tag(w)}
 
 
 def compare(value: int, count: str, loc: Loc | None = None) -> bool:

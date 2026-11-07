@@ -84,8 +84,14 @@ defined once, by its words and the test that answers it (`conditions.py`), in
 comparisons (`{M} != H`). A condition can bind a variable (`as M`) that the
 set's rules then use as `{M}`.
 
-**Call class.** A kind of bid a condition names: `1-major`, `weak-two`,
-`notrump` (`lang/call_classes.py`).
+**Call class.** A kind of bid a condition names by its level and strain:
+`1-major`, `2C`, `notrump` (`lang/call_classes.py`). A condition names a
+meaning by a rule's tag instead: `partner-opened @weak-two` holds for the bids
+made by rules tagged `@weak-two`.
+
+**Tag.** A rule's trailing `@name`: the convention it belongs to, exported as
+`conventionId`. The state records a call's tag only when some guard or `if`
+names it, so a tag nothing reads keeps no two positions apart.
 
 **Position.** A point in an auction, as a rule sees it: the `State` in
 `state.py`. Who is to call, what each seat has shown, the standing contract,

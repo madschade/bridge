@@ -1,7 +1,9 @@
 """Call classes: the kinds of bid a guard can name, `partner-opened 1-major`.
 
 Each class is defined once, by its words and the test of a bid it names.
-`any` names every call, passes and doubles included.
+`any` names every call, passes and doubles included. A class says only what a
+bid is (its level and strain), never what a system means by it: a guard names
+a meaning by the rule's tag instead, `partner-opened @weak-two`.
 """
 
 from __future__ import annotations
@@ -45,8 +47,6 @@ _CLASSES = (
     CallClass(("1-suit",), lambda b: b.level == 1 and _suit(b)),
     *(_notrump(level) for level in (1, 2, 3, 4)),
     CallClass(("2C",), lambda b: b.level == 2 and b.strain is Strain.CLUBS),
-    CallClass(("weak-two",), lambda b: b.level == 2 and _suit(b) and b.strain is not Strain.CLUBS),
-    CallClass(("preempt",), lambda b: b.level >= 3 and _suit(b)),
     CallClass(("major",), _major),
     CallClass(("minor",), _minor),
     CallClass(("suit",), _suit),

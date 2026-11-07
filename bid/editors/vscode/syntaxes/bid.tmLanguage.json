@@ -169,8 +169,12 @@
         { "include": "#flag-ref" },
         { "include": "#call-literal" },
         {
-          "match": "(?<![\\w-])(1-major|1-minor|1-suit|weak-two|preempt|major|minor|suit|notrump|any)(?![\\w-])",
+          "match": "(?<![\\w-])(1-major|1-minor|1-suit|major|minor|suit|notrump|any)(?![\\w-])",
           "name": "constant.language.call-class.bid"
+        },
+        {
+          "match": "@[\\w-]+",
+          "name": "entity.name.tag.convention.bid"
         },
         {
           "match": "(?<![\\w-])(anyone|at-game|below-game|contested|uncontested|depth|fit|no-fit|forcing|game-forcing|invitational|not-forcing|unforced|level|other-major|other-minor|our-calls|our-first-call|our-first-turn|partner-bid|partner-calls|partner-doubled|partner-opened|their-suit|they-doubled|they-opened|they-overcalled-notrump|they-overcalled|we-bid|we-have-bid|we-opened|asking)(?![\\w-])",

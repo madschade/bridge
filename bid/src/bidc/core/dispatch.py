@@ -8,15 +8,18 @@ captured (`as M`).
 
 from __future__ import annotations
 
+import difflib
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from bidc.core.lang.errors import SourceError
+from bidc.core.lang.call_rule import CallRule
+from bidc.core.lang.errors import Loc, SourceError
 from bidc.core.lang.guard import Guard, parse_guard
 from bidc.core.lang.program import Program
 from bidc.core.lang.roles import ROLES, Role
-from bidc.core.lang.rule_set import RuleSet
+from bidc.core.lang.rule_set import RuleSet, RuleSetKind
 
+from .conditions import tags_in
 from .graph import Diagnostic, Level
 from .matcher import Matcher, Test, compile_guard
 from .state import State
@@ -50,6 +53,9 @@ class Dispatcher:
             key=lambda s: -s.guard.specificity,
         )
         self._candidates: dict[tuple[Role, str | None], list[Situation]] = {}
+        #: The tags any guard or `if` names. Only these are recorded in the
+        #: state, so a tag nothing reads cannot keep two positions apart.
+        self.read_tags = _read_tags(program, report)
 
     def dispatch(self, st: State) -> RuleSet | None:
         """The bound rule set of the situation `st` is in, or None if none
@@ -122,6 +128,40 @@ class Dispatcher:
                 hit.append(s)
             self._candidates[key] = hit
         return hit
+
+
+def _read_tags(program: Program, report: Callable[[Diagnostic], None]) -> frozenset[str]:
+    """The tags the program's guards and `if`s name. One that no rule carries
+    is an error: the guard could never hold."""
+    sets = [*program.blocks.values(), *program.situations]
+    if program.root is not None:
+        sets.append(program.root)
+    declared: set[str] = set()
+    named: dict[str, Loc] = {}
+    for rs in sets:
+        if rs.kind is RuleSetKind.ON:
+            for tag in tags_in(rs.guard.replace(",", " ").split()):
+                named.setdefault(tag, rs.loc)
+        for r in rs.rules:
+            if not isinstance(r, CallRule):
+                continue
+            declared.add(r.convention)
+            for tag in tags_in(r.guard.replace(",", " ").split()):
+                named.setdefault(tag, r.loc)
+    for tag, loc in named.items():
+        if tag in declared:
+            continue
+        near = difflib.get_close_matches(tag, [d for d in declared if d], n=1, cutoff=0.6)
+        report(
+            Diagnostic(
+                Level.ERROR,
+                f"no rule is tagged @{tag}",
+                loc,
+                "",
+                f"did you mean @{near[0]}?" if near else f"tag the rule it means: `... @{tag}`",
+            )
+        )
+    return frozenset(named)
 
 
 def _situation(rs: RuleSet) -> Situation:
