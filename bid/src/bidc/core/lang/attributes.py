@@ -154,6 +154,11 @@ def _summary(p: Program, value: str, loc: Loc) -> None:
     p.system_summary = value
 
 
+def _extends(p: Program, value: str, loc: Loc) -> None:
+    """Read by the loader (`sources.read_sources`), which reads the system
+    named here first."""
+
+
 def _max_depth(p: Program, value: str, loc: Loc) -> None:
     if not value.isdigit():
         raise SourceError(loc, f"max-depth is a number of calls, given {value!r}")
@@ -166,6 +171,7 @@ SYSTEM_FIELDS: dict[str, SystemField] = {
         SystemField("name", _name, prose=True),
         SystemField("summary", _summary, prose=True),
         SystemField("max-depth", _max_depth),
+        SystemField("extends", _extends),
     )
 }
 

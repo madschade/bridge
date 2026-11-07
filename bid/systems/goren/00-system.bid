@@ -1,0 +1,39 @@
+# ===========================================================================
+# Enderton's Simple Goren
+# ===========================================================================
+# Classic Goren with five-card majors, from Bert Enderton's bidding sheet
+# (https://www.cs.cmu.edu/~hde/bidding.htm, 2001): a 16-18 1NT, strong
+# natural two-bids, Stayman, Blackwood and Gerber, and nothing else
+# conventional.
+#
+# The sheet is one page. Where it says nothing, these files fill in with the
+# plainest natural agreement and say so in a comment beginning "Not on the
+# sheet". Everything else is the sheet's.
+
+system goren
+  name Enderton's Simple Goren
+  summary Classic Goren from Bert Enderton's one-page sheet: five-card majors,
+          strong 1NT (16-18), strong forcing two-bids with a 2NT negative,
+          forcing jump raises, Stayman, Blackwood and Gerber; no transfers.
+  max-depth 40
+
+# --- the chapters ----------------------------------------------------------
+# Every chapter is this system's own and imports nothing: 10-openings,
+# 20-notrump, 30-strong-twos, 40-responses, 45-opener-rebid, 50-overcalls,
+# 60-advancing, 70-competing, 80-placing (game, partscore and slam by
+# partnership totals, which also answers a preempt), 85-slam,
+# 90-competing-later.
+
+# --- hand evaluation -------------------------------------------------------
+# The sheet counts high-card points, plus a point for a good five-card suit,
+# two for six cards, three for seven (`tp`: a point for each card past four),
+# and, only with a trump fit, short-suit points: a doubleton 1, a singleton 2, a
+# void 3 (`sp`).
+# TODO: `tp` counts every long suit, good or not; `sp` counts 5/3/1 for
+# shortness with four or more trumps, where the sheet counts 3/2/1 always.
+
+# 4-3-3-3, 4-4-3-2 and 5-3-3-2.
+def balanced     short 2+, doubletons <=1, C<=5, D<=5, H<=5, S<=5
+
+def opening-1nt  hcp 16-18, balanced
+def opening-2nt  hcp 21-23, balanced

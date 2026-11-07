@@ -1,5 +1,17 @@
 # TODO
 
+## bid — the compiler and its systems
+
+- **Split SAYC into the booklet and its completion.** `sayc-booklet` holds every
+  rule `sayc` plays; the rules the booklet does not state (most `else` rules,
+  the `fallback` sets, situations it never mentions) move into `sayc`'s own
+  files as `extend` and `on`, one module at a time, with `sayc`'s program
+  unchanged after each.
+- **Booklet conformance on `sayc-booklet`.** The `ref booklet` cases move to
+  `sayc-booklet`, and `sayc` includes them.
+- **A check that completion only adds.** At every position `sayc-booklet`
+  reaches, each of its calls shows the same hands in `sayc`.
+
 ## play — card-play strategies
 
 - **Bidding inferences in imagined deals.** `imagining` deals the unseen cards

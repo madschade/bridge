@@ -1,5 +1,5 @@
 """Parsing a system's declarations into a `Program`: `system`, `def`, `block`,
-`ladder`, `open`, `on` and `replace`, and the call rules inside them.
+`ladder`, `open`, `on`, `replace` and `extend`, and the call rules inside them.
 
 Each file's lines arrive as `Node` trees (`lines.py`). A call rule is its call,
 then its constraint, then attributes, inline or on the lines beneath it:
@@ -155,20 +155,31 @@ def parse_rule_body(nodes: list[Node], program: Program) -> RuleBody:
     return body
 
 
-def parse_program(forests: list[list[Node]]) -> Program:
-    """Every declaration, then every `replace`, so a replacement finds what it
-    replaces whichever file declares it."""
-    program = Program()
+def parse_program(forests: list[list[Node]], base: Program | None = None) -> Program:
+    """Every declaration, then every `replace`, then every `extend`, so each
+    finds what it changes whichever file declares it.
+
+    With a `base` (the program of the system this one extends), the
+    declarations are read on top of it: `replace` and `extend` change what the
+    base declares too, and may change what the base itself replaced.
+    """
+    program = base if base is not None else Program()
     replacements: list[Node] = []
+    extensions: list[Node] = []
     for nodes in forests:
         for node in nodes:
-            if node.head == "replace":
-                replacements.append(node)
-            else:
-                _parse_decl(node, program)
+            match node.head:
+                case "replace":
+                    replacements.append(node)
+                case "extend":
+                    extensions.append(node)
+                case _:
+                    _parse_decl(node, program)
     replaced: dict[tuple[str, str], Loc] = {}
     for node in replacements:
         _parse_replace(node, program, replaced)
+    for node in extensions:
+        _parse_extend(node, program)
     return program
 
 
@@ -226,12 +237,37 @@ def _parse_replace(node: Node, program: Program, replaced: dict[tuple[str, str],
             _parse_decl(inner, program)
 
 
+def _parse_extend(node: Node, program: Program) -> None:
+    """`extend on <guard>`: add rules to a situation declared elsewhere, and
+    `cover` or `fallback` to it. What it extends must exist, as with
+    `replace`."""
+    inner = Node(text=node.rest, loc=node.loc, indent=node.indent, children=node.children)
+    if inner.head != "on":
+        raise node.error(
+            f"cannot extend {inner.head or 'nothing'!r}",
+            "extend on <guard>; to change a def, ladder, block or open, replace it",
+        )
+    key = _guard_key(inner.rest)
+    target = next((s for s in program.situations if _guard_key(s.guard) == key), None)
+    if target is None:
+        raise node.error(f"`extend on {key}`: there is no on {key} to extend")
+    body = parse_rule_body(inner.children, program)
+    if body.domain or body.trump:
+        raise node.error(
+            "`extend` adds rules, `cover` and `fallback`",
+            "to change a situation's domain or trump, replace it",
+        )
+    target.rules += body.rules
+    target.cover = target.cover or body.cover
+    target.fallback = target.fallback or body.fallback
+
+
 def _parse_decl(node: Node, program: Program) -> None:
     declare = _DECLARATIONS.get(node.head)
     if declare is None:
         raise node.error(
             f"unknown declaration {node.head!r}",
-            f"declarations: {' '.join(_DECLARATIONS)} replace",
+            f"declarations: {' '.join(_DECLARATIONS)} replace extend",
         )
     declare(node, program)
 
@@ -342,8 +378,8 @@ def _on(node: Node, program: Program) -> None:
     )
 
 
-#: Each declaration, by the word that starts it. `replace` wraps one of these
-#: and is read after all of them (`parse_program`).
+#: Each declaration, by the word that starts it. `replace` and `extend` wrap
+#: one of these and are read after all of them (`parse_program`).
 _DECLARATIONS: dict[str, Callable[[Node, Program], None]] = {
     "system": _system,
     "import": _import,

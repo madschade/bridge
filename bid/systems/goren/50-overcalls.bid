@@ -1,0 +1,99 @@
+# ===========================================================================
+# Coming in over their opening
+# ===========================================================================
+# The sheet: a simple overcall is 10-17 points and a five-card suit; with 18+,
+# double first and bid the suit next. A jump overcall is weak, like a preempt.
+# 1NT is 16-18 balanced with their suit held. A takeout double of a natural
+# suit bid, up to 4D, shows 13+ points counting shortness and three+ cards in
+# each unbid suit.
+#
+# Their strong two-bids and preempts are natural suit bids too, so the same
+# calls apply over every suit opening.
+
+# One suit, every way to overcall in it. `T` is their opening suit.
+ladder overcall(V, T, one, jump)
+  domain {V} 5+
+  trump  {V}
+
+  ^{V}  tp 10-17, {V} 5+   priority {one}   if {V} != {T}, not they-showed {V}
+    shows 10-17 points; five+ {V:name}
+    why   A simple overcall: a good suit and something less than an opening
+          bid's full values, or a little more.
+
+  # Not on the sheet: the length. A jump to the two level shows six cards, to
+  # the three level seven, as the preempts do.
+  ^^{V}  hcp 5-9, {V} 6   priority {jump}   if {V} != {T}, not they-showed {V}, level 1
+    shows 5-9 HCP; six {V:name}; preemptive
+    why   A jump overcall is weak: the long suit is the hand.
+  ^^{V}  hcp 5-9, {V} 7+   priority {jump}   if {V} != {T}, not they-showed {V}, level 2
+    shows 5-9 HCP; seven+ {V:name}; preemptive
+    why   A jump overcall at the three level: seven cards, like a three-level
+          preempt.
+
+# The takeout double of one suit, `T`, with `A`, `B`, `C` the other three:
+# 13+ points counting shortness in their suit (a doubleton 1, a singleton 2, a
+# void 3) and three+ cards in each other suit, or 18+ points whatever the
+# shape, to bid a suit next. `O` is the suit they opened; only the instance for
+# it applies. Up to 4D.
+ladder takeout-double(O, T, A, B, C)
+  X  tp 18+ | (hcp 13+ | hcp 12, {T} <=2 | hcp 11, {T} <=1 | hcp 10, {T} 0), {A} 3+, {B} 3+, {C} 3+   priority 30   if {O} == {T}, their-suits 1, level <=3
+    alias X (takeout double)
+    shows 13+ points with three+ in each unbid suit, or 18+ points
+    why   Asks partner to name the trump suit: every suit but theirs is
+          supported. With 18+ the double comes first whatever the shape, and
+          the suit bid next shows the big hand.
+    forcing forcing
+  X  tp 18+ | (hcp 13+ | hcp 12, {T} <=2 | hcp 11, {T} <=1 | hcp 10, {T} 0), {A} 3+, {B} 3+, {C} 3+   priority 30   if {O} == {T}, their-suits 1, level 4, {T} < H
+    alias X (takeout double)
+    shows 13+ points with three+ in each unbid suit, or 18+ points
+    forcing forcing
+
+# `T` is the suit they opened, `R` the last suit they showed: the same suit,
+# unless the opener's partner has bid one too (1C P 1H, with us in fourth
+# seat).
+block come-in-over-suit(T, R)
+  1NT  hcp 16-18, balanced, (ak {R} 1+ | top {R} 1+, {R} 3+)   priority 40
+    shows 16-18 HCP; balanced; their suit held
+    why   The 1NT opening, with their suit stopped.
+
+  use takeout-double(O={T}, T=S, A=H, B=D, C=C)
+  use takeout-double(O={T}, T=H, A=S, B=D, C=C)
+  use takeout-double(O={T}, T=D, A=S, B=H, C=C)
+  use takeout-double(O={T}, T=C, A=S, B=H, C=D)
+  # Not on the sheet: with two suits shown, the double asks for the other two,
+  # and shows shortness in both of theirs.
+  X   tp 18+ | hcp 13+, {T} <=2, {R} <=2   priority 30   if their-suits 2, level <=3
+    alias X (takeout double)
+    shows 13+ points with the two unbid suits, or 18+ points
+    forcing forcing
+
+  # Within a band the higher suit wins a tie: it takes more room away.
+  use overcall(V=S, T={T}, one=28, jump=14)
+  use overcall(V=H, T={T}, one=27, jump=13)
+  use overcall(V=D, T={T}, one=26, jump=12)
+  use overcall(V=C, T={T}, one=25, jump=11)
+
+  pass  priority -1   else
+    shows no overcall
+    why   Without a five-card suit, a double's support or 1NT's values, the
+          safe call.
+
+on overcaller, they-opened suit as T, our-calls-since-opening 0, their-suit as R, contested
+  cover
+  use come-in-over-suit(T={T}, R={R})
+
+# Not on the sheet: over their 1NT a five-card suit overcalls with 10-17
+# points, and a double is for penalty with a 1NT opening of our own or better.
+on overcaller, they-opened notrump, our-calls-since-opening 0, contested
+  cover
+  X   hcp 16+   priority 30   if level 1
+    alias X (penalty)
+    shows 16+ HCP
+    why   Their 16-18 opposite our 16 leaves partner little, but the defence
+          starts with the stronger hand on lead.
+  use overcall(V=S, T=N, one=28, jump=14)
+  use overcall(V=H, T=N, one=27, jump=13)
+  use overcall(V=D, T=N, one=26, jump=12)
+  use overcall(V=C, T=N, one=25, jump=11)
+  pass  priority -1   else
+    shows no overcall

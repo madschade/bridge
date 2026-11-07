@@ -1,0 +1,55 @@
+# ===========================================================================
+# Standard American Yellow Card, as the booklet states it
+# ===========================================================================
+# The agreements the SAYC booklet makes, and the bridge every SAYC player
+# assumes. Where the booklet says nothing, so does this system: `sayc` extends
+# it with a call for every hand.
+
+# max-depth is a safety net, not a cut: every auction the system generates ends
+# well before forty calls (the longest are competitive auctions that then bid a
+# slam). If one ever reaches it, `bidc check` reports it as depth-capped.
+system sayc-booklet
+  name Standard American Yellow Card (booklet)
+  summary Five-card majors, strong 1NT (15-17), strong artificial 2C,
+          weak two-bids, Stayman and Jacoby transfers, as the SAYC booklet
+          states them.
+  max-depth 40
+
+# --- the chapters ----------------------------------------------------------
+# Each chapter is a module in conventions/, shared with the systems built on
+# SAYC. The shorthands below are the judgments they rely on.
+
+import standard-openings, preempts
+import major-responses, minor-responses, notrump
+import strong-2c, weak-two-responses, preempt-responses
+import opener-rebid, responder-rebid
+import overcalls, advancing, competing-over-our-opening
+import sos-redoubles, slam
+
+# --- shorthands ------------------------------------------------------------
+# `def` names a constraint so a judgment is written once.
+
+# 4-3-3-3, 4-4-3-2 and 5-3-3-2: no singleton or void, no six-card suit, at most
+# one doubleton (so 5-4-2-2 is not balanced).
+def balanced     short 2+, doubletons <=1, C<=5, D<=5, H<=5, S<=5
+
+# Opening strength. 11-12 opens only when the Rule of 20 succeeds (HCP plus the
+# two longest suits reaches 20), which is what lets a shapely 11-count in.
+def can-open     hcp 13+ | hcp 11-12, r20 20+
+
+# The strength range of a one-level suit opening. The notrump ladder outranks
+# it (priority 9), so the balanced hands in 1NT's and 2NT's ranges open
+# notrump without being carved out here, and a suit opening shows partner only
+# the hands notrump leaves: 15-17 with shape or a five-card major, 20-21 with
+# shape.
+def suit-strength  hcp 13-21 | hcp 11-12, r20 20+
+
+def opening-1nt  hcp 15-17, balanced
+def opening-2nt  hcp 20-21, balanced
+def opening-3nt  hcp 25-27, balanced
+
+# Responding strength tiers, used throughout.
+def cannot-respond  hcp <=5
+def minimum-resp    hcp 6-9
+def invite-resp     hcp 10-12
+def game-resp       hcp 13+

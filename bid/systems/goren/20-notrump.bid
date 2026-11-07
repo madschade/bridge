@@ -1,0 +1,194 @@
+# ===========================================================================
+# Facing a notrump opening
+# ===========================================================================
+# 1NT is 16-18 and 26 is game, so responder invites with 8-9, bids game with
+# 10-14, invites six with 15-16 (4NT, quantitative) and asks for aces with 17+
+# (4C, Gerber). No transfers: two of a suit is to play.
+
+block nt1-responses
+  # Game values and a five-card major: three of it is forcing, and opener
+  # raises with three, or bids 3NT.
+  3S   hcp 10+, S 5+, S>=H, H<=3   priority 4
+    shows 10+ HCP; five+ spades; forcing
+    why   Game values and a five-card suit: opener chooses between 4S and 3NT.
+    forcing game-forcing
+  3H   hcp 10+, H 5+, H>S, S<=3   priority 4
+    shows 10+ HCP; five+ hearts; forcing
+    why   As 3S, in hearts.
+    forcing game-forcing
+  # Not on the sheet: the forcing three-level minor needs a six-card suit and
+  # shortness, or responder bids 3NT.
+  3D   hcp 10+, D 6+, D>=C, short <=1, H<=3, S<=3   priority 4
+    shows 10+ HCP; six+ diamonds; a short suit; forcing
+    why   The sheet's forcing three-level suit, in a minor: game values with a
+          long suit and shortness, where 3NT may be the wrong game.
+    forcing game-forcing
+  3C   hcp 10+, C 6+, C>D, short <=1, H<=3, S<=3   priority 4
+    shows 10+ HCP; six+ clubs; a short suit; forcing
+    forcing game-forcing
+
+  4S   hcp 10-14, S 6+, S>=H   priority 5
+    shows 10-14 HCP; six+ spades
+    why   Game in a known eight-card fit: six opposite at least two.
+  4H   hcp 10-14, H 6+, H>S   priority 5
+    shows 10-14 HCP; six+ hearts
+    why   As 4S, in hearts.
+
+  2C   hcp 8+, (H 4+ | S 4+)   priority 3   @stayman
+    shows 8+ HCP; a four-card major
+    why   Stayman asks opener for a four-card major. Worth asking only with
+          the values to invite, because the answer takes up a round.
+    asking stayman
+    sets stayman
+
+  # Weak with a five-card suit: two of it is safer than 1NT.
+  2S   hcp <=7, S 5+, S>=H   priority 4
+    shows fewer than 8 HCP; five+ spades; to play
+    why   Game is out of reach and two of a long suit plays better than 1NT.
+    forcing signoff
+  2H   hcp <=7, H 5+, H>S   priority 4
+    shows fewer than 8 HCP; five+ hearts; to play
+    forcing signoff
+  2D   hcp <=7, D 5+, H<=4, S<=4   priority 4
+    shows fewer than 8 HCP; five+ diamonds; to play
+    forcing signoff
+
+  2NT  hcp 8-9   priority 2
+    shows 8-9 HCP
+    why   The invitation: opener bids 3NT with 17 or 18.
+    forcing invitational
+  3NT  hcp 10-14   priority 2
+    shows 10-14 HCP
+    why   26 or more between the hands and no fit to look for.
+  4NT  hcp 15-16   priority 2
+    shows 15-16 HCP; a slam invitation
+    why   Quantitative, not Blackwood: opener bids 6NT with the top of the
+          range.
+    forcing invitational
+  4C   hcp 17+   priority 2   @gerber
+    shows 17+ HCP; asks for aces
+    why   Gerber: 33 between the hands, so the question is whether two aces are
+          missing.
+    asking gerber
+
+  pass  priority -1   else
+    shows fewer than 8 HCP and no five-card suit worth playing
+    why   No game, and nowhere better than 1NT.
+
+on responder, partner-opened 1NT, our-first-turn, uncontested
+  cover
+  use nt1-responses
+
+# Not on the sheet: over a double of 1NT the responses keep their meanings.
+on responder, partner-opened 1NT, our-first-turn, they-doubled, contested
+  cover
+  use nt1-responses
+
+# Opener's answer to Stayman, at whatever level it was asked. With both majors,
+# hearts first.
+on anyone, asking stayman
+  cover
+  ^H   H 4+   priority 2
+    shows four+ hearts
+  ^S   S 4+, H<=3   priority 2
+    shows four+ spades
+    denies four hearts
+  ^D   priority -1   else
+    shows no four-card major
+    why   Artificial: it says nothing about diamonds.
+    sets no-major
+
+# Opener denied a major. The sheet: responder may now show a five-card major,
+# inviting game.
+on responder, our-calls 1, partner-opened 1NT, flag no-major, no-intervening-bid
+  cover
+  2S   hcp 8-9, S 5+   priority 3
+    shows 8-9 HCP; five spades; invitational
+    why   Stayman found no fit, but five spades opposite a doubleton is seven
+          and opposite three is eight: opener raises with three and a maximum.
+    forcing invitational
+  2H   hcp 8-9, H 5+, S<=4   priority 3
+    shows 8-9 HCP; five hearts; invitational
+    forcing invitational
+  3S   hcp 10+, S 5+   priority 3
+    shows 10+ HCP; five spades; forcing
+    why   Game values: opener chooses 4S with three, otherwise 3NT.
+    forcing game-forcing
+  3H   hcp 10+, H 5+, S<=4   priority 3
+    shows 10+ HCP; five hearts; forcing
+    forcing game-forcing
+  2NT  hcp 8-9   priority 2
+    shows 8-9 HCP; no major fit
+    forcing invitational
+  3NT  hcp 10-14   priority 2
+    shows 10-14 HCP; no major fit
+  4NT  hcp 15-16   priority 2
+    shows 15-16 HCP; a slam invitation
+    forcing invitational
+  4C   hcp 17+   priority 2   @gerber
+    shows 17+ HCP; asks for aces
+    asking gerber
+
+# Responder's forcing three-level suit, directly or after Stayman: opener
+# raises a major with three, and otherwise bids 3NT.
+on opener, we-opened 1NT, partner-bid suit as P, game-forcing, level 3, below-game, no-intervening-bid
+  cover
+  4{P}  {P} 3+   priority 1   if {P} > D
+    shows three+ {P:name}
+    why   An eight-card major fit: game there.
+    agree {P}
+  # Not on the sheet: a minor is not raised; 3NT first, and responder goes on
+  # with slam values.
+  3NT   priority -1   else
+    shows no major fit
+    why   The game with the fewest tricks to make.
+
+# Responder signed off in two of a suit (three over 2NT): opener passes.
+on opener, we-opened notrump, our-calls 1, partner-bid suit, not asking, not-forcing, below-game, no-intervening-bid
+  cover
+  pass  any
+    shows nothing more to say
+    why   Responder chose the contract knowing opener's range.
+
+# The same after our 1NT overcall, when advancer signs off.
+on overcaller, we-bid 1NT, partner-bid suit, not asking, not-forcing, below-game, we-own-contract
+  cover
+  pass  any
+    shows nothing more to say
+
+# --- 2NT, 21-23 ---------------------------------------------------------------
+# The same structure, one level up: 3C is Stayman, three of another suit is to
+# play, 3NT game.
+
+on responder, partner-opened 2NT, our-first-turn, no-intervening-bid
+  cover
+  4S   hcp 4-10, S 6+, S>=H   priority 5
+    shows 4-10 HCP; six+ spades
+  4H   hcp 4-10, H 6+, H>S   priority 5
+    shows 4-10 HCP; six+ hearts
+  3C   hcp 4+, (H 4+ | S 4+)   priority 3   @stayman
+    shows 4+ HCP; a four-card major
+    why   Stayman at the three level: four points opposite 21-23 is game, and
+          the question is which one.
+    asking stayman
+    sets stayman
+  3S   hcp <=3, S 5+, S>=H   priority 4
+    shows fewer than 4 HCP; five+ spades; to play
+    forcing signoff
+  3H   hcp <=3, H 5+, H>S   priority 4
+    shows fewer than 4 HCP; five+ hearts; to play
+    forcing signoff
+  3D   hcp <=3, D 5+, H<=4, S<=4   priority 4
+    shows fewer than 4 HCP; five+ diamonds; to play
+    forcing signoff
+  3NT  hcp 4-10   priority 2
+    shows 4-10 HCP
+  4NT  hcp 11-12   priority 2
+    shows 11-12 HCP; a slam invitation
+    why   Quantitative: 33 if opener has the top of the range.
+    forcing invitational
+  4C   hcp 13+   priority 2   @gerber
+    shows 13+ HCP; asks for aces
+    asking gerber
+  pass  priority -1   else
+    shows fewer than 4 HCP

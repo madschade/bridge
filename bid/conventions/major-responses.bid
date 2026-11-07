@@ -10,34 +10,32 @@ ladder major-raise(M, step)
   domain {M} 3+
   trump  {M}
 
-  4{M}       hcp <=9, {M} 5+, short <=1   priority 1
+  4{M}       hcp <=9, {M} 5+, short <=1   priority 2
     shows five+ {M:name}; a singleton or void; fewer than 10 HCP
     why   Preemptive, not strong. With a long fit and shape the opponents surely
           have a fit too, and bidding game at once takes away the room they need
           to find it. A strong raise goes through Jacoby 2NT instead.
     agree {M}
 
-  3{M}       {M} 3+, sp 10-12 | {M} 3, sp 13+, hcp <=11
-    shows three+ {M:name}; 10-12 support points, or more on shortness with
-          at most 11 HCP
+  # The booklet gives 10 dummy points to both the single and the limit raise;
+  # the limit raise takes them.
+  3{M}       {M} 3+, sp 10-11   priority 1
+    shows three+ {M:name}; 10-11 support points
     why   The limit raise: invitational, not forcing. Opener passes with a
           minimum and bids game with anything extra. Counted in support points,
           so a void or singleton can carry a hand into this range on fewer high
-          cards. With only three trumps and too few high cards for a two-level
-          suit, it is also the most this hand can say: Jacoby 2NT needs four. A
-          two-level suit, where there is one, outranks it.
+          cards. A two-level suit, where there is one, outranks it.
     agree {M}
     forcing invitational
 
-  {step}{M}  sp 6-9, {M} 3+
-    shows three+ {M:name}; 6-9 support points
+  {step}{M}  sp 6-10, {M} 3+
+    shows three+ {M:name}; 6-10 support points
     why   The single raise. It is the most useful bid available on a weak hand
           with a fit: it tells partner the trump suit is agreed and the hand is
           minimum, in one call.
     agree {M}
 
 on responder, partner-opened 1-major as M, other-major as X, our-first-turn, uncontested
-  cover
 
   use major-raise(M={M}, step=2)
 
@@ -69,38 +67,33 @@ on responder, partner-opened 1-major as M, other-major as X, our-first-turn, unc
   use major-1nt-response({M})
 
   pass  hcp <=5   priority -1
-    else
     shows fewer than six HCP
     why   Opener may have as few as eleven. With fewer than six there is no
           game, and bidding only helps the opponents place the contract.
 
 # The 1NT response: not forcing here; a two-over-one system makes it forcing.
 block major-1nt-response(M)
-  1NT  hcp 6-10, {M} <=2   priority 1
-    shows 6-10 HCP
+  1NT  hcp 6-9, {M} <=2   priority 1
+    shows 6-9 HCP
     denies three-card {M:name} support
     why   The catch-all on a weak hand with no fit. Not a description of a
           balanced hand — just "I have something, but not a fit, and not enough
           to introduce a suit at the two level". Any shape qualifies, which is
           what makes it the floor of the structure. Not forcing.
 
-# A two-level new suit shows 11+ HCP and four+ cards in a minor; a major bid at
-# the two level (2H over 1S) promises five. `{M} <=3` rather than <=2: with four
+# A two-level new suit shows 10+ HCP and four+ cards in a minor; a major bid at
+# the two level (2H over 1S) shows 11+ and promises five. `{M} <=3` rather than <=2: with four
 # trumps, raise instead of introducing a side suit. The length comparisons pick
 # exactly one suit: the longest, up the line when two are equal.
 ladder two-level-new-suit(M)
-  # SAYC: a two-level response promises four of the suit. A game-forcing hand
-  # with three-card support bids it too, and jumps in opener's major next turn:
-  # Jacoby 2NT promises four. With 3-4-3-3 opposite 1S there is no four-card
-  # suit to bid, so 2C is three.
-  2C  hcp 11+, C 4+, {M} <=3, C>=D, C>=H | hcp 13+, {M} 3, C 3, D 3   priority 2   if C != {M}
-    shows 11+ HCP; four+ clubs, or three on a 3-4-3-3 game force
+  2C  hcp 10+, C 4+, {M} <=3, C>=D, C>=H   priority 2   if C != {M}
+    shows 10+ HCP; four+ clubs
     why   A two-level new suit promises real values — opener is entitled to bid
           again, so responder must be able to stand the next round.
     forcing forcing
     sets two-over-one
-  2D  hcp 11+, D 4+, {M} <=3, D>C, D>=H   priority 2   if D != {M}
-    shows 11+ HCP; four+ diamonds
+  2D  hcp 10+, D 4+, {M} <=3, D>C, D>=H   priority 2   if D != {M}
+    shows 10+ HCP; four+ diamonds
     forcing forcing
     sets two-over-one
   2H  hcp 11+, H 5+, {M} <=3, H>C, H>D   priority 2   if H != {M}

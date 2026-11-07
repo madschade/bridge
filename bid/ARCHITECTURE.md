@@ -47,13 +47,14 @@ the `mini` fixture system they compile.
 
 ## Words
 
-**System.** A directory under `systems/`: its `.bid` files and the modules
-under `conventions/` they import. `lang` reads one into a `Program`
-(`lang/program.py`).
+**System.** A directory under `systems/`: its `.bid` files, the modules
+under `conventions/` they import, and the system it `extends`, if any, read
+first. `lang` reads one into a `Program` (`lang/program.py`).
 
 **Declaration.** A line at the left margin of a `.bid` file and what is
 indented beneath it: `system`, `import`, `def`, `block`, `ladder`, `open`, `on`,
-or `replace` wrapped round one of these to swap an imported one. `lang/decl.py`
+`replace` wrapped round one of these to swap an imported one, or `extend`
+wrapped round an `on` to add rules to an imported one. `lang/decl.py`
 reads each into the `Program`.
 
 **`def`.** A named constraint, `def balanced  short 2+, …`, used by name in

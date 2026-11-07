@@ -115,9 +115,10 @@ Line-oriented, indentation-structured. Comments are `#`.
 ### Declarations
 
 ```
-system <id>              metadata: name, summary, max-depth
+system <id>              metadata: name, summary, max-depth, extends
 import <module>, ...     read conventions/<module>.bid into this system
 replace <declaration>    override an imported def, ladder, block, `on` or `open`
+extend on <guard>        add rules, `cover` or `fallback` to an imported `on`
 def <name> <constraint>  a named shorthand
 ladder <name>(params)    a reusable partition of hand space
 block <name>(params)     a reusable set of call rules
@@ -331,7 +332,7 @@ A module is a `.bid` file in `conventions/` that declares no `system`. A system
 imports the modules it plays, and a module imports the ones it builds on:
 
 ```
-system two-over-one
+system sayc-booklet
 import standard-openings, preempts, major-responses, notrump, slam
 ```
 
@@ -356,6 +357,35 @@ used. What it replaces must exist, so a module that renames something cannot
 leave a replacement silently overriding nothing. Where a system adds to a
 situation rather than replacing it, a more specific `on` does that without
 `replace`: more clauses win.
+
+To add calls to a situation without restating it, `extend` it. The rules are
+added beside the ones already there, and `cover` or `fallback` may be added
+too; a `domain` or `trump` is changed only by `replace`. What it extends must
+exist, as with `replace`:
+
+```
+extend on anyone, partner-contract, partner-bid suit as P, they-doubled, level >=4, contested
+  cover
+  pass  priority -1   else
+```
+
+### Extending a system
+
+A system can be another system with changes. `extends` reads the other system
+(`systems/<id>/` beside this one) first: its files, its imports, what it
+replaces and extends. This system's own files are read on top:
+
+```
+system two-over-one
+  name 2/1 Game Force
+  extends sayc
+```
+
+The system takes everything the one it extends declares, `max-depth` included,
+unless it says otherwise; its `replace` and `extend` change what that system
+declares, including what that system itself replaced. A module either system
+imports is read once. Systems can extend in a chain (`two-over-one` extends
+`sayc`, which extends `sayc-booklet`); a cycle is an error.
 
 Conformance cases stay with the system (`systems/<id>/conformance/`): a case
 checks an agreement of that system, wherever its rule is written.
@@ -551,7 +581,9 @@ names no case is an error, so a renamed case cannot slip back in:
 include sayc
   except strong jump shifts
 ```
-Each case compiles only the path it needs, so a suite runs in seconds.
+A case also fails where the compiler reports an error on the way to a position
+it checks, or at it. Each case compiles only the path it needs, so a suite runs
+in seconds.
 
 ## Layout
 
@@ -562,20 +594,24 @@ bid/
 ├── Justfile               install / check / build / test (`just bid <recipe>` from the repo root)
 ├── pyproject.toml         the `bidc` package (a member of the repo-root uv workspace)
 ├── systems/               ← the bidding systems: metadata, shorthands, imports
+│   ├── sayc-booklet/
+│   │   └── 00-system.bid              SAYC as the booklet states it: its chapters and shorthands
 │   ├── sayc/
-│   │   ├── 00-system.bid              Standard American Yellow Card: SAYC's chapters
+│   │   ├── 00-system.bid              Standard American Yellow Card: extends sayc-booklet
 │   │   └── conformance/               the booklet's agreements, as cases (see Conformance)
 │   └── two-over-one/
-│       ├── 00-system.bid              2/1 Game Force: SAYC's chapters…
-│       ├── 10-two-over-one.bid        …and what it replaces in them
+│       ├── 00-system.bid              2/1 Game Force: extends sayc…
+│       ├── 10-two-over-one.bid        …and what it replaces
 │       └── conformance/               what 2/1 plays differently, and SAYC's cases included
 ├── conventions/           ← the chapters systems import (see Modules)
 │   ├── standard-openings.bid          the openings, with `cover` and `else`
 │   ├── preempts.bid                   weak twos and 3-level, one ladder each
-│   ├── major-responses.bid
+│   ├── major-responses.bid            and Jacoby 2NT's continuations
 │   ├── minor-responses.bid
-│   ├── notrump.bid                    Stayman, Jacoby transfers
-│   ├── strong-2c-and-preempt-responses.bid  responding to 2C and to preempts
+│   ├── notrump.bid                    Stayman, Jacoby transfers, and their continuations
+│   ├── strong-2c.bid                  the strong artificial 2C, to the end of its auction
+│   ├── weak-two-responses.bid         facing a weak two
+│   ├── preempt-responses.bid          facing a three-level preempt
 │   ├── opener-rebid.bid
 │   ├── placing-the-contract.bid       game, invite or stop, at any seat (a `fallback`)
 │   ├── responder-rebid.bid

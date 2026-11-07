@@ -1,0 +1,57 @@
+# ===========================================================================
+# After a strong two-bid
+# ===========================================================================
+# The sheet: two of a suit is 22+ points and forcing, and 2NT is the negative
+# response, 0-5 points. The rest of this chapter is not on the sheet: with 6+,
+# responder raises with three trumps, bids a five-card suit, or bids 3NT, and
+# each of these forces to game.
+
+ladder positive-suit(V, T, prio)
+  ^{V}  tp 6+, {V} 5+   priority {prio}   if {V} != {T}
+    shows 6+ points; five+ {V:name}; game-forcing
+    why   A positive response: the partnership has game, and the long suit is a
+          possible trump suit.
+    forcing game-forcing
+
+on responder, partner-opened @strong-two as T, our-first-turn, no-intervening-bid
+  cover
+  2NT  tp <=5   priority 1
+    shows 0-5 points
+    why   The negative: opener's 22 opposite fewer than six may not make game,
+          and opener rebids knowing it.
+    forcing forcing
+  ^{T}  sp({T}) 6+, {T} 3+   priority 9
+    shows 6+ points; three+ {T:name}; game-forcing
+    why   Agreeing opener's suit at once leaves the most room to look for
+          slam.
+    agree {T}
+    forcing game-forcing
+  # With two five-card suits, the higher.
+  use positive-suit(V=S, T={T}, prio=8)
+  use positive-suit(V=H, T={T}, prio=7)
+  use positive-suit(V=D, T={T}, prio=6)
+  use positive-suit(V=C, T={T}, prio=5)
+  3NT  priority 0   else
+    shows 6+ points; no fit and no five-card suit
+    why   Game values with nothing to show.
+
+# Opener after the negative. Not on the sheet: a new suit forces once, 3NT is
+# balanced, and opener's own suit again is not forcing.
+ladder strong-two-new-suit(V, T, prio)
+  ^{V}  {V} 4+   priority {prio}   if {V} != {T}
+    shows four+ {V:name}; forcing
+    why   A second suit, so responder can choose between them.
+    forcing forcing
+
+on opener, we-opened @strong-two as T, our-calls 1, partner-bid 2NT, no-intervening-bid
+  cover
+  3NT  balanced   priority 8
+    shows a balanced hand
+    why   22+ balanced, and notrump from the strong side.
+  use strong-two-new-suit(V=S, T={T}, prio=7)
+  use strong-two-new-suit(V=H, T={T}, prio=6)
+  use strong-two-new-suit(V=D, T={T}, prio=5)
+  use strong-two-new-suit(V=C, T={T}, prio=4)
+  ^{T}  priority -1   else
+    shows a long suit; no second suit
+    why   The suit again, not forcing: responder passes with nothing.

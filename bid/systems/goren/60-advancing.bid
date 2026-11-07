@@ -1,0 +1,120 @@
+# ===========================================================================
+# Advancing: partner came in
+# ===========================================================================
+
+# --- partner doubled for takeout ---------------------------------------------
+# The sheet: the double is forcing. Bid the longest suit: at the minimum level
+# with 0-8 HCP, a jump with 9-11, and game or a cuebid of their suit with 12+.
+# With their suit the longest, bid notrump on the same scale.
+
+# One suit to answer in. "Longest" depends on their suit, so this is
+# instantiated once per (our suit, their suit): `X` is their suit, `A` and `B`
+# the other two, and only the instances for the suit they bid apply. With two
+# equal suits, the higher.
+# Not on the sheet: over a three-level bid there is no room to jump, and the
+# cheapest bid in the suit is every strength.
+ladder takeout-advance(V, A, B, X, O, p)
+  4{V}  hcp 12+, {V} 5+, {V}>={A}, {V}>={B}   priority 4{p}   if {O} == {X}, {V} > D, level 1
+    shows 12+ HCP; five+ {V:name}
+    why   Game opposite the double's 13: name the suit and bid it. It
+          outranks the cuebid, which is for the hands without a five-card major.
+  ^^{V}  hcp 9-11, {V}>={A}, {V}>={B}   priority {p}3   if {O} == {X}, level <=2
+    shows 9-11 HCP; length in {V:name}
+    why   The jump says there may be game if the double is better than a
+          minimum.
+    forcing invitational
+  ^{V}  hcp 0-8, {V}>={A}, {V}>={B}   priority {p}1   if {O} == {X}, level <=2
+    shows 0-8 HCP; length in {V:name}
+    why   The suit partner asked for, as cheaply as possible.
+  ^{V}  {V}>={A}, {V}>={B}   priority {p}1   if {O} == {X}, level >=3
+    shows length in {V:name}
+    why   The suit partner asked for: at this height, at any strength.
+
+# Notrump when their suit is the longest: `A`, `B`, `C` are ours.
+ladder takeout-notrump(X, A, B, C, O)
+  3NT  hcp 12+, {X}>={A}, {X}>={B}, {X}>={C}   priority 40   if {O} == {X}, level <=2
+    shows 12+ HCP; length in their suit
+  ^^N  hcp 9-11, {X}>={A}, {X}>={B}, {X}>={C}   priority 40   if {O} == {X}, level <=1
+    shows 9-11 HCP; length in their suit
+    forcing invitational
+  ^N  hcp 0-8, {X}>={A}, {X}>={B}, {X}>={C}   priority 40   if {O} == {X}, level <=2
+    shows 0-8 HCP; length in their suit
+  ^N  {X}>={A}, {X}>={B}, {X}>={C}   priority 40   if {O} == {X}, level >=3
+    shows length in their suit
+
+block takeout-advances(O)
+  use takeout-notrump(X=S, A=H, B=D, C=C, O={O})
+  use takeout-notrump(X=H, A=S, B=D, C=C, O={O})
+  use takeout-notrump(X=D, A=S, B=H, C=C, O={O})
+  use takeout-notrump(X=C, A=S, B=H, C=D, O={O})
+  use takeout-advance(V=S, A=D, B=C, X=H, O={O}, p=3)
+  use takeout-advance(V=D, A=S, B=C, X=H, O={O}, p=2)
+  use takeout-advance(V=C, A=S, B=D, X=H, O={O}, p=1)
+  use takeout-advance(V=H, A=D, B=C, X=S, O={O}, p=3)
+  use takeout-advance(V=D, A=H, B=C, X=S, O={O}, p=2)
+  use takeout-advance(V=C, A=H, B=D, X=S, O={O}, p=1)
+  use takeout-advance(V=S, A=H, B=C, X=D, O={O}, p=3)
+  use takeout-advance(V=H, A=S, B=C, X=D, O={O}, p=2)
+  use takeout-advance(V=C, A=S, B=H, X=D, O={O}, p=1)
+  use takeout-advance(V=S, A=H, B=D, X=C, O={O}, p=3)
+  use takeout-advance(V=H, A=S, B=D, X=C, O={O}, p=2)
+  use takeout-advance(V=D, A=S, B=H, X=C, O={O}, p=1)
+
+on advancer, partner-doubled, their-suit as O, our-calls-since-partner-entered 0, trailing-passes 1, below-game, contract-suit, contested
+  cover
+  ^{O}  hcp 12+   priority 30   if level <=2
+    shows a cuebid: 12+ HCP
+    why   Game values, with the strain still to find together.
+    forcing game-forcing
+  use takeout-advances(O={O})
+
+# Not on the sheet: their bid takes the double out, so a call is free and a
+# weak hand passes.
+on advancer, partner-doubled, their-suit as O, our-calls-since-partner-entered 0, trailing-passes 0, below-game, contract-suit, contested
+  cover
+  ^{O}  hcp 12+   priority 30   if level <=2
+    shows a cuebid: 12+ HCP
+    forcing game-forcing
+  use takeout-advances(O={O})
+  pass  hcp <=5   priority 50
+    shows nothing worth a free bid
+
+# Not on the sheet: a double of a notrump contract is for penalty, and of a game
+# is left in.
+on advancer, partner-doubled, our-calls-since-partner-entered 0, contested
+  cover
+  pass  any
+    shows nothing to add to partner's double
+
+# --- partner overcalled a suit ---------------------------------------------
+# Not on the sheet: a raise with three trumps, a new five-card suit, notrump
+# with their suit held, all natural and none forcing.
+
+ladder advance-new-suit(V, T, O, prio)
+  ^{V}  tp 10+, {V} 5+, {T} <=2   priority {prio}   if {V} != {T}, {V} != {O}, level <=3
+    shows 10+ points; five+ {V:name}
+
+on advancer, partner-bid suit as T, their-suit as O, our-calls-since-partner-entered 0, below-game, contested
+  cover
+  trump {T}
+  ^^{T}  sp 11+, {T} 3+   priority 14   if level <=2
+    shows 11+ points; three+ {T:name}
+    agree {T}
+    forcing invitational
+  ^{T}  sp 6-10, {T} 3+   priority 12
+    shows 6-10 points; three+ {T:name}
+    agree {T}
+  ^N  hcp 8-11, (ak {O} 1+ | top {O} 1+, {O} 3+), {T} <=2   priority 8   if {O} != {T}, level <=2
+    shows 8-11 HCP; their suit held
+  use advance-new-suit(S, {T}, {O}, 7)
+  use advance-new-suit(H, {T}, {O}, 6)
+  use advance-new-suit(D, {T}, {O}, 5)
+  use advance-new-suit(C, {T}, {O}, 4)
+  pass  priority -1   else
+    shows no reason to advance
+
+# --- partner overcalled 1NT ------------------------------------------------
+# Not on the sheet: the responses to a 1NT opening, when they pass.
+on advancer, partner-bid 1NT, our-calls-since-partner-entered 0, trailing-passes 1, contested
+  cover
+  use nt1-responses

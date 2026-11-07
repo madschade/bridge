@@ -1,0 +1,70 @@
+# ===========================================================================
+# When they come in over our opening
+# ===========================================================================
+# Not on the sheet, which has no negative doubles: a double of their overcall
+# is for penalty, and every bid keeps its uncontested meaning where it can.
+
+ladder free-new-suit(V, O, T, prio)
+  ^{V}  tp 6-18, {V} 4+   priority {prio}5   if {V} != {O}, {V} != {T}, level 1
+    shows 6-18 points; four+ {V:name}
+    forcing forcing
+  ^{V}  tp 10-18, {V} 5+   priority {prio}   if {V} != {O}, {V} != {T}, level 2
+    shows 10-18 points; five+ {V:name}
+    forcing forcing
+
+# `O` is partner's suit, `T` theirs.
+on responder, partner-opened 1-suit as O, they-overcalled as T, our-first-turn, contested
+  cover
+  trump {O}
+  X  hcp 10+, {T} 4+   priority 90
+    alias X (penalty)
+    shows 10+ HCP; four+ {T:name}
+    why   Partner's opening and our length in their suit: double them.
+  ^^{O}  sp 13+, {O} 3+   priority 80   if {O} > D, level <=2
+    shows 13+ points; three+ {O:name}; game-forcing
+    agree {O}
+    forcing game-forcing
+  ^{O}  sp 6-12, {O} 3+   priority 70   if {O} > D
+    shows 6-12 points; three+ {O:name}
+    agree {O}
+  ^{O}  sp 6-12, {O} 4+   priority 70   if {O} < H
+    shows 6-12 points; four+ {O:name}
+    agree {O}
+  ^^N  hcp 13-15, balanced, (ak {T} 1+ | top {T} 1+, {T} 3+)   priority 60   if level 1
+    shows 13-15 HCP; balanced; their suit held
+    forcing game-forcing
+  3NT  hcp 16-18, balanced, (ak {T} 1+ | top {T} 1+, {T} 3+)   priority 60   if level <=2
+    shows 16-18 HCP; balanced; their suit held
+  use free-new-suit(V=S, O={O}, T={T}, prio=4)
+  use free-new-suit(V=H, O={O}, T={T}, prio=3)
+  use free-new-suit(V=D, O={O}, T={T}, prio=2)
+  use free-new-suit(V=C, O={O}, T={T}, prio=1)
+  ^N  hcp 8-12, (ak {T} 1+ | top {T} 1+, {T} 3+)   priority 10   if level <=2
+    shows 8-12 HCP; their suit held
+  pass  priority -1   else
+    shows nothing to say over their bid
+
+# After a takeout double: a redouble shows 10+, and the rest is natural and
+# weaker.
+on responder, partner-opened 1-suit as O, they-doubled, our-first-turn, contested
+  cover
+  trump {O}
+  XX  tp 10+   priority 90
+    shows 10+ points
+    why   The hand is ours: the redouble says so, and partner can double them
+          when they run.
+    forcing forcing
+  ^{O}  sp 6-9, {O} 3+   priority 70   if {O} > D
+    shows 6-9 points; three+ {O:name}
+    agree {O}
+  ^{O}  sp 6-9, {O} 4+   priority 70   if {O} < H
+    shows 6-9 points; four+ {O:name}
+    agree {O}
+  use free-new-suit(V=S, O={O}, T={O}, prio=4)
+  use free-new-suit(V=H, O={O}, T={O}, prio=3)
+  use free-new-suit(V=D, O={O}, T={O}, prio=2)
+  use free-new-suit(V=C, O={O}, T={O}, prio=1)
+  ^N  tp 6-9   priority 10
+    shows 6-9 points
+  pass  priority -1   else
+    shows fewer than 6 points

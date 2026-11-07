@@ -1,0 +1,154 @@
+# ===========================================================================
+# The strong artificial 2C opening — responses and continuations
+# ===========================================================================
+
+# --- after the strong 2C opening -------------------------------------------
+# 2C forces one round. Responder's first duty is to say whether the hand is
+# completely blank, because opener needs to know before choosing a strain: a
+# positive forces to game, the waiting 2D only to opener's rebid.
+
+on responder, partner-opened 2C, our-first-turn, uncontested
+  cover
+  # Priority 0 puts the waiting bid below every positive, so it is what is left
+  # when none of them fits. `else` then proves it really is everything else.
+  2D   any   priority 0   @second-negative
+    else
+    alias 2♦ (waiting)
+    shows no five-card suit worth showing, or fewer than eight HCP
+    why   The waiting bid. It is artificial and says almost nothing, which is
+          correct: opener has 22+ and will describe the hand next. Responder
+          only needs to keep the auction alive.
+    forcing forcing
+  2NT  hcp 8+, balanced   priority 1
+    shows 8+ HCP; balanced
+    denies a five-card suit
+    why   A positive response. Opposite 22 this is already slam territory, so
+          the shape is worth showing immediately. Ranked below the suit
+          positives: with a five-card suit, name it — opener needs to know
+          where the tricks are more than that the hand is flat.
+    forcing game-forcing
+  2H   hcp 8+, H 5+   priority 2
+    shows 8+ HCP; five+ hearts
+    why   A positive with a real suit. Opener now knows both the strength and
+          where the tricks are.
+    forcing game-forcing
+  2S   hcp 8+, S 5+, H<=4   priority 2
+    shows 8+ HCP; five+ spades
+    forcing game-forcing
+  3C   hcp 8+, C 5+, H<=4, S<=4   priority 2
+    shows 8+ HCP; five+ clubs
+    forcing game-forcing
+  3D   hcp 8+, D 5+, H<=4, S<=4, C<=4   priority 2
+    shows 8+ HCP; five+ diamonds
+    forcing game-forcing
+  # No `pass` rule: 2C is forcing.
+
+# --- they bid over 2C --------------------------------------------------------
+# Positives stay natural (a five-card suit and 8+); pass is now the waiting call,
+# since 2D is no longer available as one; a double is for penalties.
+
+ladder strong-positive(V, T, prio)
+  ^{V}  hcp 8+, {V} 5+   priority {prio}   if {V} != {T}, level <=2
+    shows 8+ HCP; five+ {V:name}
+    why   A natural positive over their bid: the suit and the values.
+
+on responder, partner-opened 2C, our-first-turn, they-overcalled as T, contested
+  cover
+  X  hcp 5+, {T} 4+   priority 9
+    alias X (penalty)
+    shows four+ {T:name}
+    why   Opposite 22+ and with their suit held, they will not make it.
+  ^N  hcp 8+, balanced, {T} 2+   priority 6
+    shows 8+ HCP; balanced; their suit held
+    why   A positive with a balanced hand and their suit stopped.
+  use strong-positive(V=S, T={T}, prio=5)
+  use strong-positive(V=H, T={T}, prio=4)
+  use strong-positive(V=D, T={T}, prio=3)
+  use strong-positive(V=C, T={T}, prio=2)
+  pass  priority -1   else
+    alias Pass (waiting)
+    shows no positive response
+    why   With 2D gone, pass is the waiting call; opener will describe the hand.
+
+# --- after 2C is doubled ----------------------------------------------------
+# SAYC: over the double, 2D is natural and positive. The other positives keep
+# their meanings, and pass is the waiting call the double has freed 2D from.
+
+on responder, partner-opened 2C, our-first-turn, they-doubled, contested
+  cover
+  2D   hcp 8+, D 5+, H<=4, S<=4   priority 2
+    shows 8+ HCP; five+ diamonds; natural and positive
+    why   The double takes away 2D's waiting meaning: it is a natural positive.
+  2H   hcp 8+, H 5+   priority 2
+    shows 8+ HCP; five+ hearts
+  2S   hcp 8+, S 5+, H<=4   priority 2
+    shows 8+ HCP; five+ spades
+  3C   hcp 8+, C 5+, H<=4, S<=4, D<=4   priority 2
+    shows 8+ HCP; five+ clubs
+  2NT  hcp 8+, balanced   priority 1
+    shows 8+ HCP; balanced
+  pass  priority -1   else
+    alias Pass (waiting)
+    shows no positive response
+    why   Pass now does what 2D does without the double: it waits for opener's
+          description.
+
+# Opener's rebid after 2C. The suit rebids live in a ladder offering two heights,
+# because responder's reply may already have used up the cheap one: over a 2D
+# waiting bid the majors are available at the two level, over a 2NT positive they
+# are not, and a single height would leave some 22-count hands with no legal call.
+ladder strong-rebid(V, two, three)
+  domain {V} 4+
+  2{V}  {V} 5+ | {V} 4, short <=1, C<=4, D<=4, H<=4, S<=4   priority {two}
+    shows five+ {V:name}, or four of them with a singleton; 22+ HCP
+    why   The suit opener actually holds. Four is enough only on a 4-4-4-1, where
+          there is no five-card suit to name and no balanced hand to show.
+    forcing forcing
+  3{V}  {V} 5+ | {V} 4, short <=1, C<=4, D<=4, H<=4, S<=4   priority {three}
+    shows five+ {V:name}, or four with a singleton; 22+ HCP
+    why   The same hand one level higher, for when responder's reply has taken the
+          cheap level away. Every two-level rule outranks every three-level one, so
+          the cheaper call is always preferred where it is still legal.
+    forcing forcing
+
+# Opener's rebids, as a block: the same whether or not they have bid over the
+# answer. SAYC: calls keep their meaning over an intervening bid.
+block strong-rebids
+  2NT  hcp 22-24, balanced   priority 40
+    shows 22-24 HCP; balanced
+    why   The balanced rebid, now that responder has shown nothing in particular.
+  # Below 2NT, so 2NT takes the 22-24s wherever it is still available and 3NT
+  # shows 25+; once responder's reply has taken 2NT away, 3NT is every balanced
+  # hand.
+  3NT  hcp 22+, balanced   priority 39
+    shows 22+ HCP; balanced
+    why   The balanced rebid: 25+ when 2NT was available for 22-24, any balanced
+          22+ when responder's reply has taken 2NT away.
+
+  # Descending by rank within each height: with two long suits the higher is named
+  # first and the other comes on the next round.
+  use strong-rebid(S, two=28, three=18)
+  use strong-rebid(H, two=27, three=17)
+  use strong-rebid(D, two=26, three=16)
+  use strong-rebid(C, two=25, three=15)
+
+  4NT   priority -1   else
+    shows a hand none of the rebids above can show at this height
+    why   Responder's reply has outrun every descriptive bid: no balanced range
+          fits, and the suit is already higher than four of it would be. 4NT keeps
+          the auction alive at the only level still available.
+
+on opener, we-opened 2C, our-calls 1, below-game, no-intervening-bid
+  cover
+  use strong-rebids
+
+# They bid over responder's answer. The same rebids, with their suit kept out, and
+# a penalty double for a hand that holds their suit. The auction is still forcing
+# to game: a bid of theirs does not change that.
+on opener, we-opened 2C, our-calls 1, below-game, they-overcalled as T, contested
+  cover
+  X  {T} 4+   priority 60
+    alias X (penalty)
+    shows four+ {T:name}
+    why   Twenty-two points and length in their suit: they will not make it.
+  use strong-rebids

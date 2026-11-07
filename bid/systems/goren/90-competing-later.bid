@@ -1,0 +1,23 @@
+# ===========================================================================
+# Later rounds of a competitive auction
+# ===========================================================================
+# Not on the sheet, which describes only the first round of competition: once
+# they hold the contract, or one of ours is doubled, we pass.
+
+on anyone, they-own-contract
+  fallback
+  cover
+  pass  any
+    shows nothing more to say
+
+on anyone, we-own-contract, doubled
+  fallback
+  cover
+  pass  any
+    shows the double stands
+
+on anyone, we-own-contract, redoubled
+  fallback
+  cover
+  pass  any
+    shows the redouble stands

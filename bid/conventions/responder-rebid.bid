@@ -578,7 +578,6 @@ on responder, our-calls 1, flag two-over-one, partner-opened 1-suit as O, fit as
 # except that a jump to three of opener's first suit forces to game — with a
 # limit raise responder would have raised at once.
 on responder, our-calls 1, flag two-over-one, partner-opened 1-suit as O, partner-bid suit as R, we-bid suit as W, no-fit, not-forcing, below-game, undoubled, no-intervening-bid
-  cover
   trump {O}
   4{O}  {O} 3+, team-sp 25+, team-sp-max <=32   priority 9   agree {O}   if {O} > D, {R} != {O}, level <=2
     shows three+ {O:name}; game values, no slam interest
@@ -602,20 +601,19 @@ on responder, our-calls 1, flag two-over-one, partner-opened 1-suit as O, partne
   use fourth-suit(V=H, O={O}, R={R}, W={W}, p=6)
   use fourth-suit(V=D, O={O}, R={R}, W={W}, p=6)
   use fourth-suit(V=C, O={O}, R={R}, W={W}, p=6)
-  ^{R}  {R} 4+, hcp 11-12   priority 6   agree {R}   if {R} != {O}, level <=2
+  ^{R}  {R} 4+, hcp 10-11   priority 6   agree {R}   if {R} != {O}, level <=2
     shows four+ {R:name}; invitational
     why   Raising opener's second suit invites.
     forcing invitational
-  ^{W}  {W} 6+, hcp 11-12   priority 5   if {W} != {O}, {W} != {R}
+  ^{W}  {W} 6+, hcp 10-11   priority 5   if {W} != {O}, {W} != {R}
     shows six+ {W:name}; invitational
     why   Three of a suit already bid is an invitation.
     forcing invitational
-  ^{O}  {O} 2+   priority 2   agree {O}   if {R} != {O}, level <=2
-    shows preference for {O:name}; not forcing
-    why   Two of opener's first suit is preference, not forcing — a
-          doubleton will do with 11-12.
-  ^N  priority -1   else
-    shows 11-12 with nothing else to say
+  ^{O}  {O} 2, hcp 11-12   priority 2   agree {O}   if {R} != {O}, level <=2
+    shows a doubleton {O:name}; 11-12 HCP; not forcing
+    why   Two of opener's first suit is preference, not forcing.
+  ^N  hcp 10-11   priority -1
+    shows 10-11 HCP; invitational
     why   2NT is the invitation; the two-level response promised
           another call, and with no fit and no suit to rebid it is this one.
 

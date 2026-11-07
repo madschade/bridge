@@ -75,6 +75,28 @@ def test_an_auction_the_system_never_reaches_is_reported(runner, tmp_path):
     assert "never reaches this auction" in o.failures[0]
 
 
+def test_a_hand_no_call_takes_is_told_from_one_that_cannot_be_there(runner, tmp_path):
+    system = tmp_path / "systems" / "gappy"
+    system.mkdir(parents=True)
+    (system / "00-system.bid").write_text("system gappy\nopen\n  1S  S 5+\n")
+    program, _ = read_sources(system)
+    [gap] = _run(Runner(program), tmp_path, "case gap\n  hand 4-3-3-3 10 -> 1S\n")
+    assert gap.failures[0].endswith("no call here takes this hand")
+    # Opener has shown five spades, so cannot hold a spade void.
+    [shown] = _run(runner, tmp_path, "case shown\n  auction 1S P 2S P\n  hand 0-4-4-5 13 -> P\n")
+    assert shown.failures[0].endswith("this hand cannot reach the position")
+
+
+def test_a_compiler_error_at_a_checked_position_fails_the_case(tmp_path):
+    system = tmp_path / "systems" / "uncovered"
+    system.mkdir(parents=True)
+    (system / "00-system.bid").write_text("system uncovered\nopen\n  cover\n  1S  S 5+\n")
+    program, _ = read_sources(system)
+    [o] = _run(Runner(program), tmp_path, "case c\n  1S present\n  1S shows S 5+\n")
+    assert len(o.failures) == 1
+    assert "the compiler reports at the opening: `cover` fails" in o.failures[0]
+
+
 def test_known_marks_a_deviation_without_hiding_it(tmp_path):
     f = tmp_path / "k.conf"
     f.write_text("case k\n  ref somewhere\n  known not written yet\n  1N present\n")

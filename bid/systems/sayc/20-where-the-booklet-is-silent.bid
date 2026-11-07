@@ -1,0 +1,18 @@
+# ===========================================================================
+# Where the booklet is silent
+# ===========================================================================
+# Calls for the hands the booklet leaves without one, and the claim that every
+# hand has a call.
+
+# --- responding to a one-level major ---------------------------------------
+# With the ranges sayc plays, every hand has a response.
+extend on responder, partner-opened 1-major as M, other-major as X, our-first-turn, uncontested
+  cover
+
+# --- responding to a one-level minor ---------------------------------------
+extend on responder, partner-opened 1-minor as m, other-minor as o, our-first-turn, uncontested
+  cover
+  5{m}  hcp 18+, {m} 7+, {o} <=1, H<=2, S<=2   priority 1   agree {m}
+    shows 18+ HCP; seven+ {m:name}; nothing else to show
+    why   No side suit even three long to temporize in: bid the game in the long
+          fit at once.

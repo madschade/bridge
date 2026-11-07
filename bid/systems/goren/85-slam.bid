@@ -1,0 +1,74 @@
+# ===========================================================================
+# Slam: Blackwood, Gerber, and the quantitative 4NT
+# ===========================================================================
+# The sheet: 4NT asks for aces, answered 5C with none or four, 5D one, 5H two,
+# 5S three; over notrump 4C does the same, answered 4D, 4H, 4S, 4NT. 4NT over
+# notrump is quantitative. 33 between the hands is a small slam. Not on the
+# sheet: a grand slam with every ace and 37.
+
+on anyone, asking blackwood
+  cover
+  5C  aces 0 | aces 4
+    shows no aces, or four
+    asking blackwood-answered
+  5D  aces 1
+    shows one ace
+    asking blackwood-answered
+  5H  aces 2
+    shows two aces
+    asking blackwood-answered
+  5S  aces 3
+    shows three aces
+    asking blackwood-answered
+
+on anyone, fit as F, asking blackwood-answered
+  cover
+  trump {F}
+  7{F}  team-aces 4, team-sp 37+   priority 3
+    shows a grand slam
+    asking slam-placed
+  5{F}  team-aces <=2   priority 2
+    shows two aces missing: to play
+    asking slam-placed
+  6{F}  priority -1   else
+    shows a small slam, or two aces missing with no room below it
+    asking slam-placed
+
+on anyone, asking gerber
+  cover
+  4D  aces 0 | aces 4
+    shows no aces, or four
+    asking gerber-answered
+  4H  aces 1
+    shows one ace
+    asking gerber-answered
+  4S  aces 2
+    shows two aces
+    asking gerber-answered
+  4NT  aces 3
+    shows three aces
+    asking gerber-answered
+
+on anyone, asking gerber-answered
+  cover
+  7NT  team-hcp 37+, team-aces 4   priority 4
+    shows a grand slam
+    asking slam-placed
+  6NT  team-aces 3+   priority 3
+    shows a small slam
+    asking slam-placed
+  4NT  priority -1   else   if level 4
+    shows two aces missing: to play
+    asking slam-placed
+
+on anyone, asking slam-placed
+  cover
+  pass  any
+    shows the contract is placed
+
+on anyone, no-fit, partner-bid 4NT, invitational, we-own-contract
+  cover
+  6NT  team-hcp-mid 33+   priority 2
+    shows slam accepted
+  pass  priority -1   else
+    shows slam declined

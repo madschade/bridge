@@ -33,7 +33,7 @@ def test_system_names_the_program():
 def test_an_unknown_declaration_lists_every_one():
     with pytest.raises(SourceError) as e:
         parse("opening\n  1C  hcp 12+\n")
-    for word in ("system", "import", "def", "block", "ladder", "open", "on", "replace"):
+    for word in ("system", "import", "def", "block", "ladder", "open", "on", "replace", "extend"):
         assert word in e.value.hint
 
 

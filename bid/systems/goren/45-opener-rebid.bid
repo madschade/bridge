@@ -1,0 +1,104 @@
+# ===========================================================================
+# Opener's rebid
+# ===========================================================================
+# The sheet: rebidding the suit or raising at the two level shows a minimum
+# (13-15); a jump shows 16-18; a jump in a new suit, 19+, forces to game. A new
+# suit at the cheapest level is more forcing than a rebid: 1S 1NT 2C shows
+# 13-18, 1S 1NT 3C 19+. 19-20 balanced opened one of a suit and jumps in
+# notrump.
+#
+# `O` is opener's suit, `R` partner's.
+
+# One new suit, every way opener can show it.
+ladder opener-new-suit(V, O, R, jump, one, two)
+  ^^{V}  tp 19+, {V} 4+   priority {jump}   if {V} != {O}, {V} != {R}
+    shows 19+ points; four+ {V:name}; game-forcing
+    forcing game-forcing
+  # At the one level when it ranks above partner's one-level response; at the
+  # two level otherwise. Three rules, one call: the guards cannot both hold.
+  ^{V}  tp 13-18, {V} 4+   priority {one}   if {V} != {O}, {V} > {R}, level 1
+    shows 13-18 points; four+ {V:name}
+  ^{V}  tp 13-18, {V} 4+   priority {two}   if {V} != {O}, {V} < {R}
+    shows 13-18 points; four+ {V:name}
+  ^{V}  tp 13-18, {V} 4+   priority {two}   if {V} != {O}, {V} > {R}, level >=2
+    shows 13-18 points; four+ {V:name}
+
+block opener-rebids(O, R)
+  # A fit for partner's major first, at the level that shows the strength.
+  4{R}  {R} 4+, tp 19+   priority 50   if {R} > D, level <=1
+    shows 19+ points; four+ {R:name}
+    agree {R}
+  ^^{R}  {R} 4+, tp 16-18   priority 50   if {R} > D, level <=1
+    shows 16-18 points; four+ {R:name}
+    agree {R}
+    forcing invitational
+  ^{R}  {R} 4+, tp 13-15   priority 50   if {R} > D, level <=1
+    shows 13-15 points; four+ {R:name}
+    agree {R}
+  # Not on the sheet: after a two-level response (10+) the raise is the news,
+  # whatever opener's strength.
+  ^{R}  {R} 4+   priority 50   if level >=2
+    shows four+ {R:name}
+    agree {R}
+
+  use opener-new-suit(V=S, O={O}, R={R}, jump=46, one=35, two=11)
+  use opener-new-suit(V=H, O={O}, R={R}, jump=45, one=36, two=14)
+  use opener-new-suit(V=D, O={O}, R={R}, jump=44, one=34, two=13)
+  use opener-new-suit(V=C, O={O}, R={R}, jump=43, one=33, two=12)
+
+  # Not on the sheet: a minor fit waits behind a new major.
+  ^^{R}  {R} 4+, tp 16+   priority 32   if {R} < H, level <=1
+    shows 16+ points; four+ {R:name}
+    agree {R}
+    forcing invitational
+  ^{R}  {R} 4+, tp 13-15   priority 32   if {R} < H, level <=1
+    shows 13-15 points; four+ {R:name}
+    agree {R}
+
+  4{O}  {O} 6+, tp 19+   priority 47   if {O} > D, level <=1
+    shows 19+ points; six+ {O:name}
+  ^^{O}  {O} 6+, tp 16-18   priority 31   if {O} != {R}
+    shows 16-18 points; six+ {O:name}
+    forcing invitational
+
+  ^^N  hcp 19-20, balanced, {R} <=3   priority 20   if level <=1
+    shows 19-20 HCP; balanced
+    forcing invitational
+  ^^N  hcp 19+, {R} <=3   priority 20   if level >=2
+    shows 19+ HCP
+  ^N  hcp 13-15, balanced, {R} <=3   priority 20
+    shows 13-15 HCP; balanced
+
+  ^{O}  priority 10   else
+    shows a minimum, usually six+ {O:name}
+    why   The rebid that promises nothing extra.
+
+on opener, our-calls 1, we-opened 1-suit as O, partner-bid suit as R, forcing, not game-forcing, no-intervening-bid
+  cover
+  use opener-rebids(O={O}, R={R})
+
+# --- after 1NT, not forcing ----------------------------------------------------
+
+ladder rebid-over-1nt(V, O, js, ns)
+  ^^{V}  tp 19+, {V} 4+   priority {js}   if {V} != {O}
+    shows 19+ points; four+ {V:name}; game-forcing
+    forcing game-forcing
+  ^{V}  tp 13-18, {V} 4+   priority {ns}   if {V} != {O}
+    shows 13-18 points; four+ {V:name}
+
+on opener, our-calls 1, we-opened 1-suit as O, partner-bid 1NT, no-intervening-bid
+  cover
+  use rebid-over-1nt(V=S, O={O}, js=14, ns=5)
+  use rebid-over-1nt(V=H, O={O}, js=13, ns=4)
+  use rebid-over-1nt(V=D, O={O}, js=12, ns=3)
+  use rebid-over-1nt(V=C, O={O}, js=11, ns=2)
+  ^^{O}  {O} 6+, tp 16-18   priority 9
+    shows 16-18 points; six+ {O:name}
+    forcing invitational
+  2NT  hcp 19-20, balanced   priority 8
+    shows 19-20 HCP; balanced
+    forcing invitational
+  ^{O}  {O} 6+   priority 1
+    shows a minimum; six+ {O:name}
+  pass  priority -1   else
+    shows a minimum with nothing to add

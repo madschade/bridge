@@ -46,6 +46,9 @@ plays differently, each named by title and required to exist:
     include sayc
       except strong jump shifts
 
+A case also fails where the compiler reports an error on the way to a position
+it checks, or at it.
+
 "Every hand that makes the call" is exact: the hands the seat can still hold at
 the position (what its own calls and the deck allow) that pick this call over
 every higher-priority sibling.
@@ -57,7 +60,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from bidc.core.expand import Expander, Job
-from bidc.core.graph import Graph
+from bidc.core.graph import Diagnostic, Graph
 from bidc.core.hands import honours
 from bidc.core.hands.masks import shape_hcp_mask, witnesses
 from bidc.core.lang.errors import Loc, SourceError
@@ -217,6 +220,8 @@ class Position:
     state: State
     children: list  # OutNode
     defs: dict
+    #: The errors the compiler reported on the way here and at the position.
+    errors: list[Diagnostic]
 
 
 def _compile_to(program, segs: tuple[str, ...]) -> tuple[Graph, State | None, Expander]:
@@ -257,15 +262,22 @@ class Runner:
                     f"{'/'.join((*made, segs[len(made)]))} is not a call it makes"
                 )
             else:
-                self._positions[segs] = Position(st, kids, ex.defs)
+                self._positions[segs] = Position(st, kids, ex.defs, graph.errors)
         return self._positions[segs]
 
     # -- the expectations --
 
     def run(self, case: Case) -> Outcome:
         failures: list[str] = []
+        reported: set[tuple[str, ...]] = set()
         for auction, trump, loc, text in case.checks:
             pos = self.position(auction)
+            if not isinstance(pos, str) and auction not in reported:
+                reported.add(auction)
+                failures += [
+                    f"{loc.line}: the compiler reports at {d.path or 'the opening'}: {d.message}"
+                    for d in pos.errors
+                ]
             if isinstance(pos, str):
                 msg = pos
             else:
@@ -282,7 +294,7 @@ class Runner:
     ) -> str:
         words = text.split()
         if words[0] == "hand":
-            return self._check_hand(effective, words)
+            return self._check_hand(pos, effective, words)
         call = _segments(words[0])[0]
         what = words[1] if len(words) > 1 else ""
         node = next((n for n in pos.children if n.call.segment == call), None)
@@ -308,7 +320,7 @@ class Runner:
             return self._check_force(auction, call, what)
         raise SourceError(None, f"unknown expectation {what!r}")
 
-    def _check_hand(self, effective: dict, words: list[str]) -> str:
+    def _check_hand(self, pos: Position, effective: dict, words: list[str]) -> str:
         # hand S-H-D-C <hcp> -> <call>
         try:
             arrow = words.index("->")
@@ -322,7 +334,9 @@ class Runner:
         bits = shape_hcp_mask(BySuit(c, d, h, s), hcp)
         chosen = [seg for seg, m in effective.items() if m & bits]
         if not chosen:
-            return "this hand cannot reach the position"
+            if not bits & pos.state.mine.mask() & pos.state.dealable():
+                return "this hand cannot reach the position"
+            return "no call here takes this hand"
         return "" if chosen == [want] else f"the system bids {', '.join(chosen)}"
 
     def _check_force(self, auction: tuple[str, ...], call: str, what: str) -> str:

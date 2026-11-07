@@ -13,7 +13,6 @@
 # count with three diamonds temporizes with 1D the same way: 1NT stops at 10 and
 # 2NT starts at 13.
 on responder, partner-opened 1-minor as m, other-minor as o, our-first-turn, uncontested
-  cover
 
   1H   hcp 6+, H 4+, H>=S | hcp 18+, H 3, S<=3, {o} <=2   priority 4
     shows 6+ HCP; four+ hearts
@@ -60,26 +59,11 @@ on responder, partner-opened 1-minor as m, other-minor as o, our-first-turn, unc
 
   use minor-two-over-one(m={m}, o={o})
 
-  5{m}  hcp 18+, {m} 7+, {o} <=1, H<=2, S<=2   priority 1   agree {m}
-    shows 18+ HCP; seven+ {m:name}; nothing else to show
-    why   No side suit even three long to temporize in: bid the game in the long
-          fit at once.
   use minor-1nt-response({m})
 
-  2NT  hcp 13-15   priority 1
-    shows 13-15 HCP
-    denies a four-card major
-    why   Game values and no major to look for. Forcing to game, and a level
-          below 3NT, so opener can still show extra shape on the way.
-    forcing game-forcing
+  use minor-notrump-responses
 
   use jump-shifts({m})
-
-  3NT  hcp 16-17   priority 1
-    shows 16-17 HCP
-    denies a four-card major
-    why   Game, with slam possible opposite a strong opening: opener moves on
-          with extra values.
 
   pass  hcp <=5   priority -1
     shows fewer than six HCP
@@ -101,3 +85,18 @@ block minor-1nt-response(m)
     denies a four-card major
     why   No major to show and not enough to force. 1NT keeps the auction low
           and lets opener pass with a minimum.
+
+# The notrump responses: game values, no major to look for.
+block minor-notrump-responses
+  2NT  hcp 13-15   priority 1
+    shows 13-15 HCP
+    denies a four-card major
+    why   Game values and no major to look for. Forcing to game, and a level
+          below 3NT, so opener can still show extra shape on the way.
+    forcing game-forcing
+
+  3NT  hcp 16-18   priority 1
+    shows 16-18 HCP
+    denies a four-card major
+    why   Game, with slam possible opposite a strong opening: opener moves on
+          with extra values.

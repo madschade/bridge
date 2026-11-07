@@ -1,0 +1,234 @@
+# ===========================================================================
+# Placing the contract
+# ===========================================================================
+# The sheet's targets, between the two hands: 26 for 3NT, 4H or 4S; 29 for 5C
+# or 5D; 33 for a small slam; and eight trumps to play in a suit. Suit
+# contracts count support points (`team-sp`), notrump HCP (`team-hcp`), both
+# read against what partner has shown. Game is bid when it is there opposite
+# partner's minimum, invited when it is there opposite partner's maximum, and
+# accepted when it is there opposite the middle.
+#
+# Every set here is a `fallback`: it applies only where no specific agreement
+# does. `F` is the agreed suit, `P` partner's last suit.
+
+# --- a fit agreed ----------------------------------------------------------
+
+on anyone, fit as F, unforced, below-game, we-own-contract, undoubled
+  fallback
+  cover
+  trump {F}
+  4NT  team-sp 33+   priority 7   @blackwood
+    shows slam values; asks for aces
+    asking blackwood
+  4{F}  team-sp 26+   priority 5   if {F} > D
+    shows game values
+  ^{F}  team-sp-max 26+   priority 4   if {F} > D, level <=2
+    shows an invitation
+    forcing invitational
+  3NT  team-hcp 26-28   priority 6   if {F} < H
+    shows game values; a minor fit
+    why   Nine tricks in notrump before eleven in the minor.
+  5{F}  team-sp 29+   priority 5   if {F} < H
+    shows the values for eleven tricks
+  ^{F}  team-sp-max 26+   priority 4   if {F} < H, level <=2
+    shows an invitation
+    forcing invitational
+  pass  priority -1   else
+    shows no game
+
+on anyone, fit as F, invitational, below-game, we-own-contract, undoubled
+  fallback
+  cover
+  trump {F}
+  4NT  team-sp 33+   priority 7   @blackwood
+    shows slam values; asks for aces
+    asking blackwood
+  4{F}  team-sp-mid 26+   priority 5   if {F} > D
+    shows game accepted
+  3NT  team-hcp-mid 26+   priority 6   if {F} < H, level <=2
+    shows game accepted; a minor fit
+  5{F}  team-sp-mid 29+   priority 5   if {F} < H
+    shows game accepted
+  pass  priority -1   else
+    shows the invitation declined
+
+on anyone, fit as F, forcing, not game-forcing, below-game, we-own-contract, undoubled
+  fallback
+  cover
+  trump {F}
+  4NT  team-sp 33+   priority 7   @blackwood
+    shows slam values; asks for aces
+    asking blackwood
+  4{F}  team-sp 26+   priority 5   if {F} > D
+    shows game values
+  3NT  team-hcp 26-28   priority 6   if {F} < H
+    shows game values; a minor fit
+  5{F}  team-sp 29+   priority 5   if {F} < H
+    shows the values for eleven tricks
+  ^{F}  priority -1   else
+    shows the fit, as cheaply as possible
+
+on anyone, fit as F, game-forcing, below-game, we-own-contract, undoubled
+  fallback
+  cover
+  trump {F}
+  4NT  team-sp 33+   priority 7   @blackwood
+    shows slam values; asks for aces
+    asking blackwood
+  3NT  team-hcp 26-28   priority 6   if {F} < H
+    shows game; a minor fit
+  4{F}  any   priority 1   if {F} > D
+    shows game
+  5{F}  any   priority 1   if {F} < H
+    shows game
+
+# --- no fit agreed: partner bid a suit ------------------------------------
+
+on anyone, no-fit, partner-bid suit as P, unforced, below-game, we-own-contract, undoubled
+  fallback
+  cover
+  trump {P}
+  4{P}  team {P} 8+, team-sp 26+   priority 6   if {P} > D
+    shows a fit; game values
+    agree {P}
+  ^{P}  team {P} 8+, team-sp-max 26+   priority 5   if {P} > D, level <=2
+    shows a fit; an invitation
+    agree {P}
+    forcing invitational
+  5{P}  team {P} 8+, team-sp 29+   priority 6   if {P} < H
+    shows a fit; the values for eleven tricks
+    agree {P}
+  3NT  team-hcp 26+   priority 4
+    shows game values
+  2NT  team-hcp-max 26+   priority 3   if level <=1
+    shows an invitation to 3NT
+    forcing invitational
+  pass  priority -1   else
+    shows no game, and nowhere better to play
+
+# Responder's preference: opener's first suit is at least five long.
+on responder, no-fit, partner-opened 1-suit as O, partner-bid suit as P, unforced, below-game, we-own-contract, undoubled
+  fallback
+  cover
+  trump {P}
+  4{P}  team {P} 8+, team-sp 26+   priority 6   if {P} > D
+    shows a fit; game values
+    agree {P}
+  3NT  team-hcp 26+   priority 4
+    shows game values
+  ^{O}  {O} 3+ | {O} 2, {P} <=2   priority 2   if {O} != {P}
+    shows preference for {O:name}
+    agree {O}
+  pass  priority -1   else
+    shows no game; partner's suit will do
+
+on anyone, no-fit, partner-bid suit as P, invitational, below-game, we-own-contract, undoubled
+  fallback
+  cover
+  trump {P}
+  4{P}  team {P} 8+, team-sp-mid 26+   priority 6   if {P} > D
+    shows game accepted
+    agree {P}
+  3NT  team-hcp-mid 26+   priority 4
+    shows game accepted
+  pass  priority -1   else
+    shows the invitation declined
+
+on anyone, no-fit, partner-bid suit as P, forcing, not game-forcing, below-game, we-own-contract, undoubled
+  fallback
+  cover
+  trump {P}
+  4{P}  team {P} 8+, team-sp 26+   priority 6   if {P} > D, level <=2
+    shows a fit; game values
+    agree {P}
+  ^{P}  team {P} 8+   priority 5
+    shows a fit for {P:name}
+    agree {P}
+  3NT  team-hcp 26+   priority 4
+    shows game values
+  ^N  priority -1   else
+    shows no fit
+    why   Partner's bid forces one more call; notrump says there is no fit.
+
+on responder, no-fit, partner-opened 1-suit as O, partner-bid suit as P, forcing, not game-forcing, below-game, we-own-contract, undoubled
+  fallback
+  cover
+  trump {P}
+  4{P}  team {P} 8+, team-sp 26+   priority 6   if {P} > D, level <=2
+    shows a fit; game values
+    agree {P}
+  ^{P}  team {P} 8+   priority 5
+    shows a fit for {P:name}
+    agree {P}
+  3NT  team-hcp 26+   priority 4
+    shows game values
+  ^{O}  {O} 3+   priority 3   if {O} != {P}
+    shows preference for {O:name}
+    agree {O}
+  ^N  priority -1   else
+    shows no fit
+
+on anyone, no-fit, partner-bid suit as P, game-forcing, below-game, we-own-contract, undoubled
+  fallback
+  cover
+  6NT  team-hcp 33+   priority 7
+    shows slam values
+  4{P}  team {P} 8+   priority 6   if {P} > D
+    shows a fit; game
+    agree {P}
+  5{P}  team {P} 8+   priority 5   if {P} < H, level >=4
+    shows a fit; game
+    agree {P}
+  ^N  priority -1   else
+    shows no fit
+    why   Notrump at the cheapest level: 3NT where there is room.
+
+# --- no fit agreed: partner bid notrump ------------------------------------
+
+on anyone, no-fit, partner-bid notrump, unforced, below-game, we-own-contract, undoubled
+  fallback
+  cover
+  6NT  team-hcp 33+   priority 6
+    shows slam values
+  3NT  team-hcp 26+   priority 5
+    shows game values
+  2NT  team-hcp-max 26+   priority 4   if level <=1
+    shows an invitation
+    forcing invitational
+  pass  priority -1   else
+    shows no game
+
+on anyone, no-fit, partner-bid notrump, invitational, below-game, we-own-contract, undoubled
+  fallback
+  cover
+  3NT  team-hcp-mid 26+   priority 5
+    shows game accepted
+  pass  priority -1   else
+    shows the invitation declined
+
+on anyone, no-fit, partner-bid notrump, forcing, below-game, we-own-contract, undoubled
+  fallback
+  cover
+  6NT  team-hcp 33+   priority 6
+    shows slam values
+  3NT  priority -1   else
+    shows game
+
+# --- game reached ----------------------------------------------------------
+
+on anyone, fit as F, at-game, unforced, we-own-contract, undoubled
+  fallback
+  cover
+  4NT  team-sp 33+   priority 7   if level 4   @blackwood
+    shows slam values; asks for aces
+    asking blackwood
+  pass  priority -1   else
+    shows nothing more to say
+
+on anyone, no-fit, at-game, unforced, we-own-contract, undoubled
+  fallback
+  cover
+  6NT  team-hcp 33+   priority 6   if level <=5
+    shows slam values
+  pass  priority -1   else
+    shows nothing more to say

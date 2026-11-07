@@ -1,0 +1,91 @@
+# ===========================================================================
+# Openings
+# ===========================================================================
+# Strength is counted in points, HCP plus length (`tp`), except for notrump,
+# which is HCP. Priorities, highest first:
+#   11     2NT                 21-23 balanced
+#   10     strong two-bids     22+ points
+#    9     1NT                 16-18 balanced
+#  7-8     preempts            eight cards at the four level, seven at three
+#    0     one of a suit
+#   -1     pass
+
+# Seven cards and 5-9 HCP preempt at the three level; eight cards and 6-10 at
+# the four level. The preempter does not bid again.
+ladder three-level-preempt(T, prio)
+  3{T}  hcp 5-9, {T} 7+   priority {prio}   @preempt
+    shows 5-9 HCP; seven+ {T:name}
+    why   Too weak to open at the one level, with a suit long enough to play
+          three levels up opposite nothing.
+
+ladder four-level-preempt(T, prio)
+  4{T}  hcp 6-10, {T} 8+   priority {prio}   @preempt
+    shows 6-10 HCP; eight+ {T:name}
+    why   An eight-card suit: one level higher than seven.
+
+block openings
+  cover
+
+  2NT  opening-2nt   priority 11
+    shows 21-23 HCP; balanced
+    why   Balanced and too strong for 1NT. 19-20 balanced opens one of a suit
+          and rebids 2NT instead.
+
+  # Strong two-bids, in the longest suit; the higher of two equal ones.
+  # Not on the sheet: a 22+ hand with no five-card suit (4-4-4-1, or balanced
+  # with 24+ HCP) opens two of its longest suit too.
+  2S  tp 22+, S>=H, S>=D, S>=C   priority 10   @strong-two
+    shows 22+ points; usually five+ spades; forcing
+    why   Too strong for one of a suit, where partner may pass with fewer than
+          six. The two-bid forces partner to answer; 2NT is the negative, with
+          0-5 points.
+    forcing forcing
+  2H  tp 22+, H>S, H>=D, H>=C   priority 10   @strong-two
+    shows 22+ points; usually five+ hearts; forcing
+    forcing forcing
+  2D  tp 22+, D>S, D>H, D>=C   priority 10   @strong-two
+    shows 22+ points; usually five+ diamonds; forcing
+    forcing forcing
+  2C  tp 22+, C>S, C>H, C>D   priority 10   @strong-two
+    shows 22+ points; usually five+ clubs; forcing
+    why   A natural strong two in clubs, like the other three: not an
+          artificial 2C.
+    forcing forcing
+
+  1NT  opening-1nt, H<=4, S<=4   priority 9
+    shows 16-18 HCP; balanced; no five-card major
+    why   4-3-3-3, 4-4-3-2 or 5-3-3-2 with the five cards in a minor.
+
+  # Two suits of seven or more cannot both be held, so each level needs only
+  # one priority; eight cards preempt at four, not three.
+  use four-level-preempt(S, prio=8)
+  use four-level-preempt(H, prio=8)
+  use four-level-preempt(D, prio=8)
+  use four-level-preempt(C, prio=8)
+  use three-level-preempt(S, prio=7)
+  use three-level-preempt(H, prio=7)
+  use three-level-preempt(D, prio=7)
+  use three-level-preempt(C, prio=7)
+
+  # Five-card majors; with two five-card suits, the higher.
+  1S  tp 13-21, S 5+, S>=H
+    shows 13-21 points; five+ spades
+  1H  tp 13-21, H 5+, H>S
+    shows 13-21 points; five+ hearts
+    denies five+ spades
+
+  # No five-card major: the longer minor, 1C with three-three, 1D with
+  # four-four or longer.
+  1D  tp 13-21, H<=4, S<=4, (D 4+, D>=C | D 3, C<=2)
+    shows 13-21 points; three+ diamonds
+    denies a five-card major
+  1C  tp 13-21, H<=4, S<=4, (C 4+, C>D | C 3, D<=3)
+    shows 13-21 points; three+ clubs
+    denies a five-card major
+
+  pass  tp <=12   priority -1
+    else
+    shows fewer than 13 points; no preempt
+
+open
+  use openings

@@ -1,0 +1,132 @@
+# ===========================================================================
+# Facing a weak two-bid
+# ===========================================================================
+
+# --- after a weak two ------------------------------------------------------
+# Opener is limited to 10 and has exactly six trumps, so responder is captain.
+
+on responder, partner-opened @weak-two as T, our-first-turn, uncontested
+  cover
+  trump {T}
+  2NT  hcp 15+, {T} <=2   priority 4   @feature-ask
+    shows 15+ HCP; an enquiry
+    why   The only forcing bid over a weak two. It asks whether opener is
+          maximum, and if so where the outside strength is — an ace or king in
+          a side suit, which is what tells a strong responder whether game
+          makes.
+    asking feature
+  # In SAYC a raise of a weak two is to play, possibly preemptive. So a raise is
+  # not an invitation: it is game values, or the level the fit can take
+  # (Law of Total Tricks — opener has six, so three trumps is nine, four is ten).
+  4{T}  sp 14+, {T} 3+ | {T} 4+, hcp <=13   priority 3
+    shows game values with a fit, or four+ {T:name} to preempt
+    why   To play. Either game makes, or ten trumps between the hands make the
+          four level the right place to stand against their contract.
+    agree {T}
+  3{T}  {T} 3, hcp <=13   priority 2
+    shows three {T:name}; to play
+    why   To play, not an invitation: nine trumps between the hands, so the
+          three level is safe and takes another level away from the opponents.
+    agree {T}
+  # A new suit is forcing for one round and shows five or more (SAYC's "raise
+  # only non-forcing"). The booklet sets no strength; a forcing call opposite a
+  # weak two needs game interest, taken here as 14+.
+  use weak-two-new-suit(V=S, T={T}, prio=8)
+  use weak-two-new-suit(V=H, T={T}, prio=7)
+  use weak-two-new-suit(V=D, T={T}, prio=6)
+  use weak-two-new-suit(V=C, T={T}, prio=5)
+  3NT  hcp 16+, {T} <=2, balanced   priority 9
+    shows 16+ HCP; balanced; no fit
+    why   To play. Opener's six-card suit will supply tricks even opposite a
+          doubleton, and a balanced hand has nothing to learn from the feature
+          ask: 3NT is the contract whatever opener shows.
+  pass  hcp <=15   priority -1
+    else
+    shows no reason to move
+    why   A weak two is a finished description. Without a fit or a very strong
+          hand there is nothing to add, and the preempt has already done its job.
+
+ladder weak-two-new-suit(V, T, prio)
+  ^{V}  hcp 14+, {V} 5+, {T} <=2   priority {prio}   if {V} != {T}
+    shows 14+ HCP; five+ {V:name}; forcing
+    why   A suit of our own with game interest: forcing for a round, so opener
+          can raise it or describe the weak two further.
+    forcing forcing
+
+# Opener over the forcing new suit: raise a major with three, otherwise rebid the
+# suit with a minimum (5-8) or show a maximum (9-11) in notrump.
+on opener, we-opened @weak-two as T, partner-bid suit as R, forcing, no-intervening-bid
+  cover
+  ^{R}  {R} 3+   priority 3   agree {R}   if {R} != {T}
+    shows three+ {R:name}
+    why   A fit for partner's suit is the first thing to report.
+  ^{T}  hcp <=8   priority 2
+    shows a minimum weak two; no fit
+    why   Nothing extra and no fit: rebid the suit at the cheapest level.
+  ^N  hcp 9+   priority 1
+    shows a maximum weak two; no fit
+    why   A maximum without support: notrump says so and leaves room.
+
+# Opener's answer to the feature ask (SAYC: minimum 5-8, so maximum 9-11). A
+# minimum rebids the suit; a maximum names a side suit holding an ace or king, or
+# bids 3NT without one. With features in more than one suit, the higher is named.
+ladder feature(V, T, prio)
+  3{V}  hcp 9+, ak {V} 1+   priority {prio}   if {V} != {T}
+    shows a maximum weak two (9-11); an ace or king in {V:name}
+    why   The feature is what responder asked for: an outside honour is a trick
+          or a stopper, and it decides whether the long suit can be reached.
+
+# The asking state is cancelled by a bid of theirs over the 2NT, so it alone says
+# the question is still live — whether or not they came in before it (SAYC: the
+# 2NT enquiry stays on over interference).
+on opener, we-opened @weak-two as T, asking feature
+  cover
+  trump {T}
+  3NT  hcp 9+, side-ak 0   priority 0
+    shows a maximum weak two with no feature
+    why   A maximum with nothing outside to show bids 3NT, and responder chooses
+          the contract from there.
+  3{T}  hcp <=8   priority 5
+    shows a minimum weak two
+    why   No maximum, so no feature to show: rebid the suit and let responder
+          decide from there.
+  use feature(V=S, T={T}, prio=4)
+  use feature(V=H, T={T}, prio=3)
+  use feature(V=D, T={T}, prio=2)
+  use feature(V=C, T={T}, prio=1)
+
+# Responder over an overcall of our weak two. SAYC: 2NT is still the forcing
+# enquiry; raises are still to play; a double is for penalties, and without any
+# of these, pass.
+on responder, partner-opened @weak-two as T, our-first-turn, they-overcalled as O, contested
+  cover
+  trump {T}
+  2NT  hcp 15+, {T} <=2   priority 4   if level <=2   @feature-ask
+    shows 15+ HCP; an enquiry
+    why   The feature ask stays on over interference: game interest, and
+          a question about opener's outside strength.
+    asking feature
+  4{T}  sp 14+, {T} 3+ | {T} 4+, hcp <=13   priority 3   agree {T}
+    shows game values with a fit, or four+ {T:name} to preempt
+    why   To play, as without the overcall.
+  3{T}  {T} 3, hcp <=13   priority 2   agree {T}
+    shows three {T:name}; to play
+    why   Nine trumps between the hands: the three level, to play.
+  X  {O} 4+, hcp 10+   priority 1
+    alias X (penalty)
+    shows length in {O:name}
+    why   Their suit sits badly for them, and the values are here.
+  pass  priority -1   else
+    shows nothing to add
+    why   No fit to raise, no question to ask and nothing to double with.
+
+# Partner raised our weak two: SAYC makes any raise to play. The preempt has
+# described the hand and partner has chosen the level, so opener passes —
+# whatever the level, and over a double too. Outranks the "at game" slam set,
+# which would otherwise read a raise to game as a try.
+on opener, we-opened @weak-two as T, partner-bid suit as T, our-calls 1, partner-calls 1, partner-contract, unforced
+  cover
+  pass   priority -1   else
+    shows nothing more to say
+    why   A raise of a weak two is to play. Opener's hand is already described,
+          to within a few points; partner, who knows both, set the contract.
