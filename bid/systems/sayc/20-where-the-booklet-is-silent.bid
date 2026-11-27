@@ -16,3 +16,591 @@ extend on responder, partner-opened 1-minor as m, other-minor as o, our-first-tu
     shows 18+ HCP; seven+ {m:name}; nothing else to show
     why   No side suit even three long to temporize in: bid the game in the long
           fit at once.
+
+# --- opener's rebid --------------------------------------------------------
+# With the bands sayc plays (10-booklet-departures.bid), every opening has a
+# rebid.
+extend on opener, our-calls 1, we-opened 1-suit as O, partner-bid suit as R, forcing, no-intervening-bid
+  cover
+
+extend on opener, our-calls 1, we-opened 1-suit as O, partner-bid suit as R, their-suit as T, no-fit, not-forcing, level <=2, contested
+  cover
+
+# --- responder's second call -----------------------------------------------
+# With the bands sayc plays, every hand above the sign-off has another call.
+extend on responder, our-calls 1, partner-opened 1-suit as O, partner-bid suit as R, we-bid suit as W, no-fit, unforced, below-game, undoubled, no-intervening-bid, partner-calls 2
+  cover
+
+# --- after a 2C opening ------------------------------------------------------
+# Opener's rebid when responder's answer has outrun every descriptive bid.
+extend on opener, we-opened 2C, our-calls 1, below-game, no-intervening-bid
+  cover
+  4NT   priority -1   else
+    shows a hand none of the rebids above can show at this height
+    why   Responder's reply has outrun every descriptive bid: no balanced range
+          fits, and the suit is already higher than four of it would be. 4NT keeps
+          the auction alive at the only level still available.
+
+extend on opener, we-opened 2C, our-calls 1, below-game, they-overcalled as T, contested
+  cover
+  4NT   priority -1   else
+    shows a hand none of the rebids above can show at this height
+    why   Responder's reply has outrun every descriptive bid: no balanced range
+          fits, and the suit is already higher than four of it would be. 4NT keeps
+          the auction alive at the only level still available.
+
+# Responder over opener's suit rebid, with no support and no suit to show.
+extend on responder, our-calls 1, partner-opened 2C, partner-calls >=2, partner-bid suit as R, no-intervening-bid
+  cover
+  3NT   priority -1   else
+    shows no support for {R:name} and no suit of our own to show
+    why   Opener's 22-plus makes nine tricks the floor. Notrump is where it plays
+          when neither hand can name a trump suit.
+
+# Responder facing a forcing call at the third turn: opener cannot be left to
+# play a partscore with 22, so we have to speak.
+# TODO: responder's slam tries below game in a 2C auction.
+on responder, our-calls 2, partner-opened 2C, fit as F, forcing, no-intervening-bid
+  cover
+  trump {F}
+  4{F}   priority -1   else
+    shows a willingness to play game in the agreed strain
+    why   The partnership is past choosing whether to be in game; opener's forcing
+          rebid only asked where. From game, opener can still look for slam.
+
+on responder, our-calls 2, partner-opened 2C, no-fit, forcing, no-intervening-bid
+  cover
+  3NT   priority -1   else
+    shows no agreed suit to raise
+    why   Opener forced with 22 or more and no trump suit has been agreed. Notrump
+          is the strain that does not need one.
+
+# --- responder over opener's reverse -------------------------------------------
+# None of the booklet's answers fits: notrump at the cheapest level.
+extend on responder, our-calls 1, partner-opened 1-suit as O, partner-bid suit as R, we-bid suit as W, forcing, not game-forcing, below-game, we-own-contract, undoubled
+  cover
+  ^N   priority -1   else
+    shows no fit and no long suit
+    why   Nothing to raise and nothing to rebid: notrump at the cheapest level,
+          and opener describes the rest.
+
+extend on responder, our-calls 1, partner-opened 1-suit as O, partner-bid suit as R, we-bid notrump, forcing, not game-forcing, below-game, we-own-contract, undoubled
+  cover
+  ^N   priority -1   else
+    shows no fit and no long suit
+    why   Nothing to raise and nothing to rebid: notrump at the cheapest level,
+          and opener describes the rest.
+
+# --- responder's promised second bid after a two-over-one ----------------------
+# The least the promise allows.
+extend on responder, our-calls 1, flag two-over-one, partner-opened 1-suit as O, fit as F, not-forcing, below-game, level <=3, we-own-contract, undoubled
+  cover
+  3NT  priority -1   else
+    shows a minimum second bid
+    why   The two-level response promised to bid again; 3NT is the game opposite
+          an opening and a fit, and the least this hand can say.
+
+# === defensive bidding ==========================================================
+# The booklet's defence is to a suit opening. When balancing, and once they bid
+# over our unusual notrump, it says nothing; these are the common answers.
+
+# --- balancing on a later round -----------------------------------------------
+# The pass-out seat once their auction has stopped low (1H P 2H P P ?): passing ends
+# it. A defender may balance — lighter than in the direct seat, since partner is
+# marked with values — while their contract is at the two level or lower. That
+# bound is the stopping logic: one balance, then they decide once, and above the
+# two level this does not apply again. The first chance to come in is the
+# reopening rule above; this is every later one.
+#
+# Only for a seat that has not competed (`competed 0`): balancing is the one way
+# a silent hand comes in, and a hand that has already doubled or bid made its
+# decision then. And only against a suit: a takeout double needs a suit to be
+# short in, and a notrump part-score is not stopped in a fit.
+
+ladder balance-suit(V, O, prio)
+  ^{V}  hcp 7+, {V} 5+   priority {prio}   if {V} > {O}, not they-showed {V}, level <=2
+    shows five+ {V:name}; balancing
+    why   They have stopped low with a fit; a five-card suit competes for the
+          part-score at the same level.
+  ^{V}  hcp 9+, {V} 6+   priority {prio}   if {V} < {O}, not they-showed {V}, level <=2
+    shows six+ {V:name}; balancing a level higher
+    why   A suit below theirs has to go up a level, which takes a sixth card and
+          a little more.
+
+on anyone, they-opened suit, their-suit as O, our-calls-since-opening >=1, competed 0, trailing-passes 2, level <=2, contract-suit, they-own-contract, undoubled, contested
+  cover
+  X  hcp 8+, {O} <=2   priority 6
+    alias X (balancing)
+    shows 8+ HCP; short in {O:name}
+    why   A takeout double in the pass-out seat: partner is marked with values,
+          so it can be lighter than in the direct seat.
+    forcing forcing
+  use balance-suit(V=S, O={O}, prio=5)
+  use balance-suit(V=H, O={O}, prio=4)
+  use balance-suit(V=D, O={O}, prio=3)
+  use balance-suit(V=C, O={O}, prio=2)
+  pass  priority -1   else
+    shows nothing to balance with
+    why   No shortness to double with and no suit to bid: let them play it.
+
+# They bid over partner's unusual notrump: we are no longer forced. Bid the
+# better of partner's two suits with four of it — unless their bid took that
+# suit (a cuebid) — or pass.
+ladder unusual-free(V, W, X, O, p)
+  ^{V}  {V} 4+, {V}>={W}   priority {p}   agree {V}   if {O} == {X}, not they-showed {V}, level <=3
+    shows four+ {V:name}
+    why   A fit for one of partner's suits, bid freely over their interference.
+
+on advancer, flag unusual-nt, partner-bid notrump, they-opened suit as O, our-calls-since-partner-entered 0, they-own-contract, contested
+  cover
+  use unusual-free(V=H, W=D, X=C, O={O}, p=2)
+  use unusual-free(V=D, W=H, X=C, O={O}, p=1)
+  use unusual-free(V=H, W=C, X=D, O={O}, p=2)
+  use unusual-free(V=C, W=H, X=D, O={O}, p=1)
+  use unusual-free(V=D, W=C, X=H, O={O}, p=2)
+  use unusual-free(V=C, W=D, X=H, O={O}, p=1)
+  use unusual-free(V=D, W=C, X=S, O={O}, p=2)
+  use unusual-free(V=C, W=D, X=S, O={O}, p=1)
+  pass  priority -1   else
+    shows no fit worth bidding over their interference
+    why   Their bid released us from choosing; without four of either suit,
+          pass and let partner act again.
+
+# --- advancing a two-suited overcall: strength --------------------------------
+# The booklet's advancer only picks a suit. With values, jump; with a fit and
+# game values, bid game.
+ladder pick-suit-jump(V, W, jp)
+  ^^{V}  hcp 10-12, {V} 4+, {V}>={W}   priority {jp}   agree {V}   if level <=2
+    shows a choice of {V:name}; 10-12 HCP
+    why   A fit for one of partner's suits and invitational values.
+    forcing invitational
+
+extend on advancer, asking michaels-majors, partner-bid suit as T, their-suit as O, our-calls-since-partner-entered 0, partner-calls >=1, contested
+  4S  hcp 13+, S 3+, S>=H   priority 9   agree S   if level <=2
+    shows game values; spades
+  4H  hcp 13+, H 3+, H>S   priority 9   agree H   if level <=2
+    shows game values; hearts
+  use pick-suit-jump(V=H, W=S, jp=6)
+  use pick-suit-jump(V=S, W=H, jp=5)
+
+extend on advancer, asking michaels-major-minor, their-suit as O, other-major as X, our-calls-since-partner-entered 0, partner-calls >=1, contested
+  4{X}  hcp 13+, {X} 3+   priority 9   agree {X}   if level <=2
+    shows game values with {X:name}
+    why   Partner's major and game values: bid it.
+  ^^{X}  hcp 10-12, {X} 3+   priority 6   agree {X}   if level <=2, {X} > {O}
+    shows three+ {X:name}; invitational
+    forcing invitational
+
+ladder unusual-jump(V, W, X, O, jp)
+  ^^{V}  hcp 10-12, {V} 4+, {V}>={W}   priority {jp}   agree {V}   if {O} == {X}, level <=2
+    shows a choice of {V:name}; 10-12 HCP
+    forcing invitational
+
+extend on advancer, asking unusual-nt, their-suit as O, our-calls-since-partner-entered 0, contested
+  use unusual-jump(V=H, W=D, X=C, O={O}, jp=6)
+  use unusual-jump(V=D, W=H, X=C, O={O}, jp=5)
+  use unusual-jump(V=H, W=C, X=D, O={O}, jp=6)
+  use unusual-jump(V=C, W=H, X=D, O={O}, jp=5)
+  use unusual-jump(V=D, W=C, X=H, O={O}, jp=6)
+  use unusual-jump(V=C, W=D, X=H, O={O}, jp=5)
+  use unusual-jump(V=D, W=C, X=S, O={O}, jp=6)
+  use unusual-jump(V=C, W=D, X=S, O={O}, jp=5)
+
+# === advancing ==================================================================
+# The booklet's advancer has the cuebid, Stayman over a 1NT overcall, and the
+# answers to a takeout double. The rest is common practice.
+
+# A new suit by the advancer. Five cards because partner is allowed to pass it,
+# and 8+ because a bad hand should let the overcall stand.
+#
+# `if {V} != {T}` keeps it off partner's own suit, where the raise ladder owns
+# the call, and `if {V} != {O}` off theirs, where it would be a cuebid.
+ladder advance-new-suit(V, T, O, prio)
+  domain {V} 5+
+  ^{V}  hcp 8+, {V} 5+, {T} <=2   priority {prio}   if {V} != {T}, {V} != {O}, level <=3
+    shows five+ {V:name}; 8+ HCP
+    denies three-card {T:name} support
+    why   Not forcing. Partner overcalled on a suit of their own and may have no
+          interest in ours, so this promises a holding that can stand alone.
+
+extend on advancer, partner-bid suit as T, their-suit as O, our-calls-since-partner-entered 0, below-game, contested
+  # The strong raise goes through the cuebid, so the jump raise is preemptive:
+  # four trumps, little else — take away their room.
+  ^^{T}  sp <=9, {T} 4+   priority 14   agree {T}   if level <=2
+    shows four+ {T:name}; fewer than 10 support points; preemptive
+    why   With four-card support the fit is nine cards or more, so the three
+          level is safe — and it takes a level away from the opening side.
+
+  # Notrump needs their suit held, because the opening side will lead it. It
+  # outranks the cuebid: with their suit held and no fit, it says it exactly.
+  ^^N  hcp 12-14, {O} 2+, {T} <=2   priority 19   if {O} != {T}, level <=1
+    shows 12-14 HCP; a stopper in {O:name}
+    denies three-card {T:name} support
+    why   No fit and too much for the cheap notrump. Invitational.
+    forcing invitational
+
+  ^N  hcp 8-11, {O} 2+, {T} <=2   priority 8   if {O} != {T}, level <=2
+    shows 8-11 HCP; a stopper in {O:name}
+    denies three-card {T:name} support
+    why   Without a fit, a stopper in their suit is the most useful thing to
+          have, and saying so lets partner pass in comfort.
+
+  # A new suit is constructive but not forcing — partner may pass it, so it has
+  # to be a suit worth playing opposite no help at all.
+  use advance-new-suit(S, {T}, {O}, 7)
+  use advance-new-suit(H, {T}, {O}, 6)
+  use advance-new-suit(D, {T}, {O}, 5)
+  use advance-new-suit(C, {T}, {O}, 4)
+
+# Partner's overcall got doubled, and we have called already.
+extend on advancer, partner-bid suit as T, they-doubled, not partner-ran, their-suit as O, partner-contract, level <=3, contested, our-calls >=1
+  XX  hcp 10+, {T} 3+   priority 16
+    alias XX (redouble)
+    shows 10+ HCP; three+ {T:name}
+    why   We have the balance of strength despite their double. Redoubling says
+          so and raises the stakes on a contract we expect to make.
+
+  ^^{T}  sp 10+, {T} 4+   priority 14   agree {T}   if level <=2
+    shows four+ {T:name}; 10+ support points
+    why   With extra length and values, bidding on over the double both competes
+          and tells partner the double has not frightened us.
+    forcing invitational
+
+  ^{T}  sp 6-11, {T} 4+   priority 12   agree {T}
+    shows four+ {T:name}; 6-11 support points
+    why   Four-card support is worth one more level even into a double: it takes
+          the cheap penalty away and may make.
+
+  use advance-new-suit(S, {T}, {O}, 7)
+  use advance-new-suit(H, {T}, {O}, 6)
+  use advance-new-suit(D, {T}, {O}, 5)
+  use advance-new-suit(C, {T}, {O}, 4)
+
+# Answering partner's takeout double in notrump.
+extend on advancer, partner-doubled, they-opened suit, not they-opened 2C, their-suit as O, our-calls-since-partner-entered 0, trailing-passes 1, level <=2, contract-suit, contested
+  cover
+  3NT  hcp 13-16, {O} 3+, balanced   priority 31
+    shows 13-16 HCP; their suit held
+    why   Game values, balanced, and their suit stopped: bid the game.
+  ^^N  hcp 11-12, {O} 3+   priority 22   if level <=1
+    shows 11-12 HCP; their suit held
+    why   Invitational, with their suit held.
+    forcing invitational
+  ^N  hcp 6-12, {O} 3+   priority 14   if level <=2
+    shows 6-12 HCP; their suit held
+    why   Something in their suit and no four-card major: notrump describes it
+          better than a minor.
+
+# Partner doubled their three-level suit: game in notrump with their suit held.
+extend on advancer, partner-doubled, they-opened suit, not they-opened 2C, their-suit as O, our-calls-since-partner-entered 0, level >=3, below-game, contract-suit, contested
+  3NT  hcp 9+, {O} 3+   priority 10   if level 3
+    shows game values; their suit held
+    why   Partner's values and ours make game, and their suit is held.
+
+# --- answering partner's later takeout double ---------------------------------
+# Partner has doubled for takeout on a later round — balancing, after this hand
+# had already come in. It asks, as any takeout double does, for the longest suit
+# they have not shown, majors first when equal; or a pass, converting it, with
+# length in their suit. This hand has described itself once already, so the
+# answer is at the cheapest level: no jumps.
+#
+# They may have shown one suit or two, which changes which suits are left. The
+# guards pick the instances for the auction at hand: with two shown, each unbid
+# suit is compared with the other; with one shown, with the other two.
+ladder longest-of-two(V, W, p)
+  ^{V}  {V}>={W}   priority {p}   if {V} != {W}, not they-showed {V}, not they-showed {W}, their-suits 2
+    shows the longer of the suits they have not shown
+    why   Partner's double asked for a suit outside theirs: this is the longer.
+
+ladder longest-of-three(V, A, B, p)
+  ^{V}  {V}>={A}, {V}>={B}   priority {p}   if not they-showed {V}, not they-showed {A}, not they-showed {B}, their-suits 1
+    shows the longest of the suits they have not shown
+    why   Partner's double asked for a suit outside theirs: this is the longest.
+
+block longest-unbid
+  use longest-of-two(V=S, W=H, p=4)
+  use longest-of-two(V=S, W=D, p=4)
+  use longest-of-two(V=S, W=C, p=4)
+  use longest-of-two(V=H, W=S, p=3)
+  use longest-of-two(V=H, W=D, p=3)
+  use longest-of-two(V=H, W=C, p=3)
+  use longest-of-two(V=D, W=S, p=2)
+  use longest-of-two(V=D, W=H, p=2)
+  use longest-of-two(V=D, W=C, p=2)
+  use longest-of-two(V=C, W=S, p=1)
+  use longest-of-two(V=C, W=H, p=1)
+  use longest-of-two(V=C, W=D, p=1)
+  use longest-of-three(V=S, A=H, B=D, p=4)
+  use longest-of-three(V=S, A=H, B=C, p=4)
+  use longest-of-three(V=S, A=D, B=C, p=4)
+  use longest-of-three(V=H, A=S, B=D, p=3)
+  use longest-of-three(V=H, A=S, B=C, p=3)
+  use longest-of-three(V=H, A=D, B=C, p=3)
+  use longest-of-three(V=D, A=S, B=H, p=2)
+  use longest-of-three(V=D, A=S, B=C, p=2)
+  use longest-of-three(V=D, A=H, B=C, p=2)
+  use longest-of-three(V=C, A=S, B=H, p=1)
+  use longest-of-three(V=C, A=S, B=D, p=1)
+  use longest-of-three(V=C, A=H, B=D, p=1)
+
+on anyone, partner-doubled, forcing, competed >=1, trailing-passes 1, level <=2, contract-suit, they-own-contract, their-suit as T, contested
+  cover
+  pass  {T} 5+   priority 10
+    alias Pass (penalty)
+    shows five+ {T:name}
+    why   Converting partner's double: five of their trumps behind them, and
+          partner's values, beat the contract.
+  use longest-unbid
+  ^N   priority -1   else
+    shows no suit to bid at this level
+    why   The suit the double asks for is not biddable here: notrump.
+
+# === competitive bidding ========================================================
+# Where the booklet's competitive section says nothing: their 1NT overcall, our
+# reopening double and what follows it, and competing in our own fit.
+
+# Responder over their 1NT overcall.
+extend on responder, partner-opened 1-suit as O, they-overcalled-notrump, level 1, our-first-turn, contested
+  X   hcp 9+   priority 10
+    alias X (penalty)
+    shows 9+ HCP
+    why   Partner opened and they claim 15-18. Nine opposite thirteen leaves them
+          short of what they said, so the double says we expect to collect rather
+          than asking partner to pick a suit.
+
+  4{O}  hcp <=9, {O} 5+, short <=1   priority 9   agree {O}
+    shows five+ {O:name}; a singleton or void; fewer than 10 HCP
+    why   Preemptive. A strong hand doubles instead.
+  3{O}  {O} 3+, (sp 10-12 | sp 13-14, hcp <=9, {O} 3)   priority 8   agree {O}
+    shows three+ {O:name}; 10-12 support points
+    forcing invitational
+  2{O}  sp 6-9, {O} 3+   priority 8   agree {O}
+    shows three+ {O:name}; 6-9 support points
+    why   A fit is still worth showing. Their notrump bid says nothing about
+          distribution, so our eight-card fit is as good as it ever was.
+
+  use free-bid({O}, {O})
+
+# Opener after their 1NT overcall.
+extend on opener, we-opened 1-suit as O, our-calls 1, they-overcalled-notrump, no-fit, contested
+  X   hcp 16+   priority 8
+    alias X (penalty)
+    shows 16+ HCP
+    why   They have claimed 15-18 and we hold 16 or more. One of those is wrong and
+          it is not ours.
+  3{O}  {O} 6+, hcp 13-16   priority 6
+    shows six+ {O:name}
+    why   Competing on length. Six cards is what makes it safe at the three level.
+
+# Opener reopens with a double when partner passed their overcall.
+extend on opener, we-opened 1-suit as O, our-calls 1, they-overcalled as T, partner-passed, no-fit, contested
+  X  hcp 16+, {T} <=2   priority 2   if {T} != {O}
+    alias X (reopening)
+    shows 16+ HCP; shortness in {T:name}
+    why   Partner may have passed holding their suit, unable to double it
+          because a double would have been negative. Short in it ourselves, we
+          reopen with a double: partner passes to defend with length there, or
+          bids with none.
+
+# --- responder, after opener's reopening double ----------------------------
+# Opener has doubled their contract: 16+ and short in their suit (see above). The
+# question is the classic one — leave the double in, or take it out. Responder
+# has already described the hand once, so these rules only add what the double
+# changes: whether this hand can defend.
+#
+# Pass is the default and the usual answer. The double is a statement that the
+# defence is ours; overruling it takes a reason, and the reason is shortness in
+# their suit — a hand with no trump tricks contributes nothing to beating them,
+# and partner's sixteen may be in the wrong place to do it alone.
+#
+# Partner's double outranks the general competing chapter: partner has already
+# made the competitive decision, and ours is only whether to stand it. The
+# `contested` clause is implied; it is there for that ranking.
+
+ladder pull-to-suit(V, T, O, prio)
+  ^{V}  {V} 6+, {T} <=1, {O} <=2   priority {prio}   if {V} != {T}, {V} != {O}
+    shows six+ {V:name}; a singleton or void in {T:name}
+    denies three-card {O:name} support
+    why   A long suit and nothing in theirs. The double may well fail with this
+          dummy, while six cards of our own is a contract at the cheapest level.
+
+on responder, partner-opened 1-suit as O, partner-doubled, their-suit as T, our-calls >=1, partner-calls >=2, they-own-contract, doubled, contested
+  cover
+  trump {O}
+
+  ^{O}  {O} 3+, {T} <=1   priority 10   agree {O}   if {T} != {O}
+    shows three+ {O:name}; a singleton or void in {T:name}
+    why   A fit for partner and no trump tricks. Opener's double counts on some
+          help in their suit; with none, our own fit is the safer contract.
+
+  use pull-to-suit(V=S, T={T}, O={O}, prio=4)
+  use pull-to-suit(V=H, T={T}, O={O}, prio=3)
+  use pull-to-suit(V=D, T={T}, O={O}, prio=2)
+  use pull-to-suit(V=C, T={T}, O={O}, prio=1)
+
+  pass   priority -1   else
+    alias Pass (penalty)
+    shows something in {T:name}, or nothing to say
+    why   Leave the double in. Partner has sixteen or more and short in their
+          suit, so the trump holding that matters is ours; with two or more of
+          them, the defence is the better score.
+
+# After a notrump overcall there is no suit to be short in, so the only reason to
+# take the double out is a long suit of our own and nothing to defend with.
+# `partner-calls >=2` always holds here (the opening, then the double). It ranks
+# this ahead of the suit version above when they showed a suit and then bid
+# notrump: the double is of the notrump, so their earlier suit is beside the point.
+on responder, partner-opened 1-suit as O, partner-doubled, they-overcalled-notrump, our-calls >=1, partner-calls >=2, doubled, contested
+  cover
+  trump {O}
+
+  ^{O}  {O} 3+, hcp <=4   priority 10   agree {O}
+    shows three+ {O:name}; almost nothing in high cards
+    why   Opener's sixteen and our near-blank cannot beat a balanced fifteen to
+          eighteen on their lead; the fit plays better than the defence.
+
+  ^S  S 6+, hcp <=4, {O} <=2   priority 4   if S != {O}
+    shows six+ spades; almost nothing in high cards
+  ^H  H 6+, hcp <=4, {O} <=2   priority 3   if H != {O}
+    shows six+ hearts; almost nothing in high cards
+  ^D  D 6+, hcp <=4, {O} <=2   priority 2   if D != {O}
+    shows six+ diamonds; almost nothing in high cards
+  ^C  C 6+, hcp <=4, {O} <=2   priority 1   if C != {O}
+    shows six+ clubs; almost nothing in high cards
+
+  pass   priority -1   else
+    alias Pass (penalty)
+    shows enough to help defend
+    why   Leave it in. Partner has sixteen and they have claimed fifteen to
+          eighteen: one of those claims is wrong, and every point we hold makes
+          it theirs.
+
+# --- opener, after our own reopening double ---------------------------------
+# Opener doubled their overcall (16+, short in their suit) and the auction has come
+# back round. Either the contract is still theirs — they ran to another suit, or
+# redoubled — or partner took the double out and the contract is ours. Two
+# situations, one per answer to "whose contract is it".
+
+# They ran, or redoubled. The first double said "we can beat this"; whether the new
+# contract is beatable depends on the new suit, which our double said nothing about.
+on opener, we-opened 1-suit as O, our-calls 2, we-doubled, their-suit as T, not game-forcing, contested
+  cover
+
+  X  {T} 4+   priority 6   if {T} != {O}
+    alias X (penalty)
+    shows four+ {T:name}
+    why   They escaped into a suit we also hold. Partner has already passed the
+          first double, so the second is ours to make, and four of their trumps
+          behind a sixteen-count is a sound reason.
+
+  ^{O}  {O} 6+   priority 4
+    shows six+ {O:name}
+    why   Their run may well make. Six of our own is a contract at the cheapest
+          level, and the double has already shown the values.
+
+  pass   priority -1   else
+    shows nothing more to add
+    why   The double described the hand. Partner heard it and passed; with no
+          length in their new suit and no long suit of our own, the decision is
+          partner's to make again, not ours to repeat.
+
+# Partner took the double out: a fit for us, or a long suit of their own, and no
+# trump tricks. The pull was at the cheapest level, so it says nothing about
+# strength — our sixteen decides whether there is a game.
+#
+# `contested` here only to make this the more specific situation: it is otherwise
+# the same shape as the one above, and wins wherever the contract is ours.
+on opener, we-opened 1-suit as O, our-calls 2, we-doubled, partner-bid suit as R, we-own-contract, not game-forcing, contested
+  cover
+  trump {R}
+
+  4{R}  {R} 3+, hcp 18+   priority 3   if {R} > D   agree {R}
+    shows three+ {R:name}; 18+ HCP
+    why   A major fit and the top of the doubling range. Partner can hold almost
+          nothing, so it takes eighteen to make game a fair bet opposite a pull.
+
+  5{R}  {R} 3+, hcp 19+   priority 3   if {R} < H   agree {R}
+    shows three+ {R:name}; 19+ HCP
+    why   Eleven tricks in a minor needs more again: nineteen, and a fit.
+
+  pass   priority -1   else
+    shows no game opposite a pull
+    why   Partner chose the contract and the level. Without a fit and real
+          extras, there is no reason to think it plays better higher.
+
+# ===========================================================================
+# Competing for the part-score
+# ===========================================================================
+# Any seat, any turn: our side has agreed a suit, and the opponents have bid over
+# it. This is the decision the Law of Total Tricks answers — the number of tricks
+# both sides can take adds up to roughly the number of trumps both sides hold, so
+# with N trumps between us it is safe to contract for N - 6 tricks' worth of level
+# (eight trumps: the two level; nine: the three level).
+#
+# One rule set for every role, because the question does not depend on who is
+# asking: it is written in partnership totals, which the compiler resolves at
+# each position against what partner has shown there.
+#
+# `contested` is implied by `they-own-contract`; it is written to make this set
+# more specific than the turn-specific ones it overlaps, so the general principle
+# wins wherever a fit is agreed.
+
+# A competitive decision is made once, and again only when partner has bid since
+# — new information (as in competing-no-fit.bid). The raises
+# limit themselves anyway, going only as high as the trumps allow; it is the
+# repeated doubles this stops.
+block compete-in-our-fit(F)
+
+  # Bid to the level of the fit. Higher levels first: with ten trumps, go to four
+  # now rather than let them describe their hands at the three level.
+  5{F}  team {F} 11+   priority 8   agree {F}
+    shows eleven+ {F:name} between us
+    why   Eleven trumps between the hands is the five level by the Law of Total
+          Tricks. With that much shape, their contract usually makes too.
+  # Two rules for one call, split by rank: in a major four is also game, so game
+  # values bid it whatever the trump count; in a minor it is only the fit.
+  4{F}  team {F} 10+ | team-hcp {game}+   priority 7   agree {F}   if {F} > D
+    shows ten+ {F:name} between us, or the values for game
+    why   Ten trumps is the four level; and with game values in a major, the
+          competition is irrelevant — bid what we can make.
+  4{F}  team {F} 10+   priority 7   agree {F}   if {F} < H
+    shows ten+ {F:name} between us
+    why   Ten trumps is the four level. In a minor that is not yet game, so only
+          the fit takes us there.
+  3{F}  team {F} 9+   priority 6   agree {F}
+    shows nine+ {F:name} between us
+    why   Nine trumps: contract for nine tricks. The opponents' part-score is
+          worth more to them than our minus fifty is to us.
+  2{F}  team {F} 8+   priority 5   agree {F}
+    shows eight+ {F:name} between us
+    why   Eight trumps is the two level. Do not let them play at the two level
+          when we have a fit of our own.
+
+  X  team-hcp 23+   priority 3
+    alias X (penalty)
+    shows the balance of power
+    why   The hand is ours on points, but the trumps do not justify bidding on.
+          Without a double they score their part-score; with one, the points we
+          hold go down as plus scores.
+
+  pass   priority -1   else
+    shows nothing more to say
+    why   Neither the trumps nor the points say to compete. Their contract is
+          above the level our fit can take.
+
+on anyone, fit as F, they-own-contract, not-forcing, competed 0, they-not-forcing, contested
+  cover
+  trump {F}
+  use compete-in-our-fit(F={F})
+
+on anyone, fit as F, they-own-contract, not-forcing, competed >=1, partner-bid-since-my-call, they-not-forcing, contested
+  cover
+  trump {F}
+  use compete-in-our-fit(F={F})
+
+# --- answering an SOS redouble ---------------------------------------------------
+# The booklet's SOS asks for another suit. With six of the doubled one, stay.
+extend on anyone, asking sos, we-bid suit as W
+  pass  {W} 6+   priority 9
+    shows a long suit; content to play it redoubled
+    why   Six or more of the doubled suit: this is still the best contract.

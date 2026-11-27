@@ -3,7 +3,12 @@
 # ===========================================================================
 # The agreements the SAYC booklet makes, and the bridge every SAYC player
 # assumes. Where the booklet says nothing, so does this system: `sayc` extends
-# it with a call for every hand.
+# it with a call for every hand. Where the booklet allows two calls for one hand,
+# the system still needs one, so one is ranked first and its comment says so.
+# Values the booklet's words leave open are named in 02-tuning.bid; the common
+# game and slam figures are in 01-point-counts.bid. A few calls the booklet does
+# not describe stay because its own auctions assume them (the defence to 1NT and
+# 2C, a raise of partner's overcall, the penalty pass of a takeout double).
 
 # max-depth is a safety net, not a cut: every auction the system generates ends
 # well before forty calls (the longest are competitive auctions that then bid a
@@ -33,16 +38,20 @@ import sos-redoubles, slam
 # one doubleton (so 5-4-2-2 is not balanced).
 def balanced     short 2+, doubletons <=1, C<=5, D<=5, H<=5, S<=5
 
-# Opening strength. 11-12 opens only when the Rule of 20 succeeds (HCP plus the
-# two longest suits reaches 20), which is what lets a shapely 11-count in.
-def can-open     hcp 13+ | hcp 11-12, r20 20+
+# Opening strength. The booklet gives no count for a one-level opening, but its
+# opener's rebids start at a minimum of 13-15 points and stop at a maximum of
+# 19-21 (22+ opens 2C), so a one-level opening is 13-21 points. Points count
+# length: `tp` is HCP plus one for each card past four in a suit.
+def can-open     tp 13+
+def cannot-open  tp <=12
 
 # The strength range of a one-level suit opening. The notrump ladder outranks
 # it (priority 9), so the balanced hands in 1NT's and 2NT's ranges open
 # notrump without being carved out here, and a suit opening shows partner only
 # the hands notrump leaves: 15-17 with shape or a five-card major, 20-21 with
-# shape.
-def suit-strength  hcp 13-21 | hcp 11-12, r20 20+
+# shape. The top is in HCP, where 2C starts, so a long suit never leaves a
+# hand with no opening.
+def suit-strength  tp 13+, hcp <=21
 
 def opening-1nt  hcp 15-17, balanced
 def opening-2nt  hcp 20-21, balanced
@@ -53,3 +62,28 @@ def cannot-respond  hcp <=5
 def minimum-resp    hcp 6-9
 def invite-resp     hcp 10-12
 def game-resp       hcp 13+
+
+# Opener's rebid strength, the booklet's three bands: minimum 13-15, medium
+# 16-18, maximum 19-21 or 22. `rebid-extras` is medium or better. The booklet
+# puts the jump in notrump and opener's own suit at the lowest level among the
+# rebids of their band.
+def rebid-minimum     hcp <=15
+def rebid-medium      hcp 16-18
+def rebid-extras      hcp 16+
+def rebid-maximum     hcp 19+
+def rebid-notrump-jump  hcp 19-21
+def rebid-own-suit    hcp <=15
+# A balanced minimum: the minimum band less the balanced hands 1NT opens.
+def rebid-balanced-minimum  hcp 13-14
+
+# Responder's second call after a one-level response: sign off with 6-9, invite
+# with 10-11, and go to game, or force to it, with more.
+def resp-signoff     hcp <=9
+def resp-invite      hcp 10-11
+def resp-game        hcp 12+
+
+# Responses to a one-level suit opening, from the booklet's responses to a
+# major: 1NT 6-9, a new suit at the two level 10+. Responses to a minor
+# "generally follow" them, so they use the same numbers.
+def resp-1nt          hcp 6-9
+def resp-new-suit     hcp 10+

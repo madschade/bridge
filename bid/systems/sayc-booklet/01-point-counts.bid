@@ -1,0 +1,18 @@
+# ===========================================================================
+# Point counts for game and slam: not the booklet's
+# ===========================================================================
+# The booklet never says how many points game or slam takes; every SAYC player
+# assumes the common figures, and these are they. Rules use them by name, as
+# `team-sp {game}+`, so each is set once, here. They count between the hands:
+# support points with a trump suit, HCP in notrump.
+
+# Three notrump, or four of a major.
+const game         25
+# Game with a point to spare, for 3NT opposite the bottom of partner's range.
+const game-sure    26
+# Five of a minor.
+const minor-game   29
+# Twelve tricks.
+const small-slam   33
+# Thirteen tricks.
+const grand-slam   37

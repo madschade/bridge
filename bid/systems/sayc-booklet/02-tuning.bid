@@ -1,0 +1,55 @@
+# ===========================================================================
+# Tuning: judgment values that are ours, not the booklet's
+# ===========================================================================
+# Where the booklet's words leave a number open and no common figure settles
+# it, the number is chosen here, once, by name. Rules write it as `{name}`;
+# a system tunes it with `replace const`.
+
+# A strong jump shift "invites a slam": slam likely opposite an average
+# opening of about 15, with 33 for a small slam.
+const strong-jump-shift  18
+
+# Three- and four-level preempts. The booklet sizes them in playing tricks by
+# vulnerability, which positions do not know yet; until they do, strength and
+# length stand in. The range is the weak two's, which the booklet does give.
+const preempt-min           5
+const preempt-max           11
+const preempt-three-length  7
+const preempt-four-length   8
+
+# A takeout double of a suit opening, and a penalty double of a game opening.
+# The booklet names both doubles and gives neither a strength.
+const takeout-double        12
+const penalty-double-game   15
+
+# Advancing. The booklet names the forcing cuebid over an overcall, and the
+# invitational jump and forcing cuebid over a takeout double, and gives none of
+# them a strength.
+const advance-cuebid-sp     10
+const advance-cuebid-hcp    12
+const takeout-weak-max      8
+const takeout-invite-min    9
+const takeout-invite-max    11
+const takeout-cuebid        12
+const advance-raise-min     6
+const advance-raise-max     9
+const takeout-pass-hcp      6
+const takeout-pass-trumps   5
+
+# A negative double at the two level. The booklet names the double through 2S
+# and gives a strength only for its one-level example.
+const negative-double-two   8
+
+# Opener, competing: the extra values for a penalty double or a new suit at the
+# three level. The booklet names neither.
+const opener-free-values    15
+
+# A redouble to play at the four level or higher: support points between the
+# hands. The booklet names the redouble and gives it no strength.
+const redouble-to-play      29
+
+# Over a notrump opening or a strong 2C: a penalty double of the notrump, and a
+# lead-directing double of 2C or of their artificial answer. The booklet's
+# defence is to a suit opening and names neither.
+const penalty-double-notrump  15
+const lead-double             8
