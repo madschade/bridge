@@ -30,9 +30,10 @@ on advancer, partner-bid suit as T, their-suit as O, our-calls-since-partner-ent
 
   # SAYC: the cuebid of their suit is the one forcing advance, and it asks
   # partner about the overcall — a minimum rebids the suit, anything else shows
-  # extras. It is the start of every good hand: a raise to the three level or
-  # better, or 12+ without a fit.
-  ^{O}  sp 10+, {T} 3+ | hcp 12+   priority 18   if {O} != {T}, level <=3
+  # extras. The booklet gives it no strength: the values are tuning ones
+  # (02-tuning.bid). Its other advances are not forcing, and it gives them no
+  # meaning, so they are not here.
+  ^{O}  sp {advance-cuebid-sp}+, {T} 3+ | hcp {advance-cuebid-hcp}+   priority 18   if {O} != {T}, level <=3
     shows a cuebid: a limit raise or better, or 12+ HCP
     why   Partner's overcall could be eight points or sixteen. Before choosing a
           level, ask: the cuebid is forcing, and partner's answer says whether
@@ -40,39 +41,13 @@ on advancer, partner-bid suit as T, their-suit as O, our-calls-since-partner-ent
     forcing forcing
     asking overcall-quality
 
-  # The strong raise goes through the cuebid, so the jump raise is preemptive:
-  # four trumps, little else — take away their room.
-  ^^{T}  sp <=9, {T} 4+   priority 14   agree {T}   if level <=2
-    shows four+ {T:name}; fewer than 10 support points; preemptive
-    why   With four-card support the fit is nine cards or more, so the three
-          level is safe — and it takes a level away from the opening side.
-
-  ^{T}  sp 6-9, {T} 3+   priority 12   agree {T}
-    shows three+ {T:name}; 6-9 support points
+  # The competitive raise. The booklet does not describe it, but its auctions
+  # after a negative double assume it (1C 1S X 2S). The values are tuning ones.
+  ^{T}  sp {advance-raise-min}-{advance-raise-max}, {T} 3+   priority 12   agree {T}
+    shows three+ {T:name}; a competitive raise
     why   The competitive raise. Partner overcalled on five, so three is enough,
           and the raise is worth making on shape alone — it buys the contract or
           pushes them a level higher.
-
-  # Notrump needs their suit held, because the opening side will lead it. It
-  # outranks the cuebid: with their suit held and no fit, it says it exactly.
-  ^^N  hcp 12-14, {O} 2+, {T} <=2   priority 19   if {O} != {T}, level <=1
-    shows 12-14 HCP; a stopper in {O:name}
-    denies three-card {T:name} support
-    why   No fit and too much for the cheap notrump. Invitational.
-    forcing invitational
-
-  ^N  hcp 8-11, {O} 2+, {T} <=2   priority 8   if {O} != {T}, level <=2
-    shows 8-11 HCP; a stopper in {O:name}
-    denies three-card {T:name} support
-    why   Without a fit, a stopper in their suit is the most useful thing to
-          have, and saying so lets partner pass in comfort.
-
-  # A new suit is constructive but not forcing — partner may pass it, so it has
-  # to be a suit worth playing opposite no help at all.
-  use advance-new-suit(S, {T}, {O}, 7)
-  use advance-new-suit(H, {T}, {O}, 6)
-  use advance-new-suit(D, {T}, {O}, 5)
-  use advance-new-suit(C, {T}, {O}, 4)
 
   pass   priority -1   else
     shows no reason to advance
@@ -80,19 +55,6 @@ on advancer, partner-bid suit as T, their-suit as O, our-calls-since-partner-ent
           stopper and no suit of our own, bidding again on a bad hand turns a
           cheap contract into an expensive one.
 
-
-# A new suit by the advancer. Five cards because partner is allowed to pass it,
-# and 8+ because a bad hand should let the overcall stand.
-#
-# `if {V} != {T}` keeps it off partner's own suit, where the raise ladder owns
-# the call, and `if {V} != {O}` off theirs, where it would be a cuebid.
-ladder advance-new-suit(V, T, O, prio)
-  domain {V} 5+
-  ^{V}  hcp 8+, {V} 5+, {T} <=2   priority {prio}   if {V} != {T}, {V} != {O}, level <=3
-    shows five+ {V:name}; 8+ HCP
-    denies three-card {T:name} support
-    why   Not forcing. Partner overcalled on a suit of their own and may have no
-          interest in ours, so this promises a holding that can stand alone.
 
 
 # --- partner's overcall got doubled ----------------------------------------
@@ -114,28 +76,6 @@ ladder advance-new-suit(V, T, O, prio)
 on advancer, partner-bid suit as T, they-doubled, not partner-ran, their-suit as O, partner-contract, level <=3, contested, our-calls >=1
   cover
   trump {T}
-
-  XX  hcp 10+, {T} 3+   priority 16
-    alias XX (redouble)
-    shows 10+ HCP; three+ {T:name}
-    why   We have the balance of strength despite their double. Redoubling says
-          so and raises the stakes on a contract we expect to make.
-
-  ^^{T}  sp 10+, {T} 4+   priority 14   agree {T}   if level <=2
-    shows four+ {T:name}; 10+ support points
-    why   With extra length and values, bidding on over the double both competes
-          and tells partner the double has not frightened us.
-    forcing invitational
-
-  ^{T}  sp 6-11, {T} 4+   priority 12   agree {T}
-    shows four+ {T:name}; 6-11 support points
-    why   Four-card support is worth one more level even into a double: it takes
-          the cheap penalty away and may make.
-
-  use advance-new-suit(S, {T}, {O}, 7)
-  use advance-new-suit(H, {T}, {O}, 6)
-  use advance-new-suit(D, {T}, {O}, 5)
-  use advance-new-suit(C, {T}, {O}, 4)
 
   pass   priority -1   else
     shows content to let the double stand
@@ -172,22 +112,21 @@ on overcaller, we-bid suit as T, their-suit as O, asking overcall-quality, conte
 
 
 # --- partner doubled for takeout -------------------------------------------
-# Partner's takeout double asks us to name a suit. Standard SAYC practice: the
-# longest unbid suit, majors first when equal; a jump in it with 9-11 (SAYC: a
-# below-game jump is invitational); a cuebid of their suit with 12+ (SAYC: the way
-# to force); notrump with their suit held. Passing converts the double to penalties
-# and needs long trumps.
+# Partner's takeout double asks us to name a suit: the longest unbid suit,
+# majors first when equal. SAYC: a below-game jump is invitational, and the
+# cuebid of their suit is the way to force. The booklet gives neither a
+# strength: the values are tuning ones (02-tuning.bid).
 
 # One unbid suit. "Longest unbid suit" depends on which suit they bid, so this is
 # instantiated once per (our suit, their suit): `X` is their suit, `A` and `B` the
 # other two unbid suits, and the guard picks the instances for the auction at hand.
 ladder takeout-advance(V, A, B, X, O, lo, p, jp)
-  ^^{V}  hcp 9-11, {V} 4+, {V}>={A}, {V}>={B}   priority {jp}   if {O} == {X}, level <=2
-    shows 9-11 HCP; four+ {V:name}
+  ^^{V}  hcp {takeout-invite-min}-{takeout-invite-max}, {V} 4+, {V}>={A}, {V}>={B}   priority {jp}   if {O} == {X}, level <=2
+    shows {takeout-invite-min}-{takeout-invite-max} HCP; four+ {V:name}
     why   A jump answer is invitational: partner's double may be a minimum, and
           this says game is possible if it is not.
     forcing invitational
-  ^{V}  hcp {lo}-8, {V}>={A}, {V}>={B}, ({V} 4+ | hcp <=5, {V} 2+)   priority {p}   if {O} == {X}
+  ^{V}  hcp {lo}-{takeout-weak-max}, {V}>={A}, {V}>={B}, ({V} 4+ | hcp <=5, {V} 2+)   priority {p}   if {O} == {X}
     shows a weak hand; length in {V:name}
     why   The suit partner asked for, at the cheapest level. With nothing
           longer, a weak hand bids a three-card suit rather than pass: a pass
@@ -208,37 +147,27 @@ block takeout-advances(O, lo)
   use takeout-advance(V=D, A=S, B=H, X=C, O={O}, lo={lo}, p=13, jp=24)
 
 on advancer, partner-doubled, they-opened suit, not they-opened 2C, their-suit as O, our-calls-since-partner-entered 0, trailing-passes 1, level <=2, contract-suit, contested
-  cover
-  ^{O}  hcp 12+   priority 30   if level <=2
-    shows a cuebid: 12+ HCP
-    why   The one forcing answer to a takeout double: game values, strain to be
-          found together.
-    forcing forcing
-  3NT  hcp 13-16, {O} 3+, balanced   priority 31
-    shows 13-16 HCP; their suit held
-    why   Game values, balanced, and their suit stopped: bid the game.
-  ^^N  hcp 11-12, {O} 3+   priority 22   if level <=1
-    shows 11-12 HCP; their suit held
-    why   Invitational, with their suit held.
-    forcing invitational
-  ^N  hcp 6-12, {O} 3+   priority 14   if level <=2
-    shows 6-12 HCP; their suit held
-    why   Something in their suit and no four-card major: notrump describes it
-          better than a minor.
-  pass  hcp 6+, {O} 5+ | {O} 7+   priority 40
+  # Converting the double to penalties. The booklet does not describe it, but
+  # its SOS redouble assumes it (1C P P X P P XX). The values are tuning ones.
+  pass  hcp {takeout-pass-hcp}+, {O} {takeout-pass-trumps}+ | {O} 7+   priority 40
     alias Pass (penalty)
     shows long trumps in {O:name}
     why   Converting the takeout double to penalties: partner is short in their
           suit and has values, and five or more of their trumps behind them will
           beat it.
+  ^{O}  hcp {takeout-cuebid}+   priority 30   if level <=2
+    shows a cuebid: game values
+    why   The one forcing answer to a takeout double: game values, strain to be
+          found together.
+    forcing forcing
   use takeout-advances(O={O}, lo=0)
 
 # RHO bid over the double: no longer forced, so a call is a free bid and a weak
 # hand passes.
 on advancer, partner-doubled, they-opened suit, not they-opened 2C, their-suit as O, our-calls-since-partner-entered 0, trailing-passes 0, level <=2, contract-suit, contested
   cover
-  ^{O}  hcp 12+   priority 30   if level <=3
-    shows a cuebid: 12+ HCP
+  ^{O}  hcp {takeout-cuebid}+   priority 30   if level <=3
+    shows a cuebid: game values
     why   Game values over their interference.
     forcing forcing
   use takeout-advances(O={O}, lo=6)
@@ -260,33 +189,20 @@ on advancer, partner-doubled, our-calls-since-partner-entered 0, at-game, contes
 
 
 # --- partner overcalled 1NT ------------------------------------------------
-# SAYC: 2C is Stayman and nothing else is conventional, so a suit is natural and
-# to play. The overcall shows 15-18.
-
-ladder nt-advance-suit(V, O, prio)
-  ^{V}  hcp <=7, {V} 5+   priority {prio}   if level <=1, {V} != {O}
-    shows five+ {V:name}; to play
-    why   Natural and weak: a five-card suit plays better than notrump on a bust.
+# SAYC: 2C is Stayman and nothing else is conventional. The overcall shows 15-18,
+# so Stayman looks for game if the overcall is maximum. The booklet gives its
+# natural advances no meaning, so they are not here.
 
 on advancer, partner-bid 1NT, their-suit as O, our-calls-since-partner-entered 0, contested
   cover
-  2C   hcp 8+, (H 4+ | S 4+)   priority 6   @stayman
-    shows 8+ HCP; a four-card major
+  2C   team-hcp-max {game}+, (H 4+ | S 4+)   priority 6   @stayman
+    shows game interest; a four-card major
     why   Stayman over the overcall, as over an opening: the one convention kept
           here.
     asking stayman
-  use nt-advance-suit(V=S, O={O}, prio=5)
-  use nt-advance-suit(V=H, O={O}, prio=4)
-  use nt-advance-suit(V=D, O={O}, prio=3)
-  3NT  hcp 10+   priority 2
-    shows 10+ HCP
-    why   Fifteen to eighteen opposite ten is game.
-  2NT  hcp 8-9   priority 2
-    shows 8-9 HCP; invitational
-    forcing invitational
   pass  priority -1   else
     shows nothing to add
-    why   Too weak to move, and no long suit to rescue into.
+    why   Partner's 1NT may already be the contract.
 
 # The overcaller answering Stayman, at the cheapest level.
 on overcaller, we-bid 1NT, asking stayman, contested
@@ -309,9 +225,6 @@ ladder three-level-advance(V, O, p)
 
 on advancer, partner-doubled, they-opened suit, not they-opened 2C, their-suit as O, our-calls-since-partner-entered 0, level >=3, below-game, contract-suit, contested
   cover
-  3NT  hcp 9+, {O} 3+   priority 10   if level 3
-    shows game values; their suit held
-    why   Partner's values and ours make game, and their suit is held.
   use three-level-advance(V=S, O={O}, p=4)
   use three-level-advance(V=H, O={O}, p=3)
   use three-level-advance(V=D, O={O}, p=2)
@@ -322,7 +235,7 @@ on advancer, partner-doubled, they-opened suit, not they-opened 2C, their-suit a
     why   At the three level a double is cooperative: without a suit to bid we
           defend, and partner's values and ours should beat it.
 
-# Partner doubled their strong 2C: lead-directing (overcalls.bid), not takeout.
+# Partner doubled their strong 2C: lead-directing (60-overcalls.bid), not takeout.
 # There is nothing to answer, and the strength is theirs.
 on advancer, partner-doubled, they-opened 2C, our-calls-since-partner-entered 0, below-game, contested
   cover
@@ -348,61 +261,3 @@ on advancer, partner-doubled, they-opened notrump, our-calls-since-partner-enter
     shows nothing to add
     why   After a notrump opening partner's double is not takeout: it is for
           penalties, or asks for a lead. Either way we pass.
-
-# --- answering partner's later takeout double ---------------------------------
-# Partner has doubled for takeout on a later round — balancing, after this hand
-# had already come in. It asks, as any takeout double does, for the longest suit
-# they have not shown, majors first when equal; or a pass, converting it, with
-# length in their suit. This hand has described itself once already, so the
-# answer is at the cheapest level: no jumps.
-#
-# They may have shown one suit or two, which changes which suits are left. The
-# guards pick the instances for the auction at hand: with two shown, each unbid
-# suit is compared with the other; with one shown, with the other two.
-ladder longest-of-two(V, W, p)
-  ^{V}  {V}>={W}   priority {p}   if {V} != {W}, not they-showed {V}, not they-showed {W}, their-suits 2
-    shows the longer of the suits they have not shown
-    why   Partner's double asked for a suit outside theirs: this is the longer.
-
-ladder longest-of-three(V, A, B, p)
-  ^{V}  {V}>={A}, {V}>={B}   priority {p}   if not they-showed {V}, not they-showed {A}, not they-showed {B}, their-suits 1
-    shows the longest of the suits they have not shown
-    why   Partner's double asked for a suit outside theirs: this is the longest.
-
-block longest-unbid
-  use longest-of-two(V=S, W=H, p=4)
-  use longest-of-two(V=S, W=D, p=4)
-  use longest-of-two(V=S, W=C, p=4)
-  use longest-of-two(V=H, W=S, p=3)
-  use longest-of-two(V=H, W=D, p=3)
-  use longest-of-two(V=H, W=C, p=3)
-  use longest-of-two(V=D, W=S, p=2)
-  use longest-of-two(V=D, W=H, p=2)
-  use longest-of-two(V=D, W=C, p=2)
-  use longest-of-two(V=C, W=S, p=1)
-  use longest-of-two(V=C, W=H, p=1)
-  use longest-of-two(V=C, W=D, p=1)
-  use longest-of-three(V=S, A=H, B=D, p=4)
-  use longest-of-three(V=S, A=H, B=C, p=4)
-  use longest-of-three(V=S, A=D, B=C, p=4)
-  use longest-of-three(V=H, A=S, B=D, p=3)
-  use longest-of-three(V=H, A=S, B=C, p=3)
-  use longest-of-three(V=H, A=D, B=C, p=3)
-  use longest-of-three(V=D, A=S, B=H, p=2)
-  use longest-of-three(V=D, A=S, B=C, p=2)
-  use longest-of-three(V=D, A=H, B=C, p=2)
-  use longest-of-three(V=C, A=S, B=H, p=1)
-  use longest-of-three(V=C, A=S, B=D, p=1)
-  use longest-of-three(V=C, A=H, B=D, p=1)
-
-on anyone, partner-doubled, forcing, competed >=1, trailing-passes 1, level <=2, contract-suit, they-own-contract, their-suit as T, contested
-  cover
-  pass  {T} 5+   priority 10
-    alias Pass (penalty)
-    shows five+ {T:name}
-    why   Converting partner's double: five of their trumps behind them, and
-          partner's values, beat the contract.
-  use longest-unbid
-  ^N   priority -1   else
-    shows no suit to bid at this level
-    why   The suit the double asks for is not biddable here: notrump.

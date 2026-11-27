@@ -16,9 +16,8 @@
 # a jump is judged against what it has to outrank. A suit they have bid is
 # theirs, never ours to overcall.
 #
-# A simple overcall is not an opening bid. The range is wider at the bottom —
-# the suit is doing the work — and narrower at the top, because a really strong
-# hand doubles first and bids the suit afterwards.
+# SAYC: overcalls show 8-16 points, at any level; a stronger hand doubles and
+# bids the suit afterwards.
 ladder overcall(V, T, B, one, two, jump)
   domain {V} 5+
   trump  {V}
@@ -30,10 +29,10 @@ ladder overcall(V, T, B, one, two, jump)
           level of bidding away from the opening side. Five cards is the floor
           because partner will raise on three.
 
-  2{V}  hcp 10-16, {V} 5+   priority {two}   if {V} < {B}, {V} != {T}, not they-showed {V}, level 1
-    shows five+ {V:name}; 10-16 HCP
-    why   Two-level overcalls need more: the penalty for being wrong is a trick
-          higher and the opponents have already shown values.
+  2{V}  hcp 8-16, {V} 5+   priority {two}   if {V} < {B}, {V} != {T}, not they-showed {V}, level 1
+    shows five+ {V:name}; 8-16 HCP
+    why   A suit below theirs has to go to the two level: the same overcall, a
+          level higher.
 
   # SAYC: a jump overcall is preemptive, the hand that would open at that level
   # — two of a higher suit a weak two, three of any suit a three-level preempt.
@@ -43,34 +42,97 @@ ladder overcall(V, T, B, one, two, jump)
     shows six {V:name}; 5-11 HCP; preemptive
     why   A jump overcall: the hand that would have opened a weak two.
 
-  3{V}  hcp 5-11, {V} 7+   priority {jump}   if {V} != {T}, not they-showed {V}, level 1
-    shows seven+ {V:name}; 5-11 HCP; preemptive
+  3{V}  hcp {preempt-min}-{preempt-max}, {V} {preempt-three-length}+   priority {jump}   if {V} != {T}, not they-showed {V}, level 1
+    shows {preempt-three-length}+ {V:name}; {preempt-min}-{preempt-max} HCP; preemptive
     why   The hand that would have opened at the three level: shape, not
           strength, taking two levels away from the opening side.
 
-  # Over a two- or three-level opening (a preempt): natural (SAYC), and sound,
-  # since the preempt has already taken the cheap levels.
-  2{V}  hcp 10-16, {V} 5+   priority {two}   if {V} > {B}, {V} != {T}, not they-showed {V}, level 2
-    shows five+ {V:name}; 10-16 HCP
+  # Over a two- or three-level opening (a preempt): natural (SAYC), the same
+  # overcall at the level the preempt leaves.
+  2{V}  hcp 8-16, {V} 5+   priority {two}   if {V} > {B}, {V} != {T}, not they-showed {V}, level 2
+    shows five+ {V:name}; 8-16 HCP
     why   A natural overcall of their preempt.
 
-  3{V}  hcp 12-16, {V} 5+   priority {two}   if {V} < {B}, {V} != {T}, not they-showed {V}, level 2
-    shows five+ {V:name}; 12-16 HCP
-    why   A natural overcall at the three level over their preempt: the extra
-          level needs extra values.
+  3{V}  hcp 8-16, {V} 5+   priority {two}   if {V} < {B}, {V} != {T}, not they-showed {V}, level 2
+    shows five+ {V:name}; 8-16 HCP
+    why   A natural overcall at the three level over their preempt.
 
-  3{V}  hcp 12-16, {V} 5+   priority {two}   if {V} > {B}, {V} != {T}, not they-showed {V}, level 3
-    shows five+ {V:name}; 12-16 HCP
+  3{V}  hcp 8-16, {V} 5+   priority {two}   if {V} > {B}, {V} != {T}, not they-showed {V}, level 3
+    shows five+ {V:name}; 8-16 HCP
     why   A natural overcall of their three-level preempt.
 
-  4{V}  hcp 13-16, {V} 6+   priority {two}   if {V} > {B}, {V} != {T}, not they-showed {V}, level 4
-    shows six+ {V:name}; 13-16 HCP
-    why   A natural overcall of their four-level preempt: a long suit and
-          sound values.
+  4{V}  hcp 8-16, {V} 5+   priority {two}   if {V} > {B}, {V} != {T}, not they-showed {V}, level 4
+    shows five+ {V:name}; 8-16 HCP
+    why   A natural overcall of their four-level preempt.
+
+
+# SAYC: a double is for takeout over an opening up to 4D, for penalty over an
+# opening game bid (4H and up). A hand too strong to overcall (16) doubles and
+# bids its suit afterwards, whatever its shape. The booklet gives no other
+# strength for either double: those are tuning values (02-tuning.bid). Three
+# rules, one call: the guards cannot hold together.
+block takeout-doubles(T, R)
+  X   hcp {takeout-double}+, {T} <=2, {R} <=2 | hcp 17+   priority 20   if level <=3
+    alias X (takeout double)
+    shows shortness in their suits and length in the others, or a hand too strong to overcall
+    why   The standard way in without a five-card suit of one's own: it asks
+          partner to pick a suit rather than naming one. Shortness in their suit
+          is what makes it safe — partner's long suits are where our tricks are.
+          With more than an overcall shows, double first and bid the suit next.
+    forcing forcing
+  X   hcp {takeout-double}+, {T} <=2, {R} <=2 | hcp 17+   priority 20   if level 4, {T} < H
+    alias X (takeout double)
+    shows shortness in their suits, or a hand too strong to overcall
+    why   Over an opening below game the double is still for takeout.
+    forcing forcing
+  X   hcp {penalty-double-game}+, {T} 2+   priority 20   if level >=4, {T} > D
+    alias X (penalty)
+    shows defensive values against their game
+    why   Over an opening game bid the double is for penalties.
+
+# Two-suited calls, when they have shown one suit. A cuebid of their suit is
+# Michaels; a jump to 2NT is the unusual notrump. Both are 5-5 and force
+# partner to choose. The booklet gives Michaels a strength and the unusual
+# notrump none. Over two suits, a hand with the other two doubles.
+block two-suiters(T)
+  ^{T}  hcp 8+, H 5+, S 5+   priority 30   if {T} < H, level <=2, their-suits 1
+    shows Michaels: five+ hearts and five+ spades; 8+ HCP
+    why   Both majors at once over their minor: partner picks, at the cheapest
+          level.
+    forcing forcing
+    asking michaels-majors
+  ^{T}  hcp 10+, S 5+, (C 5+ | D 5+)   priority 30   if {T} == H, level <=2, their-suits 1
+    shows Michaels: five+ spades and a five-card minor; 10+ HCP
+    why   The other major and an unnamed minor. Partner bids spades with a fit,
+          or 2NT to ask which minor.
+    forcing forcing
+    asking michaels-major-minor
+  ^{T}  hcp 10+, H 5+, (C 5+ | D 5+)   priority 30   if {T} == S, level <=2, their-suits 1
+    shows Michaels: five+ hearts and a five-card minor; 10+ HCP
+    why   As over hearts: the other major and an unnamed minor.
+    forcing forcing
+    asking michaels-major-minor
+  2NT  D 5+, H 5+   priority 31   if {T} == C, level <=1, their-suits 1
+    shows the unusual notrump: five+ diamonds and five+ hearts
+    why   A jump to 2NT is not natural over a one-level opening: it shows the two
+          lowest unbid suits.
+    forcing forcing
+    asking unusual-nt
+    sets unusual-nt
+  2NT  C 5+, H 5+   priority 31   if {T} == D, level <=1, their-suits 1
+    shows the unusual notrump: five+ clubs and five+ hearts
+    forcing forcing
+    asking unusual-nt
+    sets unusual-nt
+  2NT  C 5+, D 5+   priority 31   if {T} > D, level <=1, their-suits 1
+    shows the unusual notrump: five+ clubs and five+ diamonds
+    forcing forcing
+    asking unusual-nt
+    sets unusual-nt
 
 # `our-calls-since-opening 0`: these rules are for the first chance to act over
-# the opening. Later turns are a different question, answered at the end of this
-# file. (Not `our-first-turn`: a dealer who passed before the opening still gets
+# the opening. Later turns are a different question, which the booklet does not
+# answer. (Not `our-first-turn`: a dealer who passed before the opening still gets
 # that first chance, with a hand limited by the pass.)
 # The first chance to come in over a suit opening, as one block: the direct seat
 # and the pass-out seat use it alike. In SAYC a reopening call means what the
@@ -80,25 +142,7 @@ ladder overcall(V, T, B, one, two, jump)
 # last suit they have shown (responder's, or the opening's again after a raise or
 # 1NT), and `B` the standing bid's strain.
 block come-in-over(T, R, B, ntlo, nthi)
-  # SAYC: a double is for takeout over an opening up to 4D, for penalty over an
-  # opening game bid (4H and up). Three rules, one call: the guards cannot hold
-  # together.
-  X   hcp 12+, {T} <=2, {R} <=2   priority 20   if level <=3
-    alias X (takeout double)
-    shows 12+ HCP; shortness in their suits; length in the others
-    why   The standard way in without a five-card suit of one's own: it asks
-          partner to pick a suit rather than naming one. Shortness in their suit
-          is what makes it safe — partner's long suits are where our tricks are.
-    forcing forcing
-  X   hcp 12+, {T} <=2, {R} <=2   priority 20   if level 4, {T} < H
-    alias X (takeout double)
-    shows 12+ HCP; shortness in their suits
-    why   Over an opening below game the double is still for takeout.
-    forcing forcing
-  X   hcp 15+, {T} 2+   priority 20   if level >=4, {T} > D
-    alias X (penalty)
-    shows defensive values against their game
-    why   Over an opening game bid the double is for penalties.
+  use takeout-doubles(T={T}, R={R})
 
   1NT  hcp {ntlo}-{nthi}, balanced, {T} 2+, {R} 2+   priority 40
     shows {ntlo}-{nthi} HCP; balanced; their suits held
@@ -121,43 +165,7 @@ block come-in-over(T, R, B, ntlo, nthi)
   use overcall(D, {T}, {B}, one=26, two=22, jump=12)
   use overcall(C, {T}, {B}, one=25, two=21, jump=11)
 
-  # Two-suited calls, when they have shown one suit. A cuebid of their suit is
-  # Michaels; a jump to 2NT is the unusual notrump. Both are 5-5 and force
-  # partner to choose. Over two suits, a hand with the other two doubles.
-  ^{T}  hcp 8+, H 5+, S 5+   priority 30   if {T} < H, level <=2, their-suits 1
-    shows Michaels: five+ hearts and five+ spades; 8+ HCP
-    why   Both majors at once over their minor: partner picks, at the cheapest
-          level.
-    forcing forcing
-    asking michaels-majors
-  ^{T}  hcp 10+, S 5+, (C 5+ | D 5+)   priority 30   if {T} == H, level <=2, their-suits 1
-    shows Michaels: five+ spades and a five-card minor; 10+ HCP
-    why   The other major and an unnamed minor. Partner bids spades with a fit,
-          or 2NT to ask which minor.
-    forcing forcing
-    asking michaels-major-minor
-  ^{T}  hcp 10+, H 5+, (C 5+ | D 5+)   priority 30   if {T} == S, level <=2, their-suits 1
-    shows Michaels: five+ hearts and a five-card minor; 10+ HCP
-    why   As over hearts: the other major and an unnamed minor.
-    forcing forcing
-    asking michaels-major-minor
-  2NT  hcp 6+, D 5+, H 5+   priority 31   if {T} == C, level <=1, their-suits 1
-    shows the unusual notrump: five+ diamonds and five+ hearts
-    why   A jump to 2NT is not natural over a one-level opening: it shows the two
-          lowest unbid suits.
-    forcing forcing
-    asking unusual-nt
-    sets unusual-nt
-  2NT  hcp 6+, C 5+, H 5+   priority 31   if {T} == D, level <=1, their-suits 1
-    shows the unusual notrump: five+ clubs and five+ hearts
-    forcing forcing
-    asking unusual-nt
-    sets unusual-nt
-  2NT  hcp 6+, C 5+, D 5+   priority 31   if {T} > D, level <=1, their-suits 1
-    shows the unusual notrump: five+ clubs and five+ diamonds
-    forcing forcing
-    asking unusual-nt
-    sets unusual-nt
+  use two-suiters(T={T})
 
   pass   priority -1   else
     shows no call worth making over the opening
@@ -180,13 +188,14 @@ on overcaller, they-opened suit as T, not they-opened 2C, our-calls-since-openin
 # the one double in the system that means "I think they are going down".
 
 # Over a strong, artificial 2C. The opening says nothing about clubs, so there
-# is no suit to double for takeout. A natural overcall needs a six-card suit, the
-# room being the opponents'. A double is lead-directing: good clubs, and a club
-# lead wanted. The booklet defines no defence here, but it does say how the 2C
-# side answers a double, and this is the common meaning that answer expects.
+# is no suit to double for takeout. An overcall is the booklet's overcall, 8-16
+# with five, in any suit but clubs, which the double shows. A double is lead-directing: good clubs, and a club lead wanted. The
+# booklet defines no defence here, but it does say how the 2C side answers a
+# double, and this is the common meaning that answer expects; its strength is a
+# tuning value (02-tuning.bid).
 ladder over-strong-2c(V, p)
-  ^{V}  hcp 8+, {V} 6+   priority {p}
-    shows six+ {V:name}; 8+ HCP
+  ^{V}  hcp 8-16, {V} 5+   priority {p}   if {V} != C
+    shows five+ {V:name}; 8-16 HCP
     why   Natural. Their 2C promises the balance of the cards, so only a long
           suit is worth naming — for the lead, or a later sacrifice.
 
@@ -196,9 +205,9 @@ on overcaller, they-opened 2C, our-calls-since-opening 0, contested
   use over-strong-2c(V=H, p=3)
   use over-strong-2c(V=D, p=2)
   use over-strong-2c(V=C, p=1)
-  X  C 5+, hcp 8+
+  X  C 5+, hcp {lead-double}+
     alias X (lead-directing)
-    shows five+ clubs; 8+ HCP; a club lead wanted
+    shows five+ clubs; a club lead wanted
     why   Their 2C says nothing about clubs, so the double is free to: it asks
           partner to lead one. With six, the natural 3C says the same and more.
   pass  priority -1   else
@@ -208,9 +217,9 @@ on overcaller, they-opened 2C, our-calls-since-opening 0, contested
 on overcaller, they-opened notrump, our-calls-since-opening 0, not they-asking, contested
   cover
 
-  X   hcp 15+   priority 20
+  X   hcp {penalty-double-notrump}+   priority 20
     alias X (penalty)
-    shows 15+ HCP
+    shows the values to beat it
     why   Nothing to take out — they have shown a balanced hand and no suit. With
           as much as they have, the double says we expect to beat it, and partner
           is expected to pass unless very distributional.
@@ -237,9 +246,9 @@ on overcaller, they-opened notrump, our-calls-since-opening 0, they-asking as A,
   use nt-overcall(D, one=26, two=22)
   use nt-overcall(C, one=25, two=21)
 
-  X   {A} 5+, hcp 8+   priority 20
+  X   {A} 5+, hcp {lead-double}+   priority 20
     alias X (lead-directing)
-    shows five+ {A:name}; 8+ HCP; a {A:name} lead wanted
+    shows five+ {A:name}; a {A:name} lead wanted
     why   Their bid asks partner a question and says nothing about {A:name}, so
           the double is free to: it asks partner to lead one.
 
@@ -247,18 +256,16 @@ on overcaller, they-opened notrump, our-calls-since-opening 0, they-asking as A,
     shows nothing to say over their notrump auction
     why   They have the strength and are still finding their contract.
 
-# Overcalling a notrump opening needs a better suit than overcalling a suit bid:
-# the opponents are balanced, so our side's tricks have to come from length rather
-# than from a fit the shape has handed us.
+# Overcalling a notrump opening: the booklet's overcall, 8-16 with five.
 ladder nt-overcall(V, one, two)
   domain {V} 5+
   trump  {V}
-  1{V}  hcp 10-16, {V} 5+   priority {one}
-    shows five+ {V:name}; 10-16 HCP
+  1{V}  hcp 8-16, {V} 5+   priority {one}
+    shows five+ {V:name}; 8-16 HCP
     why   Still available if they opened at the one level and our suit outranks
           notrump's place on the ladder.
-  2{V}  hcp 10-16, {V} 6+   priority {two}
-    shows six+ {V:name}; 10-16 HCP
+  2{V}  hcp 8-16, {V} 5+   priority {two}
+    shows five+ {V:name}; 8-16 HCP
     why   At the two level over a strong notrump, six cards is the floor. Five
           would be bidding into the teeth of a hand that knows it has the balance
           of points.
@@ -267,10 +274,10 @@ ladder nt-overcall(V, one, two)
 # A defender who has already acted over the opening — passed, overcalled or
 # doubled — whose partner has not forced, while the opponents' auction is still
 # live: passing does not end it. SAYC's answer is pass. A hand with the values to
-# come in did so at its first chance; coming in later is balancing, which happens
-# in the pass-out seat (below, not yet written); and lead-directing doubles of
+# come in did so at its first chance; coming in later is balancing, which the booklet
+# does not describe; and lead-directing doubles of
 # artificial bids are not part of SAYC. A defender with a fit for partner is not
-# here: "Competing for the part-score" (competing-over-our-opening.bid) answers that.
+# here: "Competing for the part-score" (62-competing-over-our-opening.bid) answers that.
 #
 # `fallback`: a general principle, so anything specific — the defenders' own
 # game, competing with a fit — outranks it.
@@ -283,76 +290,24 @@ on overcaller, our-calls-since-opening >=1, not-forcing, undoubled
           had nothing to come in with. The opening side is still describing its
           hands; there is no call here for a hand that stayed out.
 
-# --- balancing on a later round -----------------------------------------------
-# The pass-out seat once their auction has stopped low (1H P 2H P P ?): passing ends
-# it. A defender may balance — lighter than in the direct seat, since partner is
-# marked with values — while their contract is at the two level or lower. That
-# bound is the stopping logic: one balance, then they decide once, and above the
-# two level this does not apply again. The first chance to come in is the
-# reopening rule above; this is every later one.
-#
-# Only for a seat that has not competed (`competed 0`): balancing is the one way
-# a silent hand comes in, and a hand that has already doubled or bid made its
-# decision then. And only against a suit: a takeout double needs a suit to be
-# short in, and a notrump part-score is not stopped in a fit.
-
-ladder balance-suit(V, O, prio)
-  ^{V}  hcp 7+, {V} 5+   priority {prio}   if {V} > {O}, not they-showed {V}, level <=2
-    shows five+ {V:name}; balancing
-    why   They have stopped low with a fit; a five-card suit competes for the
-          part-score at the same level.
-  ^{V}  hcp 9+, {V} 6+   priority {prio}   if {V} < {O}, not they-showed {V}, level <=2
-    shows six+ {V:name}; balancing a level higher
-    why   A suit below theirs has to go up a level, which takes a sixth card and
-          a little more.
-
-on anyone, they-opened suit, their-suit as O, our-calls-since-opening >=1, competed 0, trailing-passes 2, level <=2, contract-suit, they-own-contract, undoubled, contested
-  cover
-  X  hcp 8+, {O} <=2   priority 6
-    alias X (balancing)
-    shows 8+ HCP; short in {O:name}
-    why   A takeout double in the pass-out seat: partner is marked with values,
-          so it can be lighter than in the direct seat.
-    forcing forcing
-  use balance-suit(V=S, O={O}, prio=5)
-  use balance-suit(V=H, O={O}, prio=4)
-  use balance-suit(V=D, O={O}, prio=3)
-  use balance-suit(V=C, O={O}, prio=2)
-  pass  priority -1   else
-    shows nothing to balance with
-    why   No shortness to double with and no suit to bid: let them play it.
-
 # --- advancing a two-suited overcall ---------------------------------------
 # Partner has shown two suits and asked us to choose. Pick the one we hold more
-# of; jump with values, bid game with a fit and game values.
+# of. The booklet gives no strength for advancing, so a jump or a game is not
+# here.
 
-ladder pick-suit(V, W, p, jp)
-  ^^{V}  hcp 10-12, {V} 4+, {V}>={W}   priority {jp}   agree {V}   if level <=2
-    shows a choice of {V:name}; 10-12 HCP
-    why   A fit for one of partner's suits and invitational values.
-    forcing invitational
+ladder pick-suit(V, W, p)
   ^{V}  {V}>={W}   priority {p}   agree {V}
     shows a preference for {V:name}
     why   The cheapest choice between partner's suits: the one we hold more of.
 
 on advancer, asking michaels-majors, partner-bid suit as T, their-suit as O, our-calls-since-partner-entered 0, partner-calls >=1, contested
   cover
-  4S  hcp 13+, S 3+, S>=H   priority 9   agree S   if level <=2
-    shows game values; spades
-  4H  hcp 13+, H 3+, H>S   priority 9   agree H   if level <=2
-    shows game values; hearts
-  use pick-suit(V=H, W=S, p=2, jp=6)
-  use pick-suit(V=S, W=H, p=1, jp=5)
+  use pick-suit(V=H, W=S, p=2)
+  use pick-suit(V=S, W=H, p=1)
 
 on advancer, asking michaels-major-minor, their-suit as O, other-major as X, our-calls-since-partner-entered 0, partner-calls >=1, contested
   cover
   trump {X}
-  4{X}  hcp 13+, {X} 3+   priority 9   agree {X}   if level <=2
-    shows game values with {X:name}
-    why   Partner's major and game values: bid it.
-  ^^{X}  hcp 10-12, {X} 3+   priority 6   agree {X}   if level <=2, {X} > {O}
-    shows three+ {X:name}; invitational
-    forcing invitational
   ^{X}  {X} 3+   priority 5   agree {X}
     shows three+ {X:name}
     why   A fit for the major partner named: the cheapest bid in it.
@@ -370,44 +325,18 @@ on overcaller, asking which-minor, contested
 
 # The unusual notrump: the two lowest unbid suits, which depend on what they
 # opened. `X` is their suit; the guard picks the instances for this auction.
-ladder unusual-pick(V, W, X, O, p, jp)
-  ^^{V}  hcp 10-12, {V} 4+, {V}>={W}   priority {jp}   agree {V}   if {O} == {X}, level <=2
-    shows a choice of {V:name}; 10-12 HCP
-    forcing invitational
+ladder unusual-pick(V, W, X, O, p)
   ^{V}  {V}>={W}   priority {p}   agree {V}   if {O} == {X}
     shows a preference for {V:name}
     why   The cheapest choice between partner's two suits.
 
 on advancer, asking unusual-nt, their-suit as O, our-calls-since-partner-entered 0, contested
   cover
-  use unusual-pick(V=H, W=D, X=C, O={O}, p=2, jp=6)
-  use unusual-pick(V=D, W=H, X=C, O={O}, p=1, jp=5)
-  use unusual-pick(V=H, W=C, X=D, O={O}, p=2, jp=6)
-  use unusual-pick(V=C, W=H, X=D, O={O}, p=1, jp=5)
-  use unusual-pick(V=D, W=C, X=H, O={O}, p=2, jp=6)
-  use unusual-pick(V=C, W=D, X=H, O={O}, p=1, jp=5)
-  use unusual-pick(V=D, W=C, X=S, O={O}, p=2, jp=6)
-  use unusual-pick(V=C, W=D, X=S, O={O}, p=1, jp=5)
-
-# They bid over partner's unusual notrump: we are no longer forced. Bid the
-# better of partner's two suits with four of it — unless their bid took that
-# suit (a cuebid) — or pass.
-ladder unusual-free(V, W, X, O, p)
-  ^{V}  {V} 4+, {V}>={W}   priority {p}   agree {V}   if {O} == {X}, not they-showed {V}, level <=3
-    shows four+ {V:name}
-    why   A fit for one of partner's suits, bid freely over their interference.
-
-on advancer, flag unusual-nt, partner-bid notrump, they-opened suit as O, our-calls-since-partner-entered 0, they-own-contract, contested
-  cover
-  use unusual-free(V=H, W=D, X=C, O={O}, p=2)
-  use unusual-free(V=D, W=H, X=C, O={O}, p=1)
-  use unusual-free(V=H, W=C, X=D, O={O}, p=2)
-  use unusual-free(V=C, W=H, X=D, O={O}, p=1)
-  use unusual-free(V=D, W=C, X=H, O={O}, p=2)
-  use unusual-free(V=C, W=D, X=H, O={O}, p=1)
-  use unusual-free(V=D, W=C, X=S, O={O}, p=2)
-  use unusual-free(V=C, W=D, X=S, O={O}, p=1)
-  pass  priority -1   else
-    shows no fit worth bidding over their interference
-    why   Their bid released us from choosing; without four of either suit,
-          pass and let partner act again.
+  use unusual-pick(V=H, W=D, X=C, O={O}, p=2)
+  use unusual-pick(V=D, W=H, X=C, O={O}, p=1)
+  use unusual-pick(V=H, W=C, X=D, O={O}, p=2)
+  use unusual-pick(V=C, W=H, X=D, O={O}, p=1)
+  use unusual-pick(V=D, W=C, X=H, O={O}, p=2)
+  use unusual-pick(V=C, W=D, X=H, O={O}, p=1)
+  use unusual-pick(V=D, W=C, X=S, O={O}, p=2)
+  use unusual-pick(V=C, W=D, X=S, O={O}, p=1)

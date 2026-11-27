@@ -6,13 +6,16 @@
 # precise question.
 
 # Game, invite or stop opposite a limit bid — and answering an invitation — is
-# the general chapter in placing-the-contract.bid, at every seat.
+# the general chapter in 30-placing-the-contract.bid, at every seat.
 
 # The responses to 1NT, as one block. SAYC: if they double 1NT, all the
 # conventional responses stay on; if they bid, they are off (a different set).
+# Strength is read from opener's 15-17 and the booklet's words: game possible
+# (an invitation, Stayman), game certain (3NT), slam possible (slam interest,
+# 4NT) or slam certain (Gerber), with the totals of 01-point-counts.bid.
 block nt1-responses
 
-  2C   hcp 8+, (H 4+ | S 4+)   priority 3   @stayman
+  2C   team-hcp-max {game}+, (H 4+ | S 4+)   priority 3   @stayman
     shows 8+ HCP; at least one four-card major
     why   Stayman asks for a four-card major. It is artificial — clubs have
           nothing to do with it. Worth asking only with the values for game or
@@ -41,59 +44,63 @@ block nt1-responses
 
   # Six-card suits: a minor to sign off (2S relays to 3C), or to invite 3NT; a
   # major with slam interest (without it, transfer).
-  2S   hcp <=7, (C 6+ | D 6+), H<=4, S<=4   priority 5   @minor-relay
+  2S   team-hcp-max <{game}, (C 6+ | D 6+), H<=4, S<=4   priority 5   @minor-relay
     shows a weak hand; six+ in a minor
     why   2S makes opener bid 3C. Responder passes with clubs, or bids 3D with
           diamonds — a way to play three of a long minor on a bust.
     asking minor-relay
     sets minor-relay
-  3C   hcp 8-9, C 6+, H<=4, S<=4   priority 5
+  3C   team-hcp-max {game}+, team-hcp <{game}, C 6+, H<=4, S<=4   priority 5
     shows six+ clubs; invitational to 3NT
     why   The long clubs are the tricks; opener bids 3NT with a fitting maximum.
     forcing invitational
-  3D   hcp 8-9, D 6+, C<=5, H<=4, S<=4   priority 5
+  3D   team-hcp-max {game}+, team-hcp <{game}, D 6+, C<=5, H<=4, S<=4   priority 5
     shows six+ diamonds; invitational to 3NT
     why   As 3C, in diamonds.
     forcing invitational
-  3H   hcp 15+, H 6+, H>=S   priority 6
-    shows six+ hearts; slam interest
-    why   With slam interest and a long major, bid it directly: a transfer
-          would show the suit without the strength.
-    forcing game-forcing
-  3S   hcp 15+, S 6+, S>H   priority 6
-    shows six+ spades; slam interest
-    why   As 3H, in spades.
-    forcing game-forcing
-  3NT  hcp 10-15   priority 2
+  use nt1-slam-majors
+  3NT  team-hcp {game}+, team-hcp-max <{small-slam}   priority 2
     shows 10-15 HCP
     denies a five-card major; a four-card major worth checking
     why   Opener has 15-17, so 10 opposite is enough for game and 15 is not
           enough for slam. With no major to find, bid the game and stop.
 
-  2NT  hcp 8-9   priority 2
+  2NT  team-hcp-max {game}+, team-hcp <{game}   priority 2
     shows 8-9 HCP
     denies a four-card major
     why   The invitation. Opener passes with 15 and bids 3NT with 17; with 16
           it is a judgement call on where the points are.
     forcing invitational
 
-  4NT  hcp 16-17   priority 2
+  4NT  team-hcp-max {small-slam}+, team-hcp <{small-slam}   priority 2
     shows 16-17 HCP; a quantitative slam invitation
     why   Not Blackwood — there is no agreed suit. It asks opener to bid 6NT
           with the top of the range.
     forcing invitational
 
-  4C   hcp 18+   priority 2   @gerber
+  4C   team-hcp {small-slam}+   priority 2   @gerber
     shows slam values; asks for aces
     why   Gerber: 18 opposite 15-17 is slam values, so the only question left
           is whether two aces are missing.
     asking gerber
 
-  pass hcp <=7   priority -1
+  pass team-hcp-max <{game}   priority -1
     else
     shows fewer than eight HCP with no major to look for
     why   1NT is not forcing. With a flat weak hand there is nowhere better to
           be, and bidding only tells the defence where the cards are.
+
+# Six of a major and slam interest: slam possible if opener is maximum.
+block nt1-slam-majors
+  3H   team-hcp-max {small-slam}+, H 6+, H>=S   priority 6
+    shows six+ hearts; slam interest
+    why   With slam interest and a long major, bid it directly: a transfer
+          would show the suit without the strength.
+    forcing game-forcing
+  3S   team-hcp-max {small-slam}+, S 6+, S>H   priority 6
+    shows six+ spades; slam interest
+    why   As 3H, in spades.
+    forcing game-forcing
 
 on responder, partner-opened 1NT, our-first-turn, uncontested
   cover
@@ -384,3 +391,54 @@ on opener, our-calls 1, we-opened 1NT, flag transfer-s, they-overcalled as T, co
     shows only two spades
     why   No fit to promise; responder can bid spades again.
 
+
+# --- responder after opener answers Stayman ----------------------------------
+# SAYC: Stayman is non-forcing, so responder may pass the answer, and three of a
+# minor shows slam interest with five or more of it: slam is there if opener is
+# maximum. `partial`: for the other hands responder places the contract.
+on responder, our-calls 1, partner-opened 1NT, flag stayman, no-intervening-bid
+  partial
+  3C  C 5+, C>=D, team-hcp-max {small-slam}+   priority 2
+    shows five+ clubs; slam interest
+    why   After Stayman, three of a minor is not a sign-off: it shows a long
+          minor and asks opener to look at slam.
+    forcing game-forcing
+  3D  D 5+, D>C, team-hcp-max {small-slam}+   priority 2
+    shows five+ diamonds; slam interest
+    why   After Stayman, three of a minor is not a sign-off: it shows a long
+          minor and asks opener to look at slam.
+    forcing game-forcing
+  pass  priority -1   else
+    shows content with opener's answer
+    why   Stayman is non-forcing: two of a suit can be the contract.
+
+# --- opener after an accepted transfer and responder's 2NT ---------------------
+# SAYC: over 2NT opener passes or bids three of the major with a minimum, and
+# bids 3NT or four of the major with a maximum. A maximum accepts: game certain
+# opposite the invitation. The major with three of it, notrump with two.
+ladder transfer-2nt-answer(M)
+  4{M}  team-hcp {game}+, {M} 3+   priority 1   agree {M}
+    shows a maximum; three+ {M:name}
+    why   Partner invited with five of the major; three of it and the top of
+          the range make the major game.
+  3NT   team-hcp {game}+, {M} 2   priority 1
+    shows a maximum; two {M:name}
+    why   The top of the range and no fit: game in notrump.
+  3{M}  team-hcp <{game}, {M} 3+   priority 1   agree {M}
+    shows a minimum; three+ {M:name}
+    why   A fit but a minimum: decline the invitation in the major.
+  pass  team-hcp <{game}, {M} 2   priority 1
+    shows a minimum; two {M:name}
+    why   No fit and a minimum: 2NT is high enough.
+
+on opener, our-calls 2, we-opened 1NT, flag transfer-h, partner-bid 2NT, no-intervening-bid
+  use transfer-2nt-answer(M=H)
+
+on opener, our-calls 2, we-opened 1NT, flag transfer-s, partner-bid 2NT, no-intervening-bid
+  use transfer-2nt-answer(M=S)
+
+# --- opener after the minor relay and responder's 3D -----------------------------
+on opener, our-calls 2, we-opened 1NT, flag minor-relay, no-intervening-bid
+  pass  any
+    shows acceptance of the diamond bust
+    why   SAYC: three diamonds after the relay is to play; notrump opener passes.

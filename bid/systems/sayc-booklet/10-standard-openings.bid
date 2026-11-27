@@ -39,14 +39,14 @@ block openings
 
   # --- one of a major: five-card majors, higher first when 5-5 ------------
   1S  suit-strength, S 5+, S>=H
-    shows 13-21 HCP (or 11-12 passing the Rule of 20); five+ spades
+    shows an opening hand; five+ spades
     denies a longer heart suit
     why   Five-card majors: 1S guarantees five. With both majors five long,
           open the higher and rebid the other, which lets partner raise
           either one without guessing.
 
   1H  suit-strength, H 5+, H>S
-    shows 13-21 HCP (or 11-12 passing the Rule of 20); five+ hearts
+    shows an opening hand; five+ hearts
     denies five+ spades
     why   Five-card majors. Hearts are opened when longer than spades; with
           5-5 the spade opening is preferred, so 1H promises the shorter
@@ -54,14 +54,14 @@ block openings
 
   # --- one of a minor: longer minor, 1C on 3-3 ---------------------------
   1D  suit-strength, H<=4, S<=4, (D 4+, D>=C | D 3, C<=2)
-    shows 13-21 HCP (or 11-12 passing the Rule of 20); three+ diamonds
+    shows an opening hand; three+ diamonds
     denies a five-card major
     why   No five-card major, and diamonds are the longer minor. With four-four
           in the minors open 1D, keeping 1C free to mean the three-card
           holding.
 
   1C  suit-strength, H<=4, S<=4, (C 4+, C>D | C 3, D<=3)
-    shows 13-21 HCP (or 11-12 passing the Rule of 20); three+ clubs
+    shows an opening hand; three+ clubs
     denies a five-card major
     why   No five-card major, and clubs are the longer minor — or the minors
           are three-three, where 1C is standard: opening lower leaves partner
@@ -71,7 +71,7 @@ block openings
   # A weak two is shape, not strength: six cards and not enough to open at the
   # one level. Its priority puts it ahead of pass without having to negate the
   # pass rule.
-  # Higher suit first, and seven cards ahead of six: see preempts.bid.
+  # Higher suit first, and seven cards ahead of six: see 11-preempts.bid.
   use four-level(S, prio=12)
   use four-level(H, prio=11)
   use four-level(D, prio=10)
@@ -85,16 +85,14 @@ block openings
   use weak-two(D, prio=2)
 
   # --- pass ---------------------------------------------------------------
-  pass  hcp <=10 | hcp 11-12, r20 <=19   priority -1
+  pass  cannot-open   priority -1
     else
     shows no opening bid
-    why   Fewer than 13 HCP and no shape to preempt. The 11-12 band passes only
-          when the Rule of 20 fails — that is, when the hand is flat enough
-          that the extra length does not compensate for the missing points.
+    why   Not the strength to open and no shape to preempt.
 
 # The root: whoever opens. Opening does not depend on how many players passed
 # before, so a pass here ends the tree — the next seat is at this same root.
 # (SAYC opens a shade lighter in third and fourth seat; these rules are the same
-# in every seat, which only shows in the 11-12 Rule of 20 band.)
+# in every seat.)
 open
   use openings

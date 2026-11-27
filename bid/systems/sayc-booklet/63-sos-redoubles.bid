@@ -33,9 +33,9 @@ on anyone, partner-contract, partner-bid suit as P, they-doubled, not partner-ra
 on anyone, partner-contract, partner-bid suit as P, they-doubled, level >=4, contested
   fallback
   trump {P}
-  # The booklet gives no strength for the redouble to play; 29 support points
-  # between the hands is ours.
-  XX  team-sp 29+   priority 1
+  # The booklet gives no strength for the redouble to play: the value is a
+  # tuning one (02-tuning.bid).
+  XX  team-sp {redouble-to-play}+   priority 1
     alias XX (to play)
     shows the values to make it
     why   A redouble at the four level or higher is to play. With clearly
@@ -62,9 +62,6 @@ ladder sos-answer(V, A, B, X, W, p)
 
 on anyone, asking sos, we-bid suit as W
   cover
-  pass  {W} 6+   priority 9
-    shows a long suit; content to play it redoubled
-    why   Six or more of the doubled suit: this is still the best contract.
   use sos-answer(V=H, A=D, B=C, X=S, W={W}, p=3)
   use sos-answer(V=D, A=H, B=C, X=S, W={W}, p=2)
   use sos-answer(V=C, A=H, B=D, X=S, W={W}, p=1)

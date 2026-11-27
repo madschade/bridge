@@ -37,7 +37,7 @@ block compete-in-partners-suit(P)
   5{P}  team {P} 11+   priority 9   agree {P}   if level <=3
     shows eleven+ {P:name} between us
     why   Eleven trumps: the five level.
-  4{P}  team {P} 10+ | team {P} 8+, team-sp 25+   priority 8   agree {P}   if {P} > D, level <=3
+  4{P}  team {P} 10+ | team {P} 8+, team-sp {game}+   priority 8   agree {P}   if {P} > D, level <=3
     shows ten+ {P:name} between us, or a fit and game values
     why   Ten trumps is the four level; with game values and a major fit, bid
           the game.
@@ -281,7 +281,7 @@ on anyone, fit as F, game-forcing, they-own-contract, undoubled, contested
   fallback
   cover
   trump {F}
-  4NT  team-sp 33+   priority 4   if level <=4   @blackwood
+  4NT  team-sp {small-slam}+   priority 4   if level <=4   @blackwood
     shows slam values; asks for aces
     why   Game is certain and slam is there unless two aces are missing.
     forcing forcing
@@ -303,12 +303,12 @@ on anyone, fit as F, their-suit as T, game-forcing, they-own-contract, undoubled
     shows no bid left
     why   They are in a grand slam over our forcing auction; with nowhere to
           bid, double.
-  4NT  team-sp 33+   priority 4   if level <=4   @blackwood
+  4NT  team-sp {small-slam}+   priority 4   if level <=4   @blackwood
     shows slam values; asks for aces
     why   Game is certain and slam is there unless two aces are missing.
     forcing forcing
     asking blackwood
-  X  {T} 4+, team-sp <=32   priority 3   if level <=6
+  X  {T} 4+, team-sp <{small-slam}   priority 3   if level <=6
     alias X (penalty)
     shows length in {T:name}
     why   Their suit sits badly for them: defending doubled beats our game.
@@ -327,10 +327,10 @@ on anyone, partner-bid suit as P, they-own-contract, they-forcing, partner-bid-s
   fallback
   cover
   trump {P}
-  4{P}  team {P} 8+, team-sp 25+   priority 3   agree {P}   if {P} > D, not they-showed {P}
+  4{P}  team {P} 8+, team-sp {game}+   priority 3   agree {P}   if {P} > D, not they-showed {P}
     shows a fit and game values
     why   Partner's major and ours make eight trumps and game: bid it now.
-  5{P}  team {P} 8+, team-sp 29+   priority 3   agree {P}   if {P} < H, not they-showed {P}, level <=4
+  5{P}  team {P} 8+, team-sp {minor-game}+   priority 3   agree {P}   if {P} < H, not they-showed {P}, level <=4
     shows a fit and values for eleven tricks
     why   A minor fit and twenty-nine between the hands.
   pass  priority -1   else
@@ -342,7 +342,7 @@ on anyone, partner-bid suit as P, they-own-contract, they-forcing, partner-bid-s
 on anyone, partner-bid notrump, they-own-contract, they-forcing, partner-bid-since-my-call, not-forcing, undoubled, contested
   fallback
   cover
-  3NT  team-hcp 25+   priority 3   if level <=2
+  3NT  team-hcp {game}+   priority 3   if level <=2
     shows game values
     why   Partner's notrump and ours make game: bid it now.
   pass  priority -1   else
@@ -410,19 +410,19 @@ on advancer, partner-bid suit as P, our-calls 0, they-own-contract, they-forcing
 # a fresh decision of its own): game when it is certain, counted from partner's
 # minimum, or pass. Partner chose the strain and the level. As with a fit (below),
 # this is the wide-range case; where partner's range is narrow, or partner
-# invited, the placing chapter (placing-the-contract.bid) answers instead.
+# invited, the placing chapter (30-placing-the-contract.bid) answers instead.
 
 on anyone, no-fit, partner-contract, partner-bid suit as P, unforced, undoubled, partner-range >=8, contested
   fallback
   cover
   trump {P}
-  4{P}  team {P} 8+, team-sp 25+   priority 3   agree {P}   if {P} > D, level <=3
+  4{P}  team {P} 8+, team-sp {game}+   priority 3   agree {P}   if {P} > D, level <=3
     shows a fit; game values
     why   A fit for partner's major and game between the hands: bid it.
-  5{P}  team {P} 8+, team-sp 29+   priority 3   agree {P}   if {P} < H, level <=4
+  5{P}  team {P} 8+, team-sp {minor-game}+   priority 3   agree {P}   if {P} < H, level <=4
     shows a fit; values for five of the minor
     why   Eleven tricks with the fit and twenty-nine between the hands.
-  3NT  team-hcp 25+   priority 2   if level <=2
+  3NT  team-hcp {game}+   priority 2   if level <=2
     shows game values; no fit
     why   Game between the hands and no fit for partner's suit.
   pass  priority -1   else
@@ -433,16 +433,16 @@ on anyone, no-fit, partner-contract, partner-bid suit as P, unforced, undoubled,
 # The same with a fit already agreed: partner competed in it, or chose another
 # contract over it. Game in the fit when certain, as above; partner's own choice
 # of strain is never corrected. Where partner's range is narrow (seven points or
-# less) the placing chapter (placing-the-contract.bid) can count better than
+# less) the placing chapter (30-placing-the-contract.bid) can count better than
 # "certain game or pass", and invite; this is the wide-range case.
 on anyone, fit as F, partner-contract, partner-bid suit as P, unforced, undoubled, partner-range >=8, contested
   fallback
   cover
   trump {F}
-  4{F}  team-sp 25+   priority 3   if {P} == {F}, {F} > D, level <=3
+  4{F}  team-sp {game}+   priority 3   if {P} == {F}, {F} > D, level <=3
     shows game values
     why   Partner competed in our major; with game between the hands, bid it.
-  5{F}  team-sp 29+   priority 3   if {P} == {F}, {F} < H, level <=4
+  5{F}  team-sp {minor-game}+   priority 3   if {P} == {F}, {F} < H, level <=4
     shows values for five of the minor
     why   Eleven tricks: twenty-nine between the hands and the fit.
   pass  priority -1   else
@@ -453,7 +453,7 @@ on anyone, fit as F, partner-contract, partner-bid suit as P, unforced, undouble
 # --- a seat that has only passed ----------------------------------------------
 # Any seat — opener's partner, a defender, an advancer — that has only passed
 # while the opponents bid: it declined its chances, and stays out. More specific
-# than the defenders' own rule (overcalls.bid), which also passes, so the
+# than the defenders' own rule (60-overcalls.bid), which also passes, so the
 # two never tie.
 on anyone, they-own-contract, our-calls >=1, only-passed, not-forcing, undoubled
   fallback
@@ -485,7 +485,7 @@ on anyone, they-own-contract, they-forcing, our-calls >=1, not partner-bid-since
 # --- the decision is made -------------------------------------------------------
 # The other half of "decide once": a seat that has competed, with nothing new
 # from partner since, passes. Least specific of all, so any competing rule that
-# applies wins. (competing-over-our-opening.bid has the same for an agreed fit.)
+# applies wins. (62-competing-over-our-opening.bid has the same for an agreed fit.)
 on anyone, they-own-contract, we-have-acted, competed >=1, our-calls >=1, not-forcing
   fallback
   cover

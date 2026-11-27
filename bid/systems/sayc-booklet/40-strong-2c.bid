@@ -19,6 +19,10 @@ on responder, partner-opened 2C, our-first-turn, uncontested
           correct: opener has 22+ and will describe the hand next. Responder
           only needs to keep the auction alive.
     forcing forcing
+  # The booklet says "a balanced 8 HCP"; read as 8 or more, like the suit
+  # positives. With two five-card suits the booklet allows either positive and
+  # does not rank them; here the higher is named, so the positives below hold
+  # no more than four of a higher suit.
   2NT  hcp 8+, balanced   priority 1
     shows 8+ HCP; balanced
     denies a five-card suit
@@ -132,21 +136,13 @@ block strong-rebids
   use strong-rebid(D, two=26, three=16)
   use strong-rebid(C, two=25, three=15)
 
-  4NT   priority -1   else
-    shows a hand none of the rebids above can show at this height
-    why   Responder's reply has outrun every descriptive bid: no balanced range
-          fits, and the suit is already higher than four of it would be. 4NT keeps
-          the auction alive at the only level still available.
-
 on opener, we-opened 2C, our-calls 1, below-game, no-intervening-bid
-  cover
   use strong-rebids
 
 # They bid over responder's answer. The same rebids, with their suit kept out, and
 # a penalty double for a hand that holds their suit. The auction is still forcing
 # to game: a bid of theirs does not change that.
 on opener, we-opened 2C, our-calls 1, below-game, they-overcalled as T, contested
-  cover
   X  {T} 4+   priority 60
     alias X (penalty)
     shows four+ {T:name}

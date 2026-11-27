@@ -546,7 +546,7 @@ on opener, we-opened 1-suit as O, our-calls 2, we-doubled, partner-bid suit as R
 # wins wherever a fit is agreed.
 
 # A competitive decision is made once, and again only when partner has bid since
-# — new information (as in competing-no-fit.bid). The raises
+# — new information (as in 31-competing-no-fit.bid). The raises
 # limit themselves anyway, going only as high as the trumps allow; it is the
 # repeated doubles this stops.
 block compete-in-our-fit(F)

@@ -2,13 +2,12 @@
 # Doubled contracts
 # ===========================================================================
 # Our side's contract has been doubled and it is our turn: stand it, run from it,
-# or redouble. SAYC's redoubles are in sos-redoubles; the rest is the general
-# principle: stand with a fit, run to a long suit without one.
+# or redouble. SAYC's redoubles are the booklet's (63-sos-redoubles.bid in
+# sayc-booklet); the rest is the general principle: stand with a fit, run to a
+# long suit without one.
 #
 # All `fallback`: a specific agreement elsewhere (1NT doubled, a transfer
 # doubled, a takeout double of an opening) outranks these.
-
-import sos-redoubles
 
 # Rescuing: a five-card suit of our own, short in partner's.
 ladder rescue(V, P, prio)

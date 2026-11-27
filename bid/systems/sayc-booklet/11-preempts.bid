@@ -19,11 +19,16 @@ ladder weak-two(T, prio)
           one-level opening. Exactly six — with seven, preempt one level
           higher.
 
+# The booklet sizes a three- or four-level preempt opposite an unpassed partner
+# by vulnerability: within two tricks of the bid vulnerable against not, three
+# at equal vulnerability, four at favourable. Positions know neither the
+# vulnerability nor playing tricks, so the strength and suit length stand in
+# for them as tuning values (02-tuning.bid).
 ladder three-level(T, prio)
-  domain {T} 7+
+  domain {T} {preempt-three-length}+
   trump  {T}
-  3{T}  hcp 5-11, {T} 7+   priority {prio}   @preempt
-    shows 5-11 HCP; seven+ {T:name}
+  3{T}  hcp {preempt-min}-{preempt-max}, {T} {preempt-three-length}+   priority {prio}   @preempt
+    shows {preempt-min}-{preempt-max} HCP; {preempt-three-length}+ {T:name}
     why   Seven cards and no opening values: bid to the level your own trumps
           will stand up at, immediately, before the opponents can describe
           their hands to each other.
@@ -32,9 +37,9 @@ ladder three-level(T, prio)
 # openings (a double of one is takeout through 4D, penalty from 4H) without
 # describing them; this is the standard preempt.
 ladder four-level(T, prio)
-  domain {T} 8+
+  domain {T} {preempt-four-length}+
   trump  {T}
-  4{T}  hcp 5-11, {T} 8+   priority {prio}   @preempt
-    shows 5-11 HCP; eight+ {T:name}
+  4{T}  hcp {preempt-min}-{preempt-max}, {T} {preempt-four-length}+   priority {prio}   @preempt
+    shows {preempt-min}-{preempt-max} HCP; {preempt-four-length}+ {T:name}
     why   Eight trumps and no defence: take the auction to the four level at
           once.

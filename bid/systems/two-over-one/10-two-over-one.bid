@@ -14,7 +14,7 @@
 #
 # The game force does the rest. It binds the partnership until game is bid, so
 # opener's rebid is SAYC's rebid over a forcing response, and the later rounds
-# are the game-forcing sections of placing-the-contract.bid.
+# are the game-forcing sections of 30-placing-the-contract.bid.
 
 # --- the two-over-one ------------------------------------------------------
 # `M` is opener's major. The suits and their lengths are SAYC's; the strength is

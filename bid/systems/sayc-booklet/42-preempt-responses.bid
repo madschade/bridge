@@ -20,7 +20,7 @@ on responder, partner-opened @preempt as T, our-first-turn, uncontested
           running suit is the one hand where notrump is still the better game.
   # Over a four-level preempt the cheap game calls above are gone: slam by
   # count, or five of the minor.
-  4NT  team-sp 33+   priority 4   agree {T}   if level 4   @blackwood
+  4NT  team-sp {small-slam}+   priority 4   agree {T}   if level 4   @blackwood
     shows slam values; asks for aces
     why   Opener's eight trumps and this hand make slam possible unless two
           aces are missing.
