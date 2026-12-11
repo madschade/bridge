@@ -2,7 +2,7 @@
 
 # Install the CLIs bid needs beyond dotfiles' (Brewfile): elan, which installs Lean
 tools:
-    brew bundle --file {{quote(justfile_directory() / "Brewfile")}}
+    brew bundle --file {{quote(source_directory() / "Brewfile")}}
 
 # Install `bidc`, the Lean compiler, on your PATH as a link to the build (each `lake build` applies without reinstalling), plus .bid highlighting for `editor` unless `editor=no`
 install editor="vscode":
@@ -12,7 +12,7 @@ install editor="vscode":
     # The Python `bidc` was a uv tool; the link takes its place.
     if uv tool list 2>/dev/null | grep -q '^bidc '; then uv tool uninstall bidc; fi
     mkdir -p "$HOME/.local/bin"
-    ln -sfn {{quote(justfile_directory() / ".lake/build/bin/bidc")}} "$HOME/.local/bin/bidc"
+    ln -sfn {{quote(source_directory() / ".lake/build/bin/bidc")}} "$HOME/.local/bin/bidc"
     echo "installed: $HOME/.local/bin/bidc -> $(readlink "$HOME/.local/bin/bidc")"
     {{ if editor == "no" { "echo skipping editor extension" } else { ".lake/build/bin/bidc editor install --editor " + editor } }}
 
@@ -22,7 +22,7 @@ uninstall editor="vscode":
     set -euo pipefail
     {{ if editor == "no" { "true" } else { ".lake/build/bin/bidc editor uninstall --editor " + editor } }}
     link="$HOME/.local/bin/bidc"
-    if [ -L "$link" ] && [ "$(readlink "$link")" = {{quote(justfile_directory() / ".lake/build/bin/bidc")}} ]; then
+    if [ -L "$link" ] && [ "$(readlink "$link")" = {{quote(source_directory() / ".lake/build/bin/bidc")}} ]; then
         rm "$link"; echo "removed $link"
     elif uv tool list 2>/dev/null | grep -q '^bidc '; then uv tool uninstall bidc
     else echo "not installed: $link"; fi
@@ -63,18 +63,16 @@ stats:
 prove:
     lake build
 
-# The compiler's golden tests (tests/golden/fast), the reader's on exports from it, and the Python compiler's (small fixture systems; under a minute)
+# The compiler's golden tests (tests/golden/fast), and the reader's on exports from it (small fixture systems; under a minute)
 test:
     lake build bidc bidtest
     lake test
-    cd reader && BIDC={{quote(justfile_directory() / ".lake/build/bin/bidc")}} uv run pytest -q
-    cd python && uv run pytest -q
+    cd reader && BIDC={{quote(source_directory() / ".lake/build/bin/bidc")}} uv run pytest -q
 
 # The golden tests on whole systems: goren and sayc-booklet checked, every system's conformance (minutes); `lake exe bidtest big` adds sayc and two-over-one
 test-systems:
     lake build bidc bidtest
     .lake/build/bin/bidtest systems
-    cd python && uv run pytest -q -m integration
 
 # Check every system against its specification (systems/<id>/conformance/*.conf), with the Lean compiler
 conform:

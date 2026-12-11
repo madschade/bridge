@@ -378,7 +378,7 @@ than pass and who made them, and the flags rules have set.
   - [x] The reader's, `sim`'s and `model`'s tests export by running `bidc` as a program (`BIDC` names another)
   - [x] Those tests run with `BIDC` set to Lean's `bidc` (`just test` runs the reader's so)
   - [x] The TypeScript runtime and its conformance cases the reader's (`bidreader.runtime`, `python -m bidreader.runtime --out <dir> [--check]`), as nothing in them comes from the compiler: the constraints' `when`s written out in it, `conformance.json` unchanged; the `when`s of an export checked by Lean's `bidc` exporting `mini`
-  - [ ] The Python compiler removed
+  - [x] The Python compiler removed (it is at commit 8820c78): its saved outputs are the expected outputs of the golden tests (`tests/golden`, `lake test`), the `mini` fixture in `tests/fixtures`; `just install` links the Lean `bidc` onto PATH; ARCHITECTURE.md describes the Lean modules
 - [ ] Speed: `build` no slower than `bidc build`, wall-clock, on every system
   - [x] Constraint masks from per-metric masks; each position's offers worked out once; what each call shows by mask where offers do not ask where honours are
   - [x] `Mask.members`, a mask's set bits read a half at a time (`members_eq_membersFast`); `Mask.bounds` and `Mask.counts` over a mask's members

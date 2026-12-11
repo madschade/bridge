@@ -10,23 +10,24 @@ differently.
 ## Install
 
 ```sh
-just install           # `bidc` on your PATH (uv tool, editable) + .bid highlighting in VS Code
+just tools             # once: elan, which installs Lean (the version in lean-toolchain)
+just install           # `bidc` on your PATH (a link to the build) + .bid highlighting in VS Code
 just install cursor    # same, highlighting in cursor / insiders / vscodium instead
 just install no        # `bidc` only, no editor extension
 just uninstall         # takes the same editor argument
 just editor-install    # just the highlighting, for another editor
 ```
 
-From the repo root these are `just bid install`, and so on. The install is
-editable on purpose: `bidc` reads `systems/` from this checkout, so `.bid` edits
-take effect without reinstalling, and any consumer can run `bidc export` from
-its own directory.
+From the repo root these are `just bid install`, and so on. The install is a
+link to `.lake/build/bin/bidc` on purpose: `bidc` reads `systems/` and
+`prelude/` from this checkout, so `.bid` edits take effect without
+reinstalling, a `lake build` updates the installed `bidc`, and any consumer can
+run `bidc export` from its own directory.
 
 ## Develop
 
-The recipes run the Lean compiler, `.lake/build/bin/bidc`, building it first.
-`just test` and `just test-systems` also run the Python compiler's tests, and
-`just install` installs the Python `bidc`, until `python/` is deleted.
+`bidc` is written in Lean 4; `lake build` builds it and checks every proof in
+it. The recipes run `.lake/build/bin/bidc`, building it first.
 
 The compiler's tests are golden: `tests/golden/<suite>/<group>/<case>/` holds a
 command line (`args`) and what `bidc` must print (`expected`), and
@@ -514,7 +515,7 @@ tree in shards of 1,024 nodes (`--shard-size` sets another), each node
 `[meaning, ...children]`; and
 `index.json`, the roots, node count, shard size and a `version` hashed from the
 content, for the pages to fetch the other files with `?v=<version>` so a browser
-never mixes two exports. `bidc/export/shards.py` describes the layout.
+never mixes two exports. `Bid/Build/Web.lean` describes the layout.
 
 ### The TypeScript runtime
 
@@ -639,9 +640,14 @@ in seconds.
 ```
 bid/
 ├── README.md              this file
-├── ARCHITECTURE.md        how the compiler is built: the pipeline, the packages, the words the code uses
+├── ARCHITECTURE.md        how the compiler is built: the pipeline, the modules, the words the code uses
+├── DESIGN.md              the decisions behind it
 ├── Justfile               install / check / build / test (`just bid <recipe>` from the repo root)
-├── pyproject.toml         the `bidc` package (a member of the repo-root uv workspace)
+├── lakefile.toml          the Lean package: `bidc`, and `bidtest` for the tests
+├── Main.lean, Bid/        the compiler (ARCHITECTURE.md)
+├── prelude/               the call classes and conditions every system is read on top of
+├── tests/                 golden tests and the `mini` fixture system
+├── reader/                `bidreader`, reading an export to bid a hand (a member of the repo-root uv workspace)
 ├── systems/               ← the bidding systems, one folder each
 │   ├── sayc-booklet/
 │   │   ├── 00-system.bid              SAYC as the booklet states it: its chapters and shorthands
@@ -671,6 +677,7 @@ bid/
 │   │   ├── 31-competing-no-fit.bid    competing once neither side has a fit
 │   │   ├── 32-doubled-contracts.bid   stand or run when our contract is doubled
 │   │   └── conformance/               the booklet's agreements, as cases (see Conformance)
+│   ├── goren/
 │   └── two-over-one/
 │       ├── 00-system.bid              2/1 Game Force: extends sayc…
 │       ├── 10-two-over-one.bid        …and what it replaces

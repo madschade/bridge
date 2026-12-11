@@ -7,7 +7,7 @@ line, and `expected`: what `bidc` writes to stdout, then to stderr, then
 `exit <code>`. In `args`, `{case}` is the case's folder, `{bid}` the
 compiler's (`bid/`), and `{out}` an empty folder for the command to write in;
 a case with a `files/` folder also needs each file in it to be in `{out}`, the
-same. Inputs a case needs (`.bid` sources, systems, `.conf` files) sit in its
+same. `HOME` is `{out}` too, so no case touches the real one. Inputs a case needs (`.bid` sources, systems, `.conf` files) sit in its
 folder.
 
 Out: a line for each case that fails, and a count; exit 1 if any fails.
@@ -48,9 +48,9 @@ def fill (text : String) (case bid out : System.FilePath) : String :=
 
 /-- What `bidc` printed and how it exited, as `expected` holds it: the
 folder written to named `{out}`, as given or resolved, which differs from run
-to run. -/
-def transcript (r : IO.Process.Output) (out real : System.FilePath) : String :=
-  ((r.stdout ++ r.stderr ++ s!"exit {r.exitCode}\n").replace real.toString "{out}").replace out.toString "{out}"
+to run, and the compiler's `{bid}`. -/
+def transcript (r : IO.Process.Output) (out real bid : System.FilePath) : String :=
+  (((r.stdout ++ r.stderr ++ s!"exit {r.exitCode}\n").replace real.toString "{out}").replace out.toString "{out}").replace bid.toString "{bid}"
 
 /-- Runs one case: none if it passes, else why not. With `bless`, its
 `expected` and `files/` are rewritten instead. -/
@@ -58,8 +58,8 @@ def runCase (bidc bid case : System.FilePath) (bless : Bool) : IO (Option String
   let lines := ((← IO.FS.readFile (case / "args")).splitOn "\n").filter (· ≠ "")
   IO.FS.withTempDir fun out => do
     let args := lines.toArray.map (fill · case bid out)
-    let r ← IO.Process.output { cmd := bidc.toString, args, cwd := some case }
-    let got := transcript r out (← IO.FS.realPath out)
+    let r ← IO.Process.output { cmd := bidc.toString, args, cwd := some case, env := #[("HOME", some out.toString)] }
+    let got := transcript r out (← IO.FS.realPath out) bid
     let files := case / "files"
     if bless then
       IO.FS.writeFile (case / "expected") got

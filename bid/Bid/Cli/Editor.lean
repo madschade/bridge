@@ -74,7 +74,7 @@ def extensionTarget (a : Given) : IO System.FilePath := do
   let field (k : String) := (fields.lookup k).getD ""
   let base ← match a.get? "--extensions-dir" with
     | some d => pure (d : System.FilePath)
-    | none => return (((← IO.getEnv "HOME").getD "") : System.FilePath) / dir
+    | none => pure ((((← IO.getEnv "HOME").getD "") : System.FilePath) / dir)
   return base / s!"{field "publisher"}.{field "name"}-{field "version"}"
 
 /-- Is there something at `p`, a link that leads nowhere included? -/

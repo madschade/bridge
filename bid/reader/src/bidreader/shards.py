@@ -1,4 +1,4 @@
-"""Bidding a dealt hand from the sharded format (`bidc.export.shards`).
+"""Bidding a dealt hand from the sharded format (`bid/Bid/Build/Web.lean` describes it).
 
 The same questions `Bidder` answers from `bids.db`, answered from the files a
 browser fetches: `index.json`, `meanings.json` and `nodes/<k>.json`. It is for
