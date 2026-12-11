@@ -1,0 +1,7 @@
+warning: 1 position(s) have no rule (1 distinct situations to write)
+           1  overcaller, contested, turn 1
+              e.g. 1N
+
+2 distinct nodes (2 system, 0 opponent) · 0 shared subtrees
+PASS  0 error(s), 1 warning(s)
+exit 0

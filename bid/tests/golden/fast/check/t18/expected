@@ -1,0 +1,11 @@
+warning: 1 position(s) have no rule (1 distinct situations to write)
+           1  opener, after a forcing call, turn 2
+              e.g. 1C/P/1S/P
+
+warning: 1 position(s) leave some hands without a call (1 rule set(s) without `cover`)
+           1  t18.bid:5: responder, partner-opened 1-minor as m, our-first-turn, uncontested
+              e.g. 1C/P: 3-7-2-1 6hcp 0A 0K, 3-7-2-1 6hcp 0A 1K
+
+7 distinct nodes (4 system, 3 opponent) · 0 shared subtrees
+PASS  0 error(s), 2 warning(s)
+exit 0

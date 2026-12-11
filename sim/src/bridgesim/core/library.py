@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import NotRequired, TypedDict
 
-from bidc.bidding.db import Bidder
+from bidreader.db import Bidder
 from bridgetypes.seats import Seat, Side
 from playc.runtime.bot import Bot
 

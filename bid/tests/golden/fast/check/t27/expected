@@ -1,0 +1,7 @@
+warning: 2 position(s) have no rule (1 distinct situations to write)
+           2  opener, turn 2
+              e.g. 2C/P/7S/P
+
+7 distinct nodes (4 system, 3 opponent) · 0 shared subtrees
+PASS  0 error(s), 1 warning(s)
+exit 0

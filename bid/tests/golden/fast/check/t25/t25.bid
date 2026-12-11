@@ -1,0 +1,5 @@
+system t25
+open
+  1NT  hcp 15+   priority 1
+  1C   hcp 15-17
+  pass  priority -1   else

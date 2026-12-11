@@ -1,0 +1,5 @@
+--src
+{bid}/systems/sayc
+--no-colour
+conform
+-v

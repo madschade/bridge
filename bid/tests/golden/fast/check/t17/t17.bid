@@ -1,0 +1,9 @@
+system t17
+open
+  1H   hcp 13+, H 5+   priority 1
+  1S   hcp 13+, S 5+   priority 0
+  pass hcp <=12
+on overcaller
+  pass any   priority -1
+on advancer
+  pass any   priority -1

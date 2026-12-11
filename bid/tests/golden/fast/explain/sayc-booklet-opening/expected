@@ -1,0 +1,23 @@
+[1mnext calls[0m (20):
+    2C  2♣                     hcp 22+
+    3N  3NT                    hcp 25-27, C <=5, D <=5, H <=5, S <=5, short 2+, doubletons <=1
+    2N  2NT                    hcp 20-21, C <=5, D <=5, H <=5, S <=5, short 2+, doubletons <=1
+    1N  1NT                    hcp 15-17, C <=5, D <=5, H <=4, S <=4, short 2+, doubletons <=1
+    1S  1♠                     hcp <=21, tp 13+, S 5+, S>=H
+    1H  1♥                     hcp <=21, tp 13+, H 5+, H>S
+    1D  1♦                     hcp <=21, tp 13+, D 4+, H <=4, S <=4, D>=C | hcp <=21, tp 13+, C <=2, D 3, H <=4, S <=4
+    1C  1♣                     hcp <=21, tp 13+, C 4+, H <=4, S <=4, C>D | hcp <=21, tp 13+, C 3, D <=3, H <=4, S <=4
+    4S  4♠                     hcp 5-11, S 8+
+    4H  4♥                     hcp 5-11, H 8+
+    4D  4♦                     hcp 5-11, D 8+
+    4C  4♣                     hcp 5-11, C 8+
+    3S  3♠                     hcp 5-11, S 7+
+    3H  3♥                     hcp 5-11, H 7+
+    3D  3♦                     hcp 5-11, D 7+
+    3C  3♣                     hcp 5-11, C 7+
+    2S  2♠                     hcp 5-11, S 6
+    2H  2♥                     hcp 5-11, H 6
+    2D  2♦                     hcp 5-11, D 6
+    P   Pass                   tp <=12
+[2msituation   10-standard-openings.bid:97[0m
+exit 0

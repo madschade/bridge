@@ -1,0 +1,98 @@
+# ===========================================================================
+# Openings — the root of the system
+# ===========================================================================
+# Priorities encode "when two rules both fit, which is the system's answer":
+#   10  strong, artificial          2C
+#    9  the notrump ladder          1NT / 2NT
+#  5-8  preempts                    higher suit and greater length first
+#    0  one of a suit
+#   -1  pass
+
+block openings
+  cover
+
+  # --- strong and artificial ---------------------------------------------
+  2C  hcp 22+                           priority 10   @strong-2c
+    shows 22+ HCP, or nine playing tricks (25-27 balanced opens 3NT)
+    why   2C is the only forcing opening. Everything 22 and up starts here so
+          that the 1-level openings stay bounded at 21, which is what makes a
+          single raise by partner safe. A positive response forces to game;
+          after the waiting 2D, opener's 2NT may be passed and a suit rebid forces
+          only to three of a major or four of a minor.
+    forcing forcing
+
+  # --- the notrump ladder -------------------------------------------------
+  3NT opening-3nt                       priority 11
+    shows 25-27 HCP; balanced
+    why   25-27 balanced in one bid, below the 2C route, which then starts every
+          other strong hand.
+
+  2NT opening-2nt                       priority 9
+    shows 20-21 HCP; balanced
+    why   20-21 balanced is too strong for a 1-level opening (partner may pass)
+          and too weak for 2C. 2NT shows it in one bid and is not forcing.
+
+  1NT opening-1nt, H<=4, S<=4           priority 9
+    shows 15-17 HCP; balanced; no five-card major
+    why   The strong notrump. A five-card major opens the major instead, so
+          partner can count on 1NT denying one.
+
+  # --- one of a major: five-card majors, higher first when 5-5 ------------
+  1S  suit-strength, S 5+, S>=H
+    shows an opening hand; five+ spades
+    denies a longer heart suit
+    why   Five-card majors: 1S guarantees five. With both majors five long,
+          open the higher and rebid the other, which lets partner raise
+          either one without guessing.
+
+  1H  suit-strength, H 5+, H>S
+    shows an opening hand; five+ hearts
+    denies five+ spades
+    why   Five-card majors. Hearts are opened when longer than spades; with
+          5-5 the spade opening is preferred, so 1H promises the shorter
+          spade holding.
+
+  # --- one of a minor: longer minor, 1C on 3-3 ---------------------------
+  1D  suit-strength, H<=4, S<=4, (D 4+, D>=C | D 3, C<=2)
+    shows an opening hand; three+ diamonds
+    denies a five-card major
+    why   No five-card major, and diamonds are the longer minor. With four-four
+          in the minors open 1D, keeping 1C free to mean the three-card
+          holding.
+
+  1C  suit-strength, H<=4, S<=4, (C 4+, C>D | C 3, D<=3)
+    shows an opening hand; three+ clubs
+    denies a five-card major
+    why   No five-card major, and clubs are the longer minor — or the minors
+          are three-three, where 1C is standard: opening lower leaves partner
+          room to show a major at the one level.
+
+  # --- preempts -----------------------------------------------------------
+  # A weak two is shape, not strength: six cards and not enough to open at the
+  # one level. Its priority puts it ahead of pass without having to negate the
+  # pass rule.
+  # Higher suit first, and seven cards ahead of six: see 11-preempts.bid.
+  use four-level(S, prio=12)
+  use four-level(H, prio=11)
+  use four-level(D, prio=10)
+  use four-level(C, prio=9)
+  use three-level(S, prio=8)
+  use three-level(H, prio=7)
+  use three-level(D, prio=6)
+  use three-level(C, prio=5)
+  use weak-two(S, prio=4)
+  use weak-two(H, prio=3)
+  use weak-two(D, prio=2)
+
+  # --- pass ---------------------------------------------------------------
+  pass  cannot-open   priority -1
+    else
+    shows no opening bid
+    why   Not the strength to open and no shape to preempt.
+
+# The root: whoever opens. Opening does not depend on how many players passed
+# before, so a pass here ends the tree — the next seat is at this same root.
+# (SAYC opens a shade lighter in third and fourth seat; these rules are the same
+# in every seat.)
+open
+  use openings

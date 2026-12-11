@@ -1,0 +1,11 @@
+system t6
+open
+  1S  hcp 12+, S 5+   priority 1
+  1NT  hcp 0-11   priority 0
+on overcaller
+  pass any   priority -1
+on responder, partner-opened 1-major as M
+  2S  any
+on responder
+  fallback
+  3NT  any

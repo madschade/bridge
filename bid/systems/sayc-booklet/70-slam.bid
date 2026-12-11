@@ -1,0 +1,250 @@
+# ===========================================================================
+# Slam bidding
+# ===========================================================================
+# Whether to look for slam is a question of strength: about 33 between the hands
+# for six, 37 for seven — support points with a trump suit, HCP in notrump. Which
+# slam, and whether two aces are missing, is a question of aces and kings, which
+# a hand class counts: the answers to Blackwood, the 5NT king ask and Gerber are
+# `aces` and `kings`, and the asker places the contract by `team-aces` and
+# `team-kings`, read off partner's answer. The Grand Slam Force asks where the
+# top trump honours are: `top`, proved over the refined universe.
+
+# --- at game, with a fit ----------------------------------------------------
+# Partner placed us in game and asked nothing. With a fit the question is only
+# whether there is a slam: ask for aces when the values are certain, try with a
+# raise to five when they are only possible, and bid on from a slam level by
+# count. More specific than the general "game reached" set, which answers
+# without a fit.
+
+on anyone, fit as F, unforced, at-game, we-own-contract, undoubled
+  cover
+  trump {F}
+
+  5NT  team-sp {grand-slam}+   priority 5   if level 4   @grand-slam-force
+    alias 5NT (Grand Slam Force)
+    shows grand-slam values; asks about the top trump honours
+    why   The Grand Slam Force: the values for thirteen tricks are there, and
+          the question is whether the trumps are solid enough. Jumping to 5NT
+          asks it directly.
+    forcing forcing
+    asking gsf
+  4NT  team-sp {small-slam}+   priority 4   if level 4   @blackwood
+    shows slam values; asks for aces
+    why   Thirty-three between the hands with a fit: slam is there unless two
+          aces are missing, and Blackwood finds out.
+    forcing forcing
+    asking blackwood
+  5{F}  team-sp-max {small-slam}+   priority 3   if level 4, {F} > D
+    shows a slam try
+    why   Slam is possible opposite the top of partner's range, not certain.
+          Raising game to five asks partner to bid six with extra values.
+    forcing invitational
+  6{F}  team-sp {small-slam}+   priority 4   if level 5
+    shows slam values
+    why   Already at the five level, there is no room to ask; with thirty-three
+          between the hands, bid the slam.
+  7{F}  team-sp {grand-slam}+   priority 4   if level 6
+    shows grand-slam values
+    why   Thirty-seven between the hands: thirteen tricks.
+
+  pass  priority -1   else
+    shows no slam opposite anything partner can hold
+    why   Partner placed the contract and asked nothing. Short of slam values
+          even opposite partner's best hand, there is nothing to look for.
+
+# Partner's raise to five asked about slam.
+on anyone, fit as F, invitational, at-game, we-own-contract, undoubled
+  cover
+  trump {F}
+  6{F}  team-sp-mid {small-slam}+   priority 2
+    shows acceptance of the slam try
+    why   Slam is there opposite the middle of what partner has shown.
+  pass  priority -1   else
+    shows a decline
+    why   Partner's try needed extras this hand does not have.
+
+# --- Blackwood --------------------------------------------------------------
+# Answers by steps (SAYC): 5C none or four, 5D one, 5H two, 5S three.
+
+on anyone, asking blackwood
+  cover
+  5C  aces 0 | aces 4
+    shows no aces or four
+    asking blackwood-answered
+  5D  aces 1
+    shows one ace
+    asking blackwood-answered
+  5H  aces 2
+    shows two aces
+    asking blackwood-answered
+  5S  aces 3
+    shows three aces
+    asking blackwood-answered
+
+# The asker, once partner has answered: count the aces, then place the contract
+# by strength. 5NT asks for kings and, in SAYC, guarantees all four aces. A
+# grand slam is in reach when the hands reach it with partner's average.
+on anyone, fit as F, asking blackwood-answered, partner-bid suit as A
+  cover
+  trump {F}
+  7{F}  team-sp {grand-slam}+, team-aces 4   priority 4
+    shows a grand slam
+    why   Every ace present and the values for thirteen tricks.
+    asking slam-placed
+  5NT  team-sp-mid {grand-slam}+, team-sp <{grand-slam}, team-aces 4   priority 3
+    shows all four aces; asks for kings
+    why   Grand-slam interest: the kings decide it.
+    forcing forcing
+    asking kings
+  6{F}  team-sp {small-slam}+, team-aces 3+   priority 2
+    shows a small slam
+    why   At most one ace missing and the values for twelve tricks.
+    asking slam-placed
+  ^{F}  team-aces <=2   priority 1   if {A} < {F}
+    shows a sign-off at the five level
+    why   Two aces missing: stop below slam. (Over an answer above our suit
+          there is no five-level stop left, and the slam is bid regardless.)
+    asking slam-placed
+  pass  priority -1   else
+    shows a sign-off
+    why   Short of a slam: two aces missing with partner's answer already five
+          of our suit, or the values not there.
+
+on anyone, asking kings
+  cover
+  6C  kings 0 | kings 4
+    shows no kings or four
+    asking kings-answered
+  6D  kings 1
+    shows one king
+    asking kings-answered
+  6H  kings 2
+    shows two kings
+    asking kings-answered
+  6S  kings 3
+    shows three kings
+    asking kings-answered
+
+on anyone, fit as F, asking kings-answered, partner-bid suit as A
+  cover
+  trump {F}
+  7{F}  team-sp {grand-slam}+, team-kings 4   priority 2
+    shows a grand slam
+    why   All the aces and kings, and the values for thirteen tricks.
+    asking slam-placed
+  6{F}  priority 1   if {A} != {F}
+    shows a small slam
+    why   A king short of the grand slam.
+    asking slam-placed
+  pass  priority -1   else
+    shows a small slam already reached
+    why   Partner's answer is six of our suit: that is the contract.
+
+# --- at game without a fit: notrump ------------------------------------------
+# Quantitative 4NT asks partner to bid six on a maximum; it is not Blackwood
+# because no suit is agreed. Six and seven by count.
+
+on anyone, no-fit, partner-bid 4NT, invitational, we-own-contract
+  cover
+  6NT  team-hcp-mid {small-slam}+   priority 2
+    shows acceptance
+    why   Slam is there opposite the middle of partner's range.
+  pass  priority -1   else
+    shows a decline
+    why   Partner's invitation needed the top of this hand's range.
+
+# --- Gerber -------------------------------------------------------------------
+# SAYC: 4C over partner's 1NT or 2NT asks for aces; answers by steps, 4D none or
+# four up to 4NT three. Any call but 5C after the answer is to play, 4NT included.
+
+on anyone, asking gerber
+  cover
+  4D  aces 0 | aces 4
+    shows no aces or four
+    asking gerber-answered
+  4H  aces 1
+    shows one ace
+    asking gerber-answered
+  4S  aces 2
+    shows two aces
+    asking gerber-answered
+  4NT  aces 3
+    shows three aces
+    asking gerber-answered
+
+on anyone, asking gerber-answered
+  cover
+  # The booklet: 5C asks for kings, and promises every ace. Gerber is over
+  # notrump, whose range is narrow: a grand slam is in reach if partner is
+  # maximum.
+  5C  team-aces 4, team-hcp-max {grand-slam}+, team-hcp <{grand-slam}   priority 5
+    shows every ace between the hands; asks for kings
+    why   All the aces are there and a grand slam is in reach: the kings decide.
+    asking gerber-kings
+  7NT  team-hcp {grand-slam}+, team-aces 4   priority 4
+    shows a grand slam
+    why   Every ace present and the values for thirteen tricks.
+    asking slam-placed
+  6NT  team-hcp {small-slam}+, team-aces 3+   priority 3
+    shows a small slam
+    why   At most one ace missing and the values for twelve tricks.
+    asking slam-placed
+  4NT  team-aces <=2   priority 2   if level 4
+    shows a sign-off in 4NT
+    why   Two aces missing: 4NT is to play.
+    asking slam-placed
+
+# SAYC: kings by steps, as the aces were: 5D none or four up to 5NT three.
+on anyone, asking gerber-kings
+  cover
+  5D  kings 0 | kings 4
+    shows no kings or four
+    asking gerber-kings-answered
+  5H  kings 1
+    shows one king
+    asking gerber-kings-answered
+  5S  kings 2
+    shows two kings
+    asking gerber-kings-answered
+  5NT  kings 3
+    shows three kings
+    asking gerber-kings-answered
+
+# The booklet leaves the contract to the asker. The kings ask promised every
+# ace, so with every king too the grand is there, and without one it is not.
+on anyone, asking gerber-kings-answered
+  cover
+  7NT  team-kings 4   priority 2
+    shows a grand slam
+    why   Every ace and every king between the hands.
+    asking slam-placed
+  6NT  priority -1   else
+    shows a small slam
+    why   A king is missing: twelve tricks.
+    asking slam-placed
+
+# --- the Grand Slam Force ------------------------------------------------------
+# SAYC: seven of the trump suit with two of the three top honours (ace, king,
+# queen), six with fewer. Either answer is the contract.
+on anyone, asking gsf, fit as F
+  cover
+  7{F}  top {F} 2+   priority 2
+    shows two of the ace, king and queen of trumps
+    why   Partner has the rest of the grand; the trumps are solid enough.
+    asking slam-placed
+  6{F}  top {F} <=1   priority 1
+    shows fewer than two top trump honours
+    why   A trump loser is possible: stop in six.
+    asking slam-placed
+
+# --- the asker has placed the contract ----------------------------------------
+# Whoever asks for aces or kings is the captain: the partner answered questions
+# and the asker decided. Whatever the asker bids next — a grand slam, a small
+# slam, a sign-off — is the contract, and partner passes it, doubled or not.
+on anyone, asking slam-placed
+  cover
+  pass   priority -1   else
+    shows acceptance of partner's decision
+    why   Partner asked and this hand answered; partner has placed the contract
+          knowing both hands. Bidding on would overrule the only player who can
+          count the tricks.

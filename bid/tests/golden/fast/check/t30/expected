@@ -1,0 +1,11 @@
+warning: 2 position(s) have no rule (1 distinct situations to write)
+           2  opener, turn 2
+              e.g. 1D/P/2S/P
+
+t30.bid:11: warning: P is never chosen anywhere it applies: a higher-priority call (2S) takes every hand
+     at: 1D/P
+   hint: raise its priority, or narrow the sibling
+
+8 distinct nodes (4 system, 4 opponent) · 0 shared subtrees
+PASS  0 error(s), 2 warning(s)
+exit 0

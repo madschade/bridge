@@ -1,0 +1,6 @@
+e1.bid:6: error: no block or ladder named 'nosuch'
+   hint: declare it with `block` or `ladder`
+
+5 distinct nodes (3 system, 2 opponent) · 0 shared subtrees
+FAIL  1 error(s), 0 warning(s)
+exit 1

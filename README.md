@@ -3,7 +3,7 @@
 | directory | what it is |
 |---|---|
 | [`types/`](./types) | `bridgetypes`: the vocabulary of bridge as types (suits, strains, ranks, cards, seats, calls, auctions, contracts, deals, boards, vulnerability), shared by every package |
-| [`bid/`](./bid) | the `.bid` bidding-system language, the `bidc` compiler, and SAYC and 2/1 Game Force written in it |
+| [`bid/`](./bid) | the `.bid` bidding-system language, the `bidc` compiler (in Lean), SAYC and 2/1 Game Force written in it, and `bidreader`, which bids a hand from an export |
 | [`play/`](./play) | the `.play` card-play strategy language, the `playc` compiler, the table, and the Python runtime |
 | [`sim/`](./sim) | `bridgesim`: bots bidding and playing deals against each other, scored at duplicate |
 | [`score/`](./score) | `score`: duplicate scoring, IMPs, and expected scores over a spread of tricks |
@@ -14,7 +14,8 @@
 
 One environment for the whole repo: `pyproject.toml` at the top is a
 [uv workspace](https://docs.astral.sh/uv/concepts/projects/workspaces/), each
-directory above is a member package, and there is a single `.venv` and `uv.lock`
+Python package above is a member (`bid/reader`, not the compiler, in `bid/`),
+and there is a single `.venv` and `uv.lock`
 here. pytest, ruff, ast-grep and pyright are pinned dev dependencies, so
 `uv run ruff` is the same version everywhere.
 

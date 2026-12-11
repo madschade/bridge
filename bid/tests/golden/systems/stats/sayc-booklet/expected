@@ -1,0 +1,13 @@
+system        sayc-booklet — Standard American Yellow Card (booklet)
+distinct      32966
+  system      16170
+  opponent    16796
+shared        38 subtree reuses
+roots         20
+depth         1:20 2:111 3:609 4:1696 5:3246 6:4390 7:2433 8:1232 9:1211 10:754 11:1393 12:1391 13:2308 14:2308 15:2359 16:2323 17:1712 18:1712 19:833 20:833 21:46 22:46
+
+positions     33220 (path-expanded; 32966 distinct)
+auctions      10869 root-to-leaf
+  finished    4198  (38.6%) reach a legal end (or the root again)
+  stop short  6671  (61.4%) hit a position with no rule
+exit 0

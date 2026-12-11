@@ -21,15 +21,9 @@ system sayc-booklet
   max-depth 40
 
 # --- the chapters ----------------------------------------------------------
-# Each chapter is a module in conventions/, shared with the systems built on
-# SAYC. The shorthands below are the judgments they rely on.
-
-import standard-openings, preempts
-import major-responses, minor-responses, notrump
-import strong-2c, weak-two-responses, preempt-responses
-import opener-rebid, responder-rebid
-import overcalls, advancing, competing-over-our-opening
-import sos-redoubles, slam
+# Every .bid file in this folder is part of the system, one per chapter of the
+# booklet, numbered in its order. The shorthands below are the judgments they
+# rely on.
 
 # --- shorthands ------------------------------------------------------------
 # `def` names a constraint so a judgment is written once.

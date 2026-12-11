@@ -1,0 +1,10 @@
+system e10
+open
+  1NT  hcp 15-17
+  pass any   priority -1
+on responder, partner-opend 1NT
+  pass any  priority -1
+on overcaller
+  pass any   priority -1
+on advancer
+  pass any   priority -1

@@ -7,3 +7,5 @@ out/
 # Generated corpora (data/README.md says how to build them).
 data/*.db*
 .coverage
+# Lean build output (lake build).
+.lake/

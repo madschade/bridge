@@ -1,0 +1,21 @@
+[project]
+name = "bidreader"
+version = "0.1.0"
+description = "Reading an exported bidding system: the call a dealt hand makes, from bids.db or the sharded web files"
+requires-python = ">=3.12"
+dependencies = ["bridgetypes"]
+
+[tool.uv.sources]
+bridgetypes = { workspace = true }
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/bidreader"]
+# Tests sit next to the code they test, in `tests/` folders; they do not ship.
+exclude = ["**/tests", "**/conftest.py"]
+
+[tool.pytest.ini_options]
+testpaths = ["src"]

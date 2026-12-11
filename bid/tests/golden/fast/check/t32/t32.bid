@@ -1,0 +1,9 @@
+system t32
+open
+  cover
+  1S  hcp 12+
+  pass  priority -1   else
+on overcaller
+  pass any   priority -1
+on responder
+  2S  hcp 6-9

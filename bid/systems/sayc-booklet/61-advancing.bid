@@ -1,0 +1,263 @@
+# ===========================================================================
+# Advancing — partner came in, now what
+# ===========================================================================
+# The advancer is the overcaller's partner.
+#
+# Advancing is not responding. Partner's overcall is a wide, shapely range made
+# under pressure, not a 13-21 opening, so a raise is competitive rather than
+# constructive and a new suit is not forcing. The one call that still means
+# "I have a real hand" is the cuebid of their suit.
+#
+# Raises are written `^{T}` because the level is not fixed: over a 1S overcall a
+# spade raise is 2S, and over a 2C overcall a club raise is 3C.
+#
+# The jumps carry `if level <=2`, because a jump is only a jump while there is
+# room for one: over a 3C overcall `^^C` is 5C, which is not an invitation but a
+# slam try nobody made. Where the bound drops a rule the `else` pass catches the
+# hand, which is the honest answer — a 10-count opposite a 3-level overcall has
+# nothing safe to say.
+#
+# `T` is partner's suit, `O` theirs.
+
+# --- partner overcalled a suit, and this is our first answer ----------------
+# `our-calls-since-partner-entered 0` rather than `our-first-turn`: a seat that
+# passed before partner came in (1S P 2C 3H P ?) has called once, but this is
+# still its first chance to answer the overcall.
+
+on advancer, partner-bid suit as T, their-suit as O, our-calls-since-partner-entered 0, below-game, contested
+  cover
+  trump {T}
+
+  # SAYC: the cuebid of their suit is the one forcing advance, and it asks
+  # partner about the overcall — a minimum rebids the suit, anything else shows
+  # extras. The booklet gives it no strength: the values are tuning ones
+  # (02-tuning.bid). Its other advances are not forcing, and it gives them no
+  # meaning, so they are not here.
+  ^{O}  sp {advance-cuebid-sp}+, {T} 3+ | hcp {advance-cuebid-hcp}+   priority 18   if {O} != {T}, level <=3
+    shows a cuebid: a limit raise or better, or 12+ HCP
+    why   Partner's overcall could be eight points or sixteen. Before choosing a
+          level, ask: the cuebid is forcing, and partner's answer says whether
+          the overcall was a minimum.
+    forcing forcing
+    asking overcall-quality
+
+  # The competitive raise. The booklet does not describe it, but its auctions
+  # after a negative double assume it (1C 1S X 2S). The values are tuning ones.
+  ^{T}  sp {advance-raise-min}-{advance-raise-max}, {T} 3+   priority 12   agree {T}
+    shows three+ {T:name}; a competitive raise
+    why   The competitive raise. Partner overcalled on five, so three is enough,
+          and the raise is worth making on shape alone — it buys the contract or
+          pushes them a level higher.
+
+  pass   priority -1   else
+    shows no reason to advance
+    why   Partner's overcall may already be the last word. With no fit, no
+          stopper and no suit of our own, bidding again on a bad hand turns a
+          cheap contract into an expensive one.
+
+
+
+# --- partner's overcall got doubled ----------------------------------------
+# `1S P 2S 3C X` and everything like it: our side has bid, the opponents doubled
+# it, and it is our turn again.
+#
+# `our-calls >=1` is what separates this from the block above: on our first turn
+# the double barely changes the answer, but once we have already passed, the
+# double is the new information and passing it out is a real choice.
+#
+# `partner-contract`: it is partner's bid that was doubled. Once this hand has
+# raised and that is doubled in turn, the contract is its own, and standing by
+# it is the doubled-contracts chapter's business — not another raise. And
+# `level <=3`: "one more level into the double" is a part-score judgement; at
+# the four level and above the question is whether to stand the double.
+# `not partner-ran`: partner's suit here is a rescue from our own doubled
+# contract, not an overcall — the doubled-contracts chapter leaves it be.
+
+on advancer, partner-bid suit as T, they-doubled, not partner-ran, their-suit as O, partner-contract, level <=3, contested, our-calls >=1
+  cover
+  trump {T}
+
+  pass   priority -1   else
+    shows content to let the double stand
+    why   Partner chose to come in and has heard the double. With nothing extra
+          there is no reason to rescue a contract partner may well make, and
+          running to a second suit on a weak hand is how a one-trick set turns
+          into three.
+
+# --- overcaller, answering the cuebid --------------------------------------
+# Partner's cuebid asked about the overcall. SAYC: rebid the suit with a minimum;
+# any other call shows extra strength (11-12 or more).
+
+ladder quality-extra(V, T, O, prio)
+  ^{V}  hcp 11+, {V} 4+   priority {prio}   if {V} != {T}, {V} != {O}
+    shows a sound overcall (11+); four+ {V:name}
+    why   Extra values, and a second suit partner may fit.
+
+on overcaller, we-bid suit as T, their-suit as O, asking overcall-quality, contested
+  cover
+  ^{T}  hcp <=10   priority 5
+    shows a minimum overcall
+    why   The answer partner asked for: nothing extra. Partner now places the
+          contract knowing the overcall was light.
+  ^N  hcp 11+, {O} 2+   priority 4
+    shows a sound overcall (11+); something in {O:name}
+    why   Extra values and their suit held, so notrump is in view.
+  use quality-extra(V=S, T={T}, O={O}, prio=3)
+  use quality-extra(V=H, T={T}, O={O}, prio=2)
+  use quality-extra(V=D, T={T}, O={O}, prio=1)
+  use quality-extra(V=C, T={T}, O={O}, prio=0)
+  ^^{T}  priority -1   else
+    shows a sound overcall (11+), nothing else to show
+    why   Extra values with only the long suit to describe them: jump in it.
+
+
+# --- partner doubled for takeout -------------------------------------------
+# Partner's takeout double asks us to name a suit: the longest unbid suit,
+# majors first when equal. SAYC: a below-game jump is invitational, and the
+# cuebid of their suit is the way to force. The booklet gives neither a
+# strength: the values are tuning ones (02-tuning.bid).
+
+# One unbid suit. "Longest unbid suit" depends on which suit they bid, so this is
+# instantiated once per (our suit, their suit): `X` is their suit, `A` and `B` the
+# other two unbid suits, and the guard picks the instances for the auction at hand.
+ladder takeout-advance(V, A, B, X, O, lo, p, jp)
+  ^^{V}  hcp {takeout-invite-min}-{takeout-invite-max}, {V} 4+, {V}>={A}, {V}>={B}   priority {jp}   if {O} == {X}, level <=2
+    shows {takeout-invite-min}-{takeout-invite-max} HCP; four+ {V:name}
+    why   A jump answer is invitational: partner's double may be a minimum, and
+          this says game is possible if it is not.
+    forcing invitational
+  ^{V}  hcp {lo}-{takeout-weak-max}, {V}>={A}, {V}>={B}, ({V} 4+ | hcp <=5, {V} 2+)   priority {p}   if {O} == {X}
+    shows a weak hand; length in {V:name}
+    why   The suit partner asked for, at the cheapest level. With nothing
+          longer, a weak hand bids a three-card suit rather than pass: a pass
+          would leave their contract doubled with no trumps to beat it.
+
+block takeout-advances(O, lo)
+  use takeout-advance(V=H, A=D, B=C, X=S, O={O}, lo={lo}, p=15, jp=25)
+  use takeout-advance(V=D, A=H, B=C, X=S, O={O}, lo={lo}, p=13, jp=24)
+  use takeout-advance(V=C, A=H, B=D, X=S, O={O}, lo={lo}, p=12, jp=23)
+  use takeout-advance(V=S, A=D, B=C, X=H, O={O}, lo={lo}, p=16, jp=26)
+  use takeout-advance(V=D, A=S, B=C, X=H, O={O}, lo={lo}, p=13, jp=24)
+  use takeout-advance(V=C, A=S, B=D, X=H, O={O}, lo={lo}, p=12, jp=23)
+  use takeout-advance(V=S, A=H, B=C, X=D, O={O}, lo={lo}, p=16, jp=26)
+  use takeout-advance(V=H, A=S, B=C, X=D, O={O}, lo={lo}, p=15, jp=25)
+  use takeout-advance(V=C, A=S, B=H, X=D, O={O}, lo={lo}, p=12, jp=23)
+  use takeout-advance(V=S, A=H, B=D, X=C, O={O}, lo={lo}, p=16, jp=26)
+  use takeout-advance(V=H, A=S, B=D, X=C, O={O}, lo={lo}, p=15, jp=25)
+  use takeout-advance(V=D, A=S, B=H, X=C, O={O}, lo={lo}, p=13, jp=24)
+
+on advancer, partner-doubled, they-opened suit, not they-opened 2C, their-suit as O, our-calls-since-partner-entered 0, trailing-passes 1, level <=2, contract-suit, contested
+  # Converting the double to penalties. The booklet does not describe it, but
+  # its SOS redouble assumes it (1C P P X P P XX). The values are tuning ones.
+  pass  hcp {takeout-pass-hcp}+, {O} {takeout-pass-trumps}+ | {O} 7+   priority 40
+    alias Pass (penalty)
+    shows long trumps in {O:name}
+    why   Converting the takeout double to penalties: partner is short in their
+          suit and has values, and five or more of their trumps behind them will
+          beat it.
+  ^{O}  hcp {takeout-cuebid}+   priority 30   if level <=2
+    shows a cuebid: game values
+    why   The one forcing answer to a takeout double: game values, strain to be
+          found together.
+    forcing forcing
+  use takeout-advances(O={O}, lo=0)
+
+# RHO bid over the double: no longer forced, so a call is a free bid and a weak
+# hand passes.
+on advancer, partner-doubled, they-opened suit, not they-opened 2C, their-suit as O, our-calls-since-partner-entered 0, trailing-passes 0, level <=2, contract-suit, contested
+  cover
+  ^{O}  hcp {takeout-cuebid}+   priority 30   if level <=3
+    shows a cuebid: game values
+    why   Game values over their interference.
+    forcing forcing
+  use takeout-advances(O={O}, lo=6)
+  pass   priority -1   else
+    shows nothing worth a free bid
+    why   Partner's double is no longer left to stand alone — their bid took
+          it out — so a weak hand passes and lets partner act again.
+
+# Partner doubled a game contract. SAYC makes a double of a game bid penalty, not
+# takeout: there is nothing to answer, only a double to stand.
+on advancer, partner-doubled, our-calls-since-partner-entered 0, at-game, contested
+  cover
+  pass   priority -1   else
+    alias Pass (penalty)
+    shows nothing to add to partner's penalty double
+    why   A double of a game is for penalties. Partner expects to beat it from
+          their own hand; taking it out needs a reason this system does not
+          define.
+
+
+# --- partner overcalled 1NT ------------------------------------------------
+# SAYC: 2C is Stayman and nothing else is conventional. The overcall shows 15-18,
+# so Stayman looks for game if the overcall is maximum. The booklet gives its
+# natural advances no meaning, so they are not here.
+
+on advancer, partner-bid 1NT, their-suit as O, our-calls-since-partner-entered 0, contested
+  cover
+  2C   team-hcp-max {game}+, (H 4+ | S 4+)   priority 6   @stayman
+    shows game interest; a four-card major
+    why   Stayman over the overcall, as over an opening: the one convention kept
+          here.
+    asking stayman
+  pass  priority -1   else
+    shows nothing to add
+    why   Partner's 1NT may already be the contract.
+
+# The overcaller answering Stayman, at the cheapest level.
+on overcaller, we-bid 1NT, asking stayman, contested
+  cover
+  ^H   H 4+   priority 2
+    shows a four-card heart suit
+  ^S   S 4+, H<=3   priority 2
+    shows a four-card spade suit
+  ^D   H<=3, S<=3
+    else
+    shows no four-card major
+
+# Partner doubled a suit contract at the three level, below game. Partner wants us
+# to act if we can, but with their suit length we defend: bid a five-card suit,
+# 3NT with values and their suit held, or pass to defend.
+ladder three-level-advance(V, O, p)
+  ^{V}  {V} 5+   priority {p}   if {V} != {O}
+    shows five+ {V:name}
+    why   A long suit to play in, at the level partner's double forced us to.
+
+on advancer, partner-doubled, they-opened suit, not they-opened 2C, their-suit as O, our-calls-since-partner-entered 0, level >=3, below-game, contract-suit, contested
+  cover
+  use three-level-advance(V=S, O={O}, p=4)
+  use three-level-advance(V=H, O={O}, p=3)
+  use three-level-advance(V=D, O={O}, p=2)
+  use three-level-advance(V=C, O={O}, p=1)
+  pass  priority -1   else
+    alias Pass (defend)
+    shows no five-card suit to bid
+    why   At the three level a double is cooperative: without a suit to bid we
+          defend, and partner's values and ours should beat it.
+
+# Partner doubled their strong 2C: lead-directing (60-overcalls.bid), not takeout.
+# There is nothing to answer, and the strength is theirs.
+on advancer, partner-doubled, they-opened 2C, our-calls-since-partner-entered 0, below-game, contested
+  cover
+  pass   priority -1   else
+    shows nothing to add
+    why   Partner's double of a strong 2C asked for a club lead, not for a bid:
+          the strength is theirs, so we pass and lead a club.
+
+# Partner doubled their notrump: a penalty double, not takeout.
+on advancer, partner-doubled, they-opened suit, not they-opened 2C, our-calls-since-partner-entered 0, contract-notrump, below-game, contested
+  cover
+  pass   priority -1   else
+    alias Pass (penalty)
+    shows nothing to add
+    why   A double of notrump is for penalties: stand it.
+
+# Partner doubled after their notrump opening: a penalty double of 1NT, or a
+# lead-directing double of an artificial response (Stayman, a transfer) — not
+# takeout either way, so there is nothing to answer.
+on advancer, partner-doubled, they-opened notrump, our-calls-since-partner-entered 0, below-game, contested
+  cover
+  pass   priority -1   else
+    shows nothing to add
+    why   After a notrump opening partner's double is not takeout: it is for
+          penalties, or asks for a lead. Either way we pass.

@@ -1,0 +1,7 @@
+FAIL  conformance/a.conf:1  gap
+        2: hand 4-3-3-3 10 -> 1S — no call here takes this hand
+gappy: 0 passed, 1 failed, 0 known, 0 fixed of 1
+FAIL  conformance/a.conf:1  c
+        2: the compiler reports at the opening: `cover` fails in root '__root__': 67559 of 93692 reachable hand classes match no call here
+uncovered: 0 passed, 1 failed, 0 known, 0 fixed of 1
+exit 1

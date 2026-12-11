@@ -1,0 +1,9 @@
+system t4
+open
+  1H  hcp 13+, H 5+
+  pass hcp <=12   priority -1
+on overcaller
+  pass any   priority -1
+on advancer
+  pass any   priority -1
+on responder, partner-opened 1-major as M

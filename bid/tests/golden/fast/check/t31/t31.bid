@@ -1,0 +1,5 @@
+system t31
+open
+  cover
+  1S  hcp 12+
+  pass  priority -1   else

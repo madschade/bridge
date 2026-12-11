@@ -1,0 +1,15 @@
+warning: 2 position(s) have no rule (1 distinct situations to write)
+           2  opener, turn 2
+              e.g. 1S/P/4S/P
+
+warning: 1 position(s) leave some hands without a call (1 rule set(s) without `cover`)
+           1  t8.bid:2: __root__
+              e.g. : 4-7-1-1 12hcp 0A 1K, 4-7-1-1 12hcp 0A 2K
+
+t8.bid:9: warning: `else` on P is unreachable everywhere it applies: the other rules always claim every hand
+     at: 1S/P
+   hint: remove it, or narrow a sibling
+
+8 distinct nodes (4 system, 4 opponent) · 0 shared subtrees
+PASS  0 error(s), 3 warning(s)
+exit 0

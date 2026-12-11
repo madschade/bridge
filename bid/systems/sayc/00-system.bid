@@ -13,6 +13,6 @@ system sayc
 # --- where the booklet says nothing ----------------------------------------
 # Principles, not agreements: any seat placing a constructive auction by
 # partnership totals, competing when the opponents hold the contract and our
-# side has no fit, and standing or running when our contract is doubled.
-
-import placing-the-contract, competing-no-fit, doubled-contracts
+# side has no fit, and standing or running when our contract is doubled. They
+# are 30-placing-the-contract.bid, 31-competing-no-fit.bid and
+# 32-doubled-contracts.bid.

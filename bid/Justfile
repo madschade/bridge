@@ -1,50 +1,80 @@
 # --- install -----------------------------------------------------------------
 
-# Install `bidc` on your PATH, plus .bid highlighting for `editor` unless `editor=no` (editable: .bid edits apply without reinstalling)
+# Install the CLIs bid needs beyond dotfiles' (Brewfile): elan, which installs Lean
+tools:
+    brew bundle --file {{quote(source_directory() / "Brewfile")}}
+
+# Install `bidc`, the Lean compiler, on your PATH as a link to the build (each `lake build` applies without reinstalling), plus .bid highlighting for `editor` unless `editor=no`
 install editor="vscode":
-    uv tool install --editable --force .
-    @echo "installed: $(command -v bidc)"
-    {{ if editor == "no" { "echo skipping editor extension" } else { "uv run bidc editor install --editor " + editor } }}
+    #!/usr/bin/env bash
+    set -euo pipefail
+    lake build bidc
+    # The Python `bidc` was a uv tool; the link takes its place.
+    if uv tool list 2>/dev/null | grep -q '^bidc '; then uv tool uninstall bidc; fi
+    mkdir -p "$HOME/.local/bin"
+    ln -sfn {{quote(source_directory() / ".lake/build/bin/bidc")}} "$HOME/.local/bin/bidc"
+    echo "installed: $HOME/.local/bin/bidc -> $(readlink "$HOME/.local/bin/bidc")"
+    {{ if editor == "no" { "echo skipping editor extension" } else { ".lake/build/bin/bidc editor install --editor " + editor } }}
 
 # Remove `bidc` from your PATH, and its .bid highlighting from `editor` unless `editor=no`
 uninstall editor="vscode":
-    {{ if editor == "no" { "true" } else { "uv run bidc editor uninstall --editor " + editor } }}
-    uv tool uninstall bidc
+    #!/usr/bin/env bash
+    set -euo pipefail
+    {{ if editor == "no" { "true" } else { ".lake/build/bin/bidc editor uninstall --editor " + editor } }}
+    link="$HOME/.local/bin/bidc"
+    if [ -L "$link" ] && [ "$(readlink "$link")" = {{quote(source_directory() / ".lake/build/bin/bidc")}} ]; then
+        rm "$link"; echo "removed $link"
+    elif uv tool list 2>/dev/null | grep -q '^bidc '; then uv tool uninstall bidc
+    else echo "not installed: $link"; fi
 
 # Install .bid syntax highlighting, e.g. `just editor-install cursor` (then reload the window)
 editor-install editor="vscode":
-    uv run bidc editor install --editor {{editor}}
+    lake build bidc
+    .lake/build/bin/bidc editor install --editor {{editor}}
 
 # Remove .bid syntax highlighting from the editor
 editor-uninstall editor="vscode":
-    uv run bidc editor uninstall --editor {{editor}}
+    lake build bidc
+    .lake/build/bin/bidc editor uninstall --editor {{editor}}
 
 # --- develop -----------------------------------------------------------------
 
-# Compile every system and report; fails on any error
+# Compile every system and report; fails on any error, with the Lean compiler
 check:
-    uv run bidc check
+    lake build bidc
+    .lake/build/bin/bidc check
 
-# Compile and write out/<system>/
+# Compile and write out/<system>/, with the Lean compiler
 build:
-    uv run bidc build
+    lake build bidc
+    .lake/build/bin/bidc build
 
-# Show what the system says at one position, e.g. `just explain 1H-P-1S`
+# Show what the system says at one position, e.g. `just explain 1H-P-1S`, with the Lean compiler
 explain auction="":
-    uv run bidc explain {{auction}}
+    lake build bidc
+    .lake/build/bin/bidc explain {{auction}}
 
-# Size and shape of the compiled graph
+# Size and shape of the compiled graph, with the Lean compiler
 stats:
-    uv run bidc stats
+    lake build bidc
+    .lake/build/bin/bidc stats
 
-# Run the compiler's test suite (on a small fixture system; seconds)
+# Build the Lean compiler, checking every proof in it
+prove:
+    lake build
+
+# The compiler's golden tests (tests/golden/fast), and the reader's on exports from it (small fixture systems; under a minute)
 test:
-    uv run pytest -q
+    lake build bidc bidtest
+    lake test
+    cd reader && BIDC={{quote(source_directory() / ".lake/build/bin/bidc")}} uv run pytest -q
 
-# Integration tests: compile every real system under systems/ and check it as data
+# The golden tests on whole systems: goren and sayc-booklet checked, every system's conformance (minutes); `lake exe bidtest big` adds sayc and two-over-one
 test-systems:
-    uv run pytest -q -m integration
+    lake build bidc bidtest
+    .lake/build/bin/bidtest systems
 
-# Check every system against its specification (systems/<id>/conformance/*.conf)
+# Check every system against its specification (systems/<id>/conformance/*.conf), with the Lean compiler
 conform:
-    uv run bidc conform
+    lake build bidc
+    .lake/build/bin/bidc conform

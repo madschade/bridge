@@ -1,0 +1,13 @@
+warning: 1 position(s) have no rule (1 distinct situations to write)
+           1  responder, turn 1
+              e.g. 1H/P
+
+warning: 2 position(s) leave some hands without a call (2 rule set(s) without `cover`)
+           1  t4.bid:2: __root__
+              e.g. : 7-4-1-1 13hcp 0A 1K, 7-4-1-1 13hcp 0A 2K
+           1  t4.bid:9: responder, partner-opened 1-major as M
+              e.g. 1H/P: 7-4-1-1 6hcp 0A 0K, 7-4-1-1 6hcp 0A 1K
+
+3 distinct nodes (2 system, 1 opponent) · 0 shared subtrees
+PASS  0 error(s), 2 warning(s)
+exit 0

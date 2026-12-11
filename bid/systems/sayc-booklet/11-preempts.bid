@@ -1,0 +1,45 @@
+# ===========================================================================
+# Preemptive openings — one ladder, instantiated per suit
+# ===========================================================================
+# A weak two is the same bid in three suits, so it is written once.
+#
+# `prio` is a parameter because two six-card suits both qualify for a weak two.
+# The higher-ranking suit is preempted — it costs the opponents more — and the
+# priorities passed in at the call site decide it. A seven-card suit outranks
+# every six-card one.
+
+ladder weak-two(T, prio)
+  domain {T} 6
+  trump  {T}
+  2{T}  hcp 5-11, {T} 6   priority {prio}   @weak-two
+    shows 5-11 HCP; exactly six {T:name}
+    denies the values to open at the one level
+    why   A weak two describes a hand that cannot open but can make the
+          opponents guess: six cards, no more, and not enough strength for a
+          one-level opening. Exactly six — with seven, preempt one level
+          higher.
+
+# The booklet sizes a three- or four-level preempt opposite an unpassed partner
+# by vulnerability: within two tricks of the bid vulnerable against not, three
+# at equal vulnerability, four at favourable. Positions know neither the
+# vulnerability nor playing tricks, so the strength and suit length stand in
+# for them as tuning values (02-tuning.bid).
+ladder three-level(T, prio)
+  domain {T} {preempt-three-length}+
+  trump  {T}
+  3{T}  hcp {preempt-min}-{preempt-max}, {T} {preempt-three-length}+   priority {prio}   @preempt
+    shows {preempt-min}-{preempt-max} HCP; {preempt-three-length}+ {T:name}
+    why   Seven cards and no opening values: bid to the level your own trumps
+          will stand up at, immediately, before the opponents can describe
+          their hands to each other.
+
+# Eight cards: one level higher again. SAYC's booklet presumes four-level
+# openings (a double of one is takeout through 4D, penalty from 4H) without
+# describing them; this is the standard preempt.
+ladder four-level(T, prio)
+  domain {T} {preempt-four-length}+
+  trump  {T}
+  4{T}  hcp {preempt-min}-{preempt-max}, {T} {preempt-four-length}+   priority {prio}   @preempt
+    shows {preempt-min}-{preempt-max} HCP; {preempt-four-length}+ {T:name}
+    why   Eight trumps and no defence: take the auction to the four level at
+          once.

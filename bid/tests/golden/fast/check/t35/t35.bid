@@ -1,0 +1,7 @@
+system t35
+open
+  1NT  hcp 15-17, short 2+, H<=4, S<=4
+  pass  priority -1   else
+on responder, partner-opened 1NT
+  cover
+  3NT  hcp 10-

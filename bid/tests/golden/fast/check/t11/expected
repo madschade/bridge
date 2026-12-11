@@ -1,0 +1,15 @@
+t11.bid:4: error: `else` on P is too narrow: 70828 hand class(es) match no call at all
+   hint: unclaimed examples: 7-4-1-1 11hcp 0A 1K, 7-4-1-1 11hcp 0A 2K, 7-4-1-1 11hcp 0A 3K
+         widen this rule, or add a sibling that claims them
+
+warning: 1 position(s) have no rule (1 distinct situations to write)
+           1  responder, turn 1
+              e.g. 1N/P
+
+warning: 1 position(s) leave some hands without a call (1 rule set(s) without `cover`)
+           1  t11.bid:2: __root__
+              e.g. : 7-4-1-1 11hcp 0A 1K, 7-4-1-1 11hcp 0A 2K
+
+3 distinct nodes (2 system, 1 opponent) · 0 shared subtrees
+FAIL  1 error(s), 2 warning(s)
+exit 1

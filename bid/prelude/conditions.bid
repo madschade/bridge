@@ -1,0 +1,128 @@
+# The conditions a guard tests a position with, each defined over the state of
+# the auction, as seen by the seat to call: `me`, `partner`, `lho`, `rho`, the
+# sides `us` and `them`, and the auction's `opening`, `standing` bid, passes
+# and flags. A word in capitals in a condition's name is a slot: a kind of
+# bid or a tag (C), a count (N), a word (W), or a variable to bind (M, T, V).
+
+# -- roles --
+
+condition dealer      not opening.bid
+condition opener      opening.seat = me
+condition responder   opening.seat = partner
+condition overcaller  opening.seat in them, (not us.acted | us.first-actor = me)
+condition advancer    opening.seat in them, us.acted, us.first-actor != me
+condition anyone
+
+# -- contest --
+
+condition uncontested         not them.acted
+condition contested           them.acted
+# The other side has made no bid; a double or redouble is allowed.
+condition no-intervening-bid  not them.last-bid
+condition intervening-bid     them.last-bid
+
+# -- openings --
+
+condition partner-opened C as M  opening.seat = partner, opening.bid in C, opening.bid.strain as M
+condition partner-opened C       opening.seat = partner, opening.bid in C
+condition we-opened C as M       opening.seat = me, opening.bid in C, opening.bid.strain as M
+condition we-opened C            opening.seat = me, opening.bid in C
+condition they-opened            opening.seat in them
+condition they-opened C          opening.seat in them, opening.bid in C
+condition they-opened C as M     opening.seat in them, opening.bid in C, opening.bid.strain as M
+
+# -- the standing contract --
+
+condition we-own-contract    standing.seat in us
+condition they-own-contract  standing.seat in them
+condition partner-contract   standing.seat = partner
+condition my-contract        standing.seat = me
+condition contract-suit      standing.bid in suit
+condition contract-notrump   standing.bid in notrump
+condition contract as V      standing.bid.strain as V
+condition at-game            standing.bid.level >= standing.bid.game-level
+condition below-game         not at-game
+condition level N            standing.level N
+condition undoubled          standing.doubled = undoubled
+condition doubled            standing.doubled = doubled
+condition redoubled          standing.doubled = redoubled
+# Passes since the last call that was not one: two after a bid is the
+# pass-out seat.
+condition trailing-passes N  trailing-passes N
+# The width of partner's shown range: narrow after a limit bid.
+condition partner-range N    partner.range N
+
+# -- what they did --
+
+# A double acts on an opponent's bid: the standing bid is ours, doubled.
+condition they-doubled             standing.doubled = doubled, standing.seat in us
+condition they-overcalled          opening.seat in us, them.last-bid in suit
+condition they-overcalled as T     opening.seat in us, them.last-bid in suit, them.last-bid.strain as T
+condition they-overcalled-notrump  opening.seat in us, them.last-bid in notrump
+condition their-suits N            them.suits.count N
+condition they-showed W            W in them.suits
+# The suit they are bidding now: the strain of their last bid, or after a
+# notrump bid, the last suit they showed.
+condition their-suit as V
+  them.suits.count >= 1,
+  (them.last-bid in suit, them.last-bid.strain as V | them.last-bid in notrump, them.suits.last as V)
+
+# -- bids made --
+
+condition partner-bid C as M  partner.last-bid in C, partner.last-bid.strain as M
+condition partner-bid C       partner.last-bid in C
+condition we-bid C as M       me.last-bid in C, me.last-bid.strain as M
+condition we-bid C            me.last-bid in C
+condition we-have-bid         me.last-bid
+condition our-first-call      not me.last-bid
+
+# -- turns --
+
+condition our-calls N                        me.calls N
+condition our-calls-since-opening N          opening.bid, me.since-opening N
+condition our-calls-since-partner-entered N  me.since-partner-entered N
+condition partner-calls N                    partner.calls N
+condition our-first-turn                     me.calls 0
+condition we-have-acted                      me.acted
+condition only-passed                        me.calls >=1, not me.acted
+condition competed N                         me.competed N
+condition partner-acted-since-me             me.partner-acted-since
+condition partner-bid-since-me               me.partner-bid-since
+condition partner-bid-since-my-call          me.partner-bid-since-call
+condition partner-ran                        partner.ran-from-double
+
+# -- last calls --
+
+condition partner-doubled    partner.last-call = X
+condition partner-redoubled  partner.last-call = XX
+condition partner-passed     partner.last-call = pass
+condition we-doubled         me.last-call = X
+
+# -- fit --
+
+condition fit as V  us.fit as V
+condition fit       us.fit
+condition no-fit    not us.fit
+
+# The one of the pair no variable is bound to yet: the other major.
+condition other-major as V  other major as V
+condition other-minor as V  other minor as V
+
+# -- obligations --
+
+condition forcing           us.force = forcing | us.force = game-forcing
+condition game-forcing      us.force = game-forcing
+condition invitational      us.force = invitational
+condition not-forcing       not forcing
+condition unforced          us.force = none
+condition they-forcing      them.force = forcing | them.force = game-forcing | them.asking
+condition they-not-forcing  not they-forcing
+condition they-asking       them.asking
+condition they-asking as V  them.asking, them.last-bid in suit, them.last-bid.strain as V
+condition asking W          us.asking = W
+condition asking            us.asking
+
+# -- flags and depth --
+
+condition flag W   W in flags
+condition depth N  depth N

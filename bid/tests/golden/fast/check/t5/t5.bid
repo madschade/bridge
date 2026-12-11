@@ -1,0 +1,12 @@
+system t5
+open
+  cover
+  1S  hcp 12+, S 5+   priority 1
+  pass  priority -1   else
+on overcaller
+  pass any   priority -1
+on responder
+  4S   team-hcp 25+, team S 8+   priority 3
+  2S   team-hcp-max 25+, team S 8+   priority 2
+  3NT  team-hcp 50+   priority 1
+  pass  priority -1   else

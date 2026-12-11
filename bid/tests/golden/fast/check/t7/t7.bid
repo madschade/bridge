@@ -1,0 +1,19 @@
+system t7
+open
+  1NT  hcp 15-17   priority 1
+  pass  priority -1   else
+on overcaller
+  pass any   priority -1
+on advancer
+  pass any   priority -1
+on responder, partner-opened 1NT
+  partial
+  3C  C 6+, hcp 10+   priority 2
+  pass  priority -1   else
+    shows the situation's pass
+on anyone, partner-opened 1NT
+  fallback
+  3NT  hcp 10+   priority 1
+  2NT  hcp 8-9
+  pass  priority -1   else
+    shows the fallback's pass

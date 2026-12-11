@@ -1,0 +1,3 @@
+t34.bid:2: error: team-hcp needs a position to read partner's hand from
+  hint: use it in a call rule, not in a `def` or a `domain`
+exit 2

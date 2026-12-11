@@ -12,7 +12,7 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 from typing import TypedDict
 
-from bidc.bidding.choose import Choice, ChoiceJson
+from bidreader.choose import Choice, ChoiceJson
 from bridgetypes import calls
 from bridgetypes.auction import Auction
 from bridgetypes.board import dealer, vulnerability, vulnerable

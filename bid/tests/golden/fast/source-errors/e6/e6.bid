@@ -1,0 +1,9 @@
+system e6
+open
+  1NT  hcp 15-17
+  1S  sp 12+
+  pass any   priority -1
+on overcaller
+  pass any   priority -1
+on advancer
+  pass any   priority -1

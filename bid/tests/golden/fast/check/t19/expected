@@ -1,0 +1,9 @@
+warning: 2 position(s) have no rule (2 distinct situations to write)
+           1  opener, after a forcing call, turn 2
+              e.g. 1C/P/1S/P
+           1  opener, turn 2
+              e.g. 1C/P/1N/P
+
+9 distinct nodes (5 system, 4 opponent) · 0 shared subtrees
+PASS  0 error(s), 1 warning(s)
+exit 0

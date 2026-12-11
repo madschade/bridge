@@ -1,0 +1,20 @@
+FAIL  conformance/a.conf:13  wrong
+        14: 1N shows hcp 16-17 — also made with hands outside it, e.g. 4-4-3-2 15hcp 0A 1K, 4-4-3-2 15hcp 0A 2K, 4-4-3-2 15hcp 0A 3K
+        15: hand 4-3-3-3 16 -> 1S — the system bids 1N
+        16: 1S absent — the system makes it
+        17: 3N present — the system does not make this call here
+        19: 2S forcing — it leaves the force none
+FAIL  conformance/b.conf:1  unreachable
+        3: 2H present — the system never reaches this auction: 1H is not a call it makes
+FAIL  conformance/b.conf:4  shown
+        6: hand 0-4-4-5 13 -> P — this hand cannot reach the position
+FAIL  conformance/b.conf:13  odd lines
+        14: 1N wobbly — unknown expectation 'wobbly'
+        15: hand 4-3-3 16 -> 1N — expected `hand S-H-D-C <hcp> -> <call>`
+        16: 1N shows team-hcp 25+ — team-hcp needs a position to read partner's hand from
+        17: 1N shows hcp 15- — constraint ended unexpectedly
+KNOWN conformance/b.conf:10  still known  (later)
+FIXED conformance/b.conf:7  stale known: passes — remove its `known`
+ok    conformance/a.conf:1  openings
+mini: 1 passed, 4 failed, 1 known, 1 fixed of 7
+exit 1

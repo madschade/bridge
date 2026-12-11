@@ -1,0 +1,5 @@
+system t26
+open
+  1C  hcp 12+, note "one ace"   priority 1
+  1D  hcp 12+, note "two aces"
+  pass  priority -1   else

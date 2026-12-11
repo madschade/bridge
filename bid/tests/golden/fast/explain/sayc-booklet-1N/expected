@@ -1,0 +1,16 @@
+[1m1N[0m  1NT
+  when        hcp 15-17, C <=5, D <=5, H <=4, S <=4, short 2+, doubletons <=1
+  shows       15-17 HCP
+  shows       balanced
+  shows       no five-card major
+  why         The strong notrump. A five-card major opens the major instead, so partner can count on 1NT denying one.
+
+[1mnext calls[0m (6):
+  · X   X (penalty)            hcp 15+
+  · 2S  2♠                     hcp 8-16, S 5+
+  · 2H  2♥                     hcp 8-16, H 5+
+  · 2D  2♦                     hcp 8-16, D 5+
+  · 2C  2♣                     hcp 8-16, C 5+
+  · P   Pass
+[2msituation   60-overcalls.bid:217[0m
+exit 0

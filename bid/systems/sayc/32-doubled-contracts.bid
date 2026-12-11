@@ -1,0 +1,58 @@
+# ===========================================================================
+# Doubled contracts
+# ===========================================================================
+# Our side's contract has been doubled and it is our turn: stand it, run from it,
+# or redouble. SAYC's redoubles are the booklet's (63-sos-redoubles.bid in
+# sayc-booklet); the rest is the general principle: stand with a fit, run to a
+# long suit without one.
+#
+# All `fallback`: a specific agreement elsewhere (1NT doubled, a transfer
+# doubled, a takeout double of an opening) outranks these.
+
+# Rescuing: a five-card suit of our own, short in partner's.
+ladder rescue(V, P, prio)
+  ^{V}  {V} 5+, {P} <=1   priority {prio}   if {V} != {P}
+    shows five+ {V:name}; short in partner's suit
+    why   Partner's suit is doubled and we have no help for it; a five-card suit
+          of our own is a safer place to play.
+
+# --- partner's suit contract, doubled, three level or lower ------------------
+extend on anyone, partner-contract, partner-bid suit as P, they-doubled, not partner-ran, level <=3, contested
+  cover
+  use rescue(V=S, P={P}, prio=5)
+  use rescue(V=H, P={P}, prio=4)
+  use rescue(V=D, P={P}, prio=3)
+  use rescue(V=C, P={P}, prio=2)
+  pass  priority -1   else
+    shows a fit, or nothing better
+    why   With three or more of partner's suit the doubled contract is as good as
+          any; running would only find a worse one.
+
+# Partner's contract is itself a run from our doubled one: don't rescue the
+# rescue. Partner heard the double and chose this strain over ours; running
+# again only goes a level higher into the same double.
+on anyone, partner-contract, partner-bid suit as P, they-doubled, partner-ran, level <=3, contested
+  fallback
+  cover
+  pass  priority -1   else
+    shows acceptance of partner's choice
+    why   Partner has already run once, knowing our suit; the choice is made.
+
+# --- partner's suit contract, doubled, four level or higher ------------------
+extend on anyone, partner-contract, partner-bid suit as P, they-doubled, level >=4, contested
+  cover
+  pass  priority -1   else
+    shows nothing to add
+    why   Partner chose the contract; stand the double.
+
+# --- partner's notrump contract, doubled --------------------------------------
+on anyone, partner-contract, partner-bid notrump, they-doubled, contested
+  fallback
+  cover
+  XX  team-hcp 30+   priority 1
+    alias XX (to play)
+    shows the values to make it
+    why   Thirty between the hands: the double is wrong, and a redouble says so.
+  pass  priority -1   else
+    shows nothing to add
+    why   Partner chose the contract; stand the double.

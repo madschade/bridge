@@ -1,0 +1,542 @@
+# ===========================================================================
+# Competing — when the opponents come in
+# ===========================================================================
+# Responding to an opening and competing against interference are different
+# systems: the same hand bids differently over a natural overcall than over a
+# takeout double.
+#
+# `O` is our opened suit, `T` theirs. Both bound by the guard.
+
+# --- they overcalled in a suit ---------------------------------------------
+
+on responder, partner-opened 1-suit as O, they-overcalled as T, our-first-turn, contested
+  cover
+  trump {O}
+
+  # SAYC: bids mean what they meant without the overcall, so the raises are the
+  # uncontested ones: single 6-9 and limit 10-11 in support points, game
+  # preemptive. A minor raise may hold one card fewer than uncontested in a
+  # competitive sequence: three for 1D, four for 1C.
+  4{O}  hcp <=9, {O} 5+, short <=1   priority 11   agree {O}
+    shows five+ {O:name}; a singleton or void; fewer than 10 HCP
+    why   With a long fit and shape, so do they. Bidding game at once takes away
+          the room they need to find their own fit.
+  3{O}  sp 10-11, {O} 3+   priority 10   agree {O}   if {O} != C
+    shows three+ {O:name}; 10-11 support points
+    why   The limit raise, as uncontested.
+    forcing invitational
+  3{O}  sp 10-11, {O} 4+   priority 10   agree {O}   if {O} == C
+    shows four+ clubs; 10-11 support points
+    why   The limit raise, with one club fewer than uncontested.
+    forcing invitational
+  2{O}  sp 6-9, {O} 3+   priority 10   agree {O}   if {O} != C
+    shows three+ {O:name}; 6-9 support points
+    why   The single raise, as uncontested.
+  2{O}  sp 6-9, {O} 4+   priority 10   agree {O}   if {O} == C
+    shows four+ clubs; 6-9 support points
+    why   The single raise, with one club fewer than uncontested.
+
+  # SAYC's negative double: through 2S, promising four or more cards in an unbid
+  # major. Which major, and how many, depends on the overcall — see the ladder.
+  use negative-double({O}, {T})
+
+  # A cuebid of their suit is the strong hand: it cannot be natural, so it is
+  # reserved for the one meaning that has nowhere else to go.
+  use cuebid-their-suit({T}, {O})
+
+  # A new suit of our own at the cheapest level — a free bid, so it promises more
+  # than it would have uncontested.
+  use free-bid({O}, {T})
+
+  1NT  resp-1nt, {O} <=2   priority 4
+    shows 6-9 HCP
+    denies three-card {O:name} support
+    why   The 1NT response, as uncontested.
+  2NT  hcp 12-14, {O} <=2   priority 5
+    shows 12-14 HCP; a stopper in {T:name}
+    why   Invitational, and it denies both a fit and a suit worth showing.
+    forcing invitational
+
+  pass   priority -1   else
+    shows no call worth making over the interference
+    why   Their bid took away the cheap descriptive options. With no fit, nothing
+          to double for and not enough for notrump, passing beats inventing a bid
+          at a level the hand cannot support.
+
+# The negative double, one rule per shape of auction; the guards pick exactly
+# one. SAYC promises four or more cards in an unbid major, and a natural bid of
+# that major takes it out of the double's range: a one-level major promises five,
+# so the double over a one-level overcall has exactly four of it; a two-level
+# major promises five and 11+, so the double at the two level holds four, or five
+# without the values. With both majors unbid at the one level, the double has
+# both. With neither unbid (1H (1S), 1S (2H)), it shows the minors. Six points at
+# the one level, from the booklet's 1D (1S) example; at the two level the
+# booklet gives none, and the value is a tuning one (02-tuning.bid).
+ladder negative-double(O, T)
+  X  hcp 6+, H 4+, S 4+   priority 9   if {T} < H, level 1   @negative-double
+    alias X (negative double)
+    shows 6+ HCP; four+ cards in each major
+    why   Both majors are unbid and either could be bid at the one level: the
+          double says "both", which no single bid can.
+    forcing forcing
+  X  hcp {negative-double-two}+, (H 4+ | S 4+), (H <=4 | hcp <=10), (S <=4 | hcp <=10)   priority 9   if {O} < H, {T} < H, level 2   @negative-double
+    alias X (negative double)
+    shows {negative-double-two}+ HCP; four+ cards in a major
+    why   Bidding a major now takes five cards and 11 points; the double shows
+          the major without either.
+    forcing forcing
+  X  hcp 6+, S 4   priority 9   if {O} < H, {T} == H, level 1   @negative-double
+    alias X (negative double)
+    shows 6+ HCP; exactly four spades
+    why   1S would promise five; with four the double shows them.
+    forcing forcing
+  X  hcp {negative-double-two}+, S 4+, (S <=4 | hcp <=10)   priority 9   if {O} < H, {T} == H, level 2   @negative-double
+    alias X (negative double)
+    shows {negative-double-two}+ HCP; four+ spades
+    why   2S would promise five and 11+; the double shows spades without both.
+    forcing forcing
+  X  hcp 6+, H 4 | hcp 5-10, H 5   priority 9   if {O} < H, {T} == S, level 1   @negative-double
+    alias X (negative double)
+    shows four hearts and 6+, or five hearts and 5-10
+    why   Hearts can no longer be bid at the one level, and 2H takes five cards
+          and 11 points.
+    forcing forcing
+  X  hcp {negative-double-two}+, H 4+, (H <=4 | hcp <=10)   priority 9   if {O} < H, {T} == S, level 2   @negative-double
+    alias X (negative double)
+    shows {negative-double-two}+ HCP; four+ hearts
+    why   3H would take a great deal more; the double shows hearts at no cost.
+    forcing forcing
+  X  hcp {negative-double-two}+, S 4+, (S <=4 | hcp <=10)   priority 9   if {O} == H, {T} < H, level 2   @negative-double
+    alias X (negative double)
+    shows {negative-double-two}+ HCP; four+ spades
+    why   The unbid major. 2S would promise five and 11+.
+    forcing forcing
+  X  hcp {negative-double-two}+, H 4+, (H <=4 | hcp <=10)   priority 9   if {O} == S, {T} < H, level 2   @negative-double
+    alias X (negative double)
+    shows {negative-double-two}+ HCP; four+ hearts
+    why   The unbid major. 2H would promise five and 11+.
+    forcing forcing
+  X  hcp 6+, C 4+, D 4+   priority 9   if {O} == H, {T} == S, level 1   @negative-double
+    alias X (negative double)
+    shows 6+ HCP; four+ cards in each minor
+    why   No major is left unbid; the double shows the two suits that are.
+    forcing forcing
+  X  hcp {negative-double-two}+, C 4+, D 4+   priority 9   if {O} == S, {T} == H, level 2   @negative-double
+    alias X (negative double)
+    shows {negative-double-two}+ HCP; four+ cards in each minor
+    why   No major is left unbid; the double shows the two suits that are.
+    forcing forcing
+
+# A cuebid is artificial — their suit is the one call that cannot mean itself —
+# so it carries the hand that has no other way to force. SAYC: it shows values
+# for game, often a game-forcing raise; the booklet's game values are 13+, and
+# its game-forcing raise 13+ support points.
+#
+# `if {T} != {O}` because the opponents may legally overcall the suit we opened.
+# When they do, that call is a raise of our own suit, not a cuebid, and the raise
+# ladder above owns it. Without the guard the two rules collide and file order
+# decides which survives.
+ladder cuebid-their-suit(T, O)
+  2{T}  game-resp, {T} <=2 | sp({O}) 13+, {O} 3+   priority 8   if {T} != {O}
+    alias 2{T:sym} (cuebid)
+    shows a raise to game or better in {O:name}, or a game force with no clear bid
+    why   Bidding the suit they just bid cannot be natural, which is exactly why
+          it is useful: it is the one bid available to a hand too strong for
+          anything else the structure offers.
+    forcing game-forcing
+  3{T}  game-resp, {T} <=2 | sp({O}) 13+, {O} 3+   priority 7   if {T} != {O}
+    alias 3{T:sym} (cuebid)
+    shows a raise to game or better, or a game force
+    why   The same meaning one level higher, when the auction has outrun 2.
+    forcing game-forcing
+
+# Our own suit, bid freely over their overcall (SAYC: a major at the two level is
+# 11+ with five; a one-level major is five, since four go into the negative
+# double). The comparisons pick exactly one:
+# the longest suit, and the higher-ranking of two equal ones — so the lower suits
+# need a strict inequality over the higher. `if` keeps it off our suit and theirs.
+ladder free-bid(O, T)
+  1S  hcp 6+, S 5+, S>=H, S>=D, S>=C   priority 6   if S != {O}, S != {T}
+    shows 6+ HCP; five+ spades
+    why   Natural and forcing, as uncontested — but five cards, since the
+          negative double is the way to show four.
+    forcing forcing
+  2H  hcp 11+, H 5+, H>S, H>=D, H>=C   priority 6   if H != {O}, H != {T}
+    shows 11+ HCP; five+ hearts
+    forcing forcing
+  2D  hcp 11+, D 5+, D>S, D>H, D>=C   priority 6   if D != {O}, D != {T}
+    shows 11+ HCP; five+ diamonds
+    forcing forcing
+  2C  hcp 11+, C 5+, C>S, C>H, C>D   priority 6   if C != {O}, C != {T}
+    shows 11+ HCP; five+ clubs
+    forcing forcing
+
+# --- opener, when they overcall at the three level or higher ------------------
+# Partner responded and the opponents have come in above the two level, where
+# the rebid structure's cheapest-bid patterns no longer land on their calls
+# (50-opener-rebid.bid). SAYC: bids keep their meanings over an intervening bid,
+# and a cuebid of their suit shows game values without a clear direction. The
+# overcall has released opener from bidding, so pass is the minimum.
+ladder opener-high-suit(V, O, R, p)
+  ^{V}  hcp {opener-free-values}+, {V} 5+   priority {p}   if {V} != {O}, {V} != {R}, not they-showed {V}
+    shows five+ {V:name}; extra values
+    why   A new suit at this height promises the values to stand it.
+    forcing forcing
+
+on opener, our-calls 1, we-opened 1-suit as O, partner-bid suit as R, their-suit as T, no-fit, not game-forcing, level >=3, contested
+  cover
+  trump {R}
+  ^{T}  rebid-maximum   priority 10   if {T} != {R}, {T} != {O}
+    shows a cuebid: game values, no clear direction
+    why   Cuebidding their suit shows game values without a clear
+          direction for the moment.
+    forcing game-forcing
+  X  {T} 4+, hcp {opener-free-values}+   priority 9
+    alias X (penalty)
+    shows length in {T:name}; extra values
+    why   Their suit sits badly for them over this hand, and the values are
+          here.
+  4{R}  {R} 4+ | {R} 3+, team-sp {game}+   priority 8   agree {R}   if {R} > D, not they-showed {R}
+    shows a fit for {R:name}
+    why   Four trumps make nine; with game values three will do: bid the game
+          in partner's major.
+  3NT  team-hcp {game}+, {T} 3+   priority 7   if level 3
+    shows game values; their suit held
+    why   Game between the hands and a stopper in their suit.
+  ^{R}  {R} 4+   priority 6   agree {R}   if {R} < H, not they-showed {R}
+    shows four+ {R:name}
+    why   A fit for partner's minor, competing.
+  ^{O}  {O} 6+   priority 5   if {O} != {R}
+    shows six+ {O:name}
+    why   Our own long suit, at the height their overcall forces.
+  use opener-high-suit(V=S, O={O}, R={R}, p=4)
+  use opener-high-suit(V=H, O={O}, R={R}, p=3)
+  use opener-high-suit(V=D, O={O}, R={R}, p=2)
+  use opener-high-suit(V=C, O={O}, R={R}, p=1)
+  pass  priority -1   else
+    shows nothing to add
+    why   Their overcall released this hand from bidding; with nothing more to
+          show, pass.
+
+# --- opener, after partner's negative double ----------------------------------
+# Partner's double named the unbid major(s) (see `negative-double`) and is
+# forcing: with their overcall passed back, opener must bid. Opener treats the
+# double as if partner had bid the promised major and rebids naturally, in the
+# usual bands — minimum, medium, maximum:
+#   a promised major, four cards      at the cheapest level, a jump, or game
+#   their suit held, balanced         notrump, at the cheapest level or 3NT
+#   long trumps in their suit         pass, converting the double to penalties
+#   19+ with no fit                   a cuebid of their suit, forcing to game
+#   otherwise                         our own suit, or another suit of our own
+
+ladder negative-double-major(V, O, T, p)
+  4{V}  {V} 4+, rebid-maximum   priority {p}0   agree {V}   if {V} != {O}, {V} != {T}
+    shows four+ {V:name}; a maximum
+    why   Partner promised four of the major: the fit is there, and so is game.
+  # The jump, while it stays below game: always over a one-level overcall, and
+  # over a two-level one when our major ranks above theirs. Two rules, one call:
+  # the guards cannot both hold.
+  ^^{V}  {V} 4+, rebid-medium   priority {p}0   agree {V}   if {V} != {O}, {V} != {T}, level 1
+    shows four+ {V:name}; a medium hand
+    why   The jump in partner's promised major: game if partner is above a
+          minimum.
+    forcing invitational
+  ^^{V}  {V} 4+, rebid-medium   priority {p}0   agree {V}   if {V} != {O}, {V} > {T}, level 2
+    shows four+ {V:name}; a medium hand
+    why   The jump in partner's promised major: game if partner is above a
+          minimum.
+    forcing invitational
+  ^{V}  {V} 4+, rebid-minimum   priority {p}0   agree {V}   if {V} != {O}, {V} != {T}
+    shows four+ {V:name}; a minimum opening
+    why   The fit partner's double was looking for, at the cheapest level.
+
+ladder negative-double-new-suit(V, O, T, p)
+  ^{V}  {V} 4+, hcp <=18   priority {p}   if {V} != {O}, {V} != {T}
+    shows four+ {V:name}
+    why   Another suit of our own: partner's double asked for a suit, and this
+          is the next best one to offer.
+
+on opener, we-opened 1-suit as O, our-calls 1, partner-doubled, they-overcalled as T, trailing-passes 1, contested
+  cover
+  # The majors first: hearts below spades, as partner may hold both.
+  use negative-double-major(V=H, O={O}, T={T}, p=8)
+  use negative-double-major(V=S, O={O}, T={T}, p=7)
+
+  ^{T}  rebid-maximum   priority 60
+    shows a cuebid: a maximum; no fit found yet
+    why   Game is certain but the strain is not: the cuebid forces partner to
+          keep describing.
+    forcing game-forcing
+  pass  {T} 5+, hcp <=18   priority 55
+    alias Pass (penalty)
+    shows length and strength in {T:name}
+    why   Partner's double has values; with five of their trumps sitting over
+          the overcaller, defending scores better than any contract of ours.
+  3NT  rebid-notrump-jump, balanced, {T} 3+   priority 62   if level <=2
+    shows a balanced maximum; their suit held
+    why   Game values opposite the double's minimum, and their suit stopped.
+  ^N  rebid-balanced-minimum, balanced, {T} 3+   priority 45
+    shows a balanced minimum; their suit held
+    why   No fit for partner's major and a stopper: notrump at the cheapest
+          level describes the hand.
+  ^^{O}  {O} 6+, rebid-medium   priority 40   if level <=2
+    shows six+ {O:name}; a medium hand
+    why   A long suit and extra values, invitational.
+    forcing invitational
+  # Only the minors: a major not opened and not overcalled is a promised one,
+  # shown above.
+  use negative-double-new-suit(V=D, O={O}, T={T}, p=33)
+  use negative-double-new-suit(V=C, O={O}, T={T}, p=32)
+  ^{O}   priority -1   else
+    shows nothing better than our own suit again
+    why   The double is forcing; with no fit, no stopper and no second suit,
+          opener repeats the suit opened at the cheapest level.
+
+# LHO bid over the negative double: opener is no longer forced, but the double
+# still promised its suits. With four of a promised major, compete in it — the
+# cheapest level with a minimum, game with extras; double them with length in
+# their suit; otherwise pass, and partner can act again.
+ladder negative-double-free(V, O, T, p)
+  4{V}  {V} 4+, rebid-extras   priority {p}0   agree {V}   if {V} > D, {V} != {O}, {V} != {T}
+    shows four+ {V:name}; extra values
+    why   The fit the double promised, and the values for game.
+  ^{V}  {V} 4+, rebid-minimum   priority {p}   agree {V}   if {V} > D, {V} != {O}, {V} != {T}, level <=2
+    shows four+ {V:name}; competing
+    why   The fit the double promised: compete in it over their raise.
+
+on opener, we-opened 1-suit as O, our-calls 1, partner-doubled, they-overcalled as T, trailing-passes 0, contested
+  cover
+  use negative-double-free(V=H, O={O}, T={T}, p=8)
+  use negative-double-free(V=S, O={O}, T={T}, p=7)
+  X  {T} 4+, hcp {opener-free-values}+   priority 5
+    alias X (penalty)
+    shows length in {T:name}; extra values
+    why   Their suit sits under this hand: defending doubled scores best.
+  pass  priority -1   else
+    shows no fit for the promised major and nothing more to say
+    why   Their bid released this hand from answering the double; with no fit,
+          pass.
+
+# --- they used a two-suited convention -------------------------------------
+# Michaels (they cuebid our suit) or the unusual 2NT. Their call shows suits, not
+# the one it names. SAYC: double shows at least 10 points; a cuebid of one of their
+# shown suits forces to game. Raises keep their meaning.
+
+ladder raise-over-convention(O)
+  4{O}  hcp <=9, {O} 5+, short <=1   priority 9   agree {O}   if {O} > D
+    shows five+ {O:name}; preemptive
+    why   As without the intervention: shape and few points, bid game at once.
+  ^{O}  sp 6-9, {O} 3+   priority 8   agree {O}   if {O} != C
+    shows three+ {O:name}; 6-9 support points
+    why   The competitive raise, as without the intervention (one trump fewer
+          than uncontested will do).
+  ^{O}  sp 6-9, {O} 4+   priority 8   agree {O}   if {O} == C
+    shows four+ clubs; 6-9 support points
+    why   1C may be three cards, so even in competition the raise takes four.
+
+# Michaels over our major: they have shown the other major and a minor.
+on responder, partner-opened 1-major as O, other-major as X, they-overcalled as O, our-first-turn, contested
+  cover
+  trump {O}
+  X  hcp 10+   priority 10
+    shows 10+ HCP
+    why   The answer to their convention: we have the balance of strength.
+  ^{X}  game-resp   priority 11
+    shows a cuebid of their major; game forcing
+    why   Their shown major cannot be natural for us, so it carries the game
+          force.
+    forcing game-forcing
+  use raise-over-convention({O})
+  pass   priority -1   else
+    shows nothing to add
+
+# Michaels over our minor: they have shown both majors. (`level 2`: over a
+# one-level minor the cuebid is always at the two level; it also ranks this ahead
+# of the general overcall answers, which would tie.)
+on responder, partner-opened 1-minor as O, they-overcalled as O, level 2, our-first-turn, contested
+  cover
+  trump {O}
+  X  hcp 10+   priority 10
+    shows 10+ HCP
+    why   The answer to their convention: we have the balance of strength.
+  ^H  game-resp   priority 11
+    shows a cuebid of their hearts; game forcing
+    why   Hearts are one of the suits they showed: bidding it forces to game.
+    forcing game-forcing
+  use raise-over-convention({O})
+  pass   priority -1   else
+    shows nothing to add
+
+# The unusual 2NT: the two lowest unbid suits.
+on responder, partner-opened 1-suit as O, they-overcalled-notrump, level 2, our-first-turn, contested
+  cover
+  trump {O}
+  X  hcp 10+   priority 10
+    shows 10+ HCP
+    why   The answer to their convention: we have the balance of strength.
+  ^C  game-resp   priority 11   if {O} != C
+    shows a cuebid of their clubs; game forcing
+    why   Clubs are one of the suits they showed: bidding them forces to game.
+    forcing game-forcing
+  ^D  game-resp   priority 11   if {O} == C
+    shows a cuebid of their diamonds; game forcing
+    why   Over 1C their suits are diamonds and hearts: diamonds force to game.
+    forcing game-forcing
+  use raise-over-convention({O})
+  pass   priority -1   else
+    shows nothing to add
+
+# --- they made a takeout double --------------------------------------------
+# SAYC's responses after a takeout double of partner's opening. Redouble shows
+# 10+, but a descriptive bid is preferred when there is one, so it sits below
+# them. A new suit at the one level is forcing and unlimited; at the two level it
+# is weak and natural; a jump in a new suit is weak, like a preempt. 2NT is the
+# strong raise — a limit raise or better — so a jump raise is preemptive.
+
+ladder after-double-suit(V, O, one, jump, two)
+  # SAYC: jump shifts are to play, like a weak two-bid at the two level and a
+  # preemptive three-bid at the three level, so they use those values.
+  ^^{V}  hcp 5-11, {V} 6   priority {jump}   if {V} != {O}, {V} > {O}
+    shows 5-11 HCP; six {V:name}; weak
+    why   After a double a jump in a new suit is to play: the hand of a weak two,
+          bid now to take room from the doubler's side.
+  ^^{V}  hcp {preempt-min}-{preempt-max}, {V} {preempt-three-length}+   priority {jump}   if {V} != {O}, {V} < {O}
+    shows {preempt-min}-{preempt-max} HCP; {preempt-three-length}+ {V:name}; weak
+    why   The three-level jump is the preemptive three-bid: seven cards, few
+          points.
+  # A new suit at the one level: forcing, any strength from 6.
+  1{V}  hcp 6+, {V} 4+   priority {one}
+    shows 6+ HCP; four+ {V:name}
+    why   Forcing and unlimited, exactly as without the double — the cheapest way
+          to show a suit, and partner must bid again.
+    forcing forcing
+  # A new suit at the two level, below the opening: weak and natural.
+  ^{V}  hcp 6-10, {V} 6+   priority {two}   if {V} != {O}, {V} < {O}
+    shows 6-10 HCP; six+ {V:name}
+    why   Not forcing. With a good hand responder redoubles or bids at the one
+          level; this is the long suit on a modest hand.
+
+on responder, partner-opened 1-suit as O, they-doubled, our-first-turn, contested
+  cover
+  trump {O}
+
+  # The strong raise: 2NT, a limit raise or better.
+  2NT  sp 10+, {O} 3+   priority 20   agree {O}   if {O} > D
+    shows a limit raise or better; three+ {O:name}
+    why   Over a double, 2NT shows the strong raise, which frees the jump raise
+          to be preemptive.
+    forcing invitational
+  2NT  sp 10+, {O} 4+   priority 20   agree {O}   if {O} < H
+    shows a limit raise or better; four+ {O:name}
+    forcing invitational
+
+  # The jump raise is preemptive: good trumps, under 10. Over 1C, which may be
+  # three cards, it takes five, so that four make the single raise. Two rules,
+  # one call: the guards cannot both hold.
+  3{O}  sp <=9, {O} 4+   priority 11   agree {O}   if {O} != C
+    shows four+ {O:name}; fewer than 10 support points; preemptive
+    why   The opponents have shown values; taking away a level with a known fit
+          is the point. The strong hands bid 2NT.
+  3{O}  sp <=9, {O} 5+   priority 11   agree {O}   if {O} == C
+    shows five+ clubs; fewer than 10 support points; preemptive
+    why   1C may be three cards, so the preemptive raise takes five. The strong
+          hands bid 2NT.
+
+  # The single raise. In competition one trump fewer will do: three for 1D,
+  # four for 1C.
+  2{O}  sp 6-9, {O} 3+   priority 10   agree {O}   if {O} != C
+    shows three+ {O:name}; 6-9 support points
+    why   The competitive raise, limited because 2NT and redouble cover the
+          strong hands.
+  2{O}  sp 6-9, {O} 4+   priority 10   agree {O}   if {O} == C
+    shows four+ clubs; 6-9 support points
+    why   1C may be three cards; four of them make a competitive fit.
+
+  # Up the line at the one level; the jumps and two-level suits higher first.
+  use after-double-suit(V=S, O={O}, one=7, jump=15, two=6)
+  use after-double-suit(V=H, O={O}, one=8, jump=14, two=5)
+  use after-double-suit(V=D, O={O}, one=9, jump=13, two=4)
+  use after-double-suit(V=C, O={O}, one=9, jump=12, two=3)
+
+  XX  hcp 10+   priority 2
+    alias XX (redouble)
+    shows 10+ HCP
+    why   The balance of strength, with nothing more descriptive to bid: a raise
+          goes through 2NT, a suit through the one level. Redouble invites
+          partner to double them or to compete.
+    forcing invitational
+
+  1NT  hcp 6-9, {O} <=2   priority 1
+    shows 6-9 HCP
+    why   Limited, since a stronger hand would redouble.
+
+  pass   priority -1   else
+    shows a weak hand with no fit and nothing to show
+    why   With redouble for strength and the raises for a fit, a pass here is
+          genuinely weak — which is useful information for partner.
+
+# --- opener, after the opponents came in -----------------------------------
+# Scoped to opener's *second* call with `our-calls 1`.
+#
+# No `cover`: the booklet says only that calls keep their meanings, so the
+# rebids here are the uncontested ones that still apply, and a pass.
+
+# `no-fit`: once partner has raised, the decision is the general one — competing
+# for the part-score, or placing the contract — not this one.
+# `partner-passed`: partner has said nothing over the overcall. When partner bid,
+# opener's rebid is the ordinary structure — calls keep their meanings over an
+# intervening bid — and those rule sets answer.
+on opener, we-opened 1-suit as O, our-calls 1, they-overcalled as T, partner-passed, no-fit, contested
+  4{O}  {O} 6+, rebid-maximum   priority 4   if {O} > D
+    shows six+ {O:name}; a maximum
+    why   A long major and a maximum: game, whatever partner holds.
+  # The jump, wherever it stays below game: at the one level always; at the two
+  # level only when our suit outranks theirs (over 2S, a jump in hearts is 4H).
+  ^^{O}  {O} 6+, rebid-medium   priority 4   if level <=1, {T} != {O}
+    shows six+ {O:name}; a medium hand
+    why   The jump rebid means what it would without the overcall: six cards and
+          a medium hand.
+  ^^{O}  {O} 6+, rebid-medium   priority 4   if level 2, {O} > {T}
+    shows six+ {O:name}; a medium hand
+    why   The jump rebid, over a two-level overcall in a lower suit.
+  ^{O}  {O} 6+, rebid-minimum   priority 4   if level <=2, {T} != {O}
+    shows six+ {O:name}; a minimum
+    why   The cheapest rebid of a six-card suit: competing on length, not
+          showing strength.
+  ^{O}  {O} 6+, rebid-minimum   priority 4   if level 3, {O} > {T}
+    shows six+ {O:name}; a minimum
+    why   The cheapest rebid over a three-level overcall in a lower suit.
+  2NT  rebid-notrump-jump, balanced   priority 3
+    shows a balanced maximum; a stopper in {T:name}
+    why   The hand too strong for a 1NT opening, now with their suit held.
+    forcing invitational
+  pass  any   priority -1
+    shows nothing more to say
+    why   No six-card suit, no balanced extras, no shortness to reopen with: the
+          hand has already been described by the opening.
+
+# --- they overcalled in notrump --------------------------------------------
+# A different hand from a suit overcall and a different problem for us. They have
+# claimed 15-18 balanced, and partner opened, so between us we hold most of what is
+# left — which makes a double a penalty suggestion rather than a request to bid.
+#
+# A separate situation because `they-overcalled as T` binds a suit, and there is no
+# suit here to cuebid or to keep off our own bids.
+
+on responder, partner-opened 1-suit as O, they-overcalled-notrump, level 1, our-first-turn, contested
+  cover
+  trump {O}
+
+  pass   priority -1   else
+    shows no fit, no suit and not the values to double
+    why   With fewer than nine and nothing to show, passing lets partner decide
+          whether to reopen. He knows his own hand and has not heard ours.
+
+# --- opener, after they overcalled in notrump ------------------------------
+# The booklet says nothing here, so opener passes.
+
+on opener, we-opened 1-suit as O, our-calls 1, they-overcalled-notrump, no-fit, contested
+  pass  any   priority -1
+    shows a minimum with nothing to add
+    why   Partner has yet to speak and this hand has no extra. Passing keeps the
+          auction low and leaves the decision with the hand that still has one.

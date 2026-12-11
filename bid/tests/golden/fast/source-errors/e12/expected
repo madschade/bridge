@@ -1,0 +1,27 @@
+e12.bid:6: error: `else` on P is too narrow: 25518 hand class(es) match no call at all
+   hint: unclaimed examples: 4-4-4-1 12hcp 0A 1K, 4-4-4-1 12hcp 0A 2K, 4-4-4-1 12hcp 0A 3K
+         widen this rule, or add a sibling that claims them
+
+e12.bid:4: warning: 1N and 1S both match 4418 hand class(es) at equal priority
+   hint: example: 7-4-1-1 15hcp 0A 2K
+         the matcher would break the tie by file order; set `priority`, or narrow a range
+
+e12.bid:5: warning: 1N and 1H both match 4418 hand class(es) at equal priority
+   hint: example: 6-5-1-1 15hcp 0A 2K
+         the matcher would break the tie by file order; set `priority`, or narrow a range
+
+e12.bid:5: warning: 1S and 1H both match 1894 hand class(es) at equal priority
+   hint: example: 6-5-1-1 12hcp 0A 1K
+         the matcher would break the tie by file order; set `priority`, or narrow a range
+
+warning: 3 position(s) have no rule (1 distinct situations to write)
+           3  responder, turn 1
+              e.g. 1N/P
+
+warning: 1 position(s) leave some hands without a call (1 rule set(s) without `cover`)
+           1  e12.bid:2: __root__
+              e.g. : 4-4-4-1 12hcp 0A 1K, 4-4-4-1 12hcp 0A 2K
+
+7 distinct nodes (4 system, 3 opponent) · 0 shared subtrees
+FAIL  1 error(s), 5 warning(s)
+exit 1

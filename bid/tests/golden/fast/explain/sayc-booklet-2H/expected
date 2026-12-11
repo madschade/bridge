@@ -1,0 +1,17 @@
+[1m2H[0m  2♥
+  when        hcp 5-11, H 6
+  shows       5-11 HCP
+  shows       exactly six hearts
+  denies      the values to open at the one level
+  why         A weak two describes a hand that cannot open but can make the opponents guess: six cards, no more, and not enough strength for a one-level opening. Exactly six — with seven, preempt one level higher.
+  convention  weak-two
+
+[1mnext calls[0m (6):
+  · X   X (takeout double)     hcp 12+, H <=2 | hcp 17+
+  · 2S  2♠                     hcp 8-16, S 5+
+  · 3D  3♦                     hcp 8-16, D 5+
+  · 3C  3♣                     hcp 8-16, C 5+
+  · 3H  3♥                     hcp 10+, C 5+, S 5+ | hcp 10+, D 5+, S 5+
+  · P   Pass
+[2msituation   60-overcalls.bid:175[0m
+exit 0

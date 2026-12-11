@@ -1,0 +1,13 @@
+system e2
+open
+  1NT  hcp 15-17
+  pass any   priority -1
+on responder, partner-opened 7NT
+  use nosuch
+  pass any  priority -1
+on responder
+  pass any  priority -1
+on overcaller
+  pass any   priority -1
+on advancer
+  pass any   priority -1

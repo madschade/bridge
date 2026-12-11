@@ -1,0 +1,130 @@
+# ===========================================================================
+# Facing a one-level major opening
+# ===========================================================================
+# `M` is opener's major, `X` the other one.
+
+# The raise structure, by support points rather than HCP: a singleton opposite a
+# known five-card fit is worth more than its high cards suggest. One ladder,
+# used by both the uncontested and the competitive situations below.
+ladder major-raise(M, step)
+  domain {M} 3+
+  trump  {M}
+
+  4{M}       hcp <=9, {M} 5+, short <=1   priority 3
+    shows five+ {M:name}; a singleton or void; fewer than 10 HCP
+    why   Preemptive, not strong. With a long fit and shape the opponents surely
+          have a fit too, and bidding game at once takes away the room they need
+          to find it. A strong raise goes through Jacoby 2NT instead.
+    agree {M}
+
+  # The booklet gives 10 dummy points to both the single and the limit raise;
+  # the limit raise takes them. It also outranks a two-level new suit: the
+  # booklet makes the limit raise at once with 10-11 and three trumps, since a
+  # later jump raise after a two-level response forces to game.
+  3{M}       {M} 3+, sp 10-11   priority 2
+    shows three+ {M:name}; 10-11 support points
+    why   The limit raise: invitational, not forcing. Opener passes with a
+          minimum and bids game with anything extra. Counted in support points,
+          so a void or singleton can carry a hand into this range on fewer high
+          cards.
+    agree {M}
+    forcing invitational
+
+  {step}{M}  sp 6-10, {M} 3+
+    shows three+ {M:name}; 6-10 support points
+    why   The single raise. It is the most useful bid available on a weak hand
+          with a fit: it tells partner the trump suit is agreed and the hand is
+          minimum, in one call.
+    agree {M}
+
+on responder, partner-opened 1-major as M, other-major as X, our-first-turn, uncontested
+
+  use major-raise(M={M}, step=2)
+
+  # The booklet says only "game-forcing raise", so a three-card game raise could
+  # also bid a new suit and jump in the major next turn. It does not rank them;
+  # here Jacoby takes four trumps and the new suit takes three.
+  2NT  sp({M}) 13+, {M} 4+   priority 4   @jacoby-2nt
+    shows 13+ support points; four+ {M:name}; game-forcing
+    why   Jacoby 2NT: a game-forcing raise that keeps the auction low enough to
+          investigate slam. Opener answers by describing shortness, which is
+          exactly what the strong hand needs to know.
+    agree {M}
+    forcing game-forcing
+
+  1{X}  hcp 6+, {X} 4+, {M} <=3   priority 3
+    shows 6+ HCP; four+ {X:name}
+    denies four-card {M:name} support
+    why   A new suit at the one level costs nothing and may find a second fit.
+          It is forcing: opener must bid again. Preferred over a three-card
+          raise — with four trumps, raise instead.
+    forcing forcing
+
+  use two-level-new-suit({M})
+
+  # With four of the other major the booklet allows both 3NT and the major. It
+  # does not rank them; here the major comes first.
+  3NT  hcp 15-17, balanced, {M} 2, {X} <=3   priority 3
+    shows 15-17 HCP; balanced; two-card {M:name} support
+    why   Game values with no fit and no suit to show: notrump in one bid, and
+          opener can still correct to the major with a long suit.
+
+  use jump-shifts({M})
+
+  use major-1nt-response({M})
+
+  pass  hcp <=5   priority -1
+    shows fewer than six HCP
+    why   Opener may have as few as eleven. With fewer than six there is no
+          game, and bidding only helps the opponents place the contract.
+
+# The 1NT response: not forcing here; a two-over-one system makes it forcing.
+block major-1nt-response(M)
+  1NT  resp-1nt, {M} <=2   priority 1
+    shows 6-9 HCP
+    denies three-card {M:name} support
+    why   The catch-all on a weak hand with no fit. Not a description of a
+          balanced hand — just "I have something, but not a fit, and not enough
+          to introduce a suit at the two level". Any shape qualifies, which is
+          what makes it the floor of the structure. Not forcing.
+
+# A two-level new suit shows 10+ HCP and four+ cards in a minor. A major bid at
+# the two level (2H over 1S) shows 11+ and promises five: the booklet says so of
+# a two-level major in competition, and names no other strength for it. `{M}
+# <=3` rather than <=2: with four trumps, raise instead of introducing a side
+# suit. With two possible suits the booklet does not say which to bid; the
+# length comparisons pick the longest, up the line when two are equal. The limit
+# raise outranks these.
+ladder two-level-new-suit(M)
+  2C  resp-new-suit, C 4+, {M} <=3, C>=D, C>=H   priority 1   if C != {M}
+    shows 10+ HCP; four+ clubs
+    why   A two-level new suit promises real values — opener is entitled to bid
+          again, so responder must be able to stand the next round.
+    forcing forcing
+    sets two-over-one
+  2D  resp-new-suit, D 4+, {M} <=3, D>C, D>=H   priority 1   if D != {M}
+    shows 10+ HCP; four+ diamonds
+    forcing forcing
+    sets two-over-one
+  2H  hcp 11+, H 5+, {M} <=3, H>C, H>D   priority 1   if H != {M}
+    shows 11+ HCP; five+ hearts
+    forcing forcing
+    sets two-over-one
+
+# Strong jump shifts: a jump in a new suit invites slam. The strength is a
+# tuning value (02-tuning.bid). A new suit promises four, as the booklet's
+# two-level new suit does. With four-card support for a major the strong raise
+# is Jacoby 2NT instead.
+ladder strong-jump-shift(V, O, prio)
+  ^^{V}  hcp {strong-jump-shift}+, {V} 4+, {O} <=3   priority {prio}   if {V} != {O}
+    shows four+ {V:name}; slam interest
+    why   The jump says game is certain and slam is in view, before describing
+          anything else. Partner's rebid starts the slam investigation.
+    forcing game-forcing
+
+block jump-shifts(O)
+  use strong-jump-shift(V=S, O={O}, prio=9)
+  use strong-jump-shift(V=H, O={O}, prio=8)
+  use strong-jump-shift(V=D, O={O}, prio=7)
+  use strong-jump-shift(V=C, O={O}, prio=6)
+

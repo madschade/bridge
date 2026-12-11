@@ -1,0 +1,15 @@
+system t24
+open
+  1NT  hcp 15-17   priority 1
+  1C   hcp 12+
+  pass  priority -1   else
+on responder, partner-opened 1-minor
+  1H  any
+on overcaller
+  pass any   priority -1
+on advancer
+  pass any   priority -1
+on opener, we-opened 1-minor, our-calls 1
+  cover
+  1NT  hcp 12-14
+  2NT  hcp 18+

@@ -1,0 +1,14 @@
+system t9
+open
+  4NT  hcp 20+   priority 1
+  pass  priority -1   else
+on responder, partner-opened 4NT
+  cover
+  5C  aces 0 | aces 4
+  5D  aces 1
+  5H  aces 2
+  5S  aces 3
+on overcaller
+  pass any   priority -1
+on advancer
+  pass any   priority -1

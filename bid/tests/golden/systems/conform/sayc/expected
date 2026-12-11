@@ -1,0 +1,124 @@
+ok    conformance/00-sayc.conf:34  one notrump over one heart: 6-10, no four spades, no three hearts
+ok    conformance/00-sayc.conf:40  two over one: 11+ and four of the suit
+ok    conformance/00-sayc.conf:46  the limit raise: three hearts, 10-12 dummy points
+ok    conformance/00-sayc.conf:53  a two-level suit comes before the limit raise
+ok    conformance/00-sayc.conf:58  opener's minimum rebids: to 16
+ok    conformance/00-sayc.conf:66  opener's medium rebids: jump raise 17-18
+ok    conformance/00-sayc.conf:72  a reverse shows 17+
+ok    conformance/00-sayc.conf:77  opener's maximum rebids: jump shift 19+, jump in notrump 18-19
+ok    conformance/00-sayc.conf:85  after a one-level response, sign-off bids: to 10
+ok    conformance/00-sayc.conf:93  after a one-level response, invitations: 11-12
+ok    conformance/00-sayc.conf:103  after Gerber, bids other than five clubs are to play
+ok    conformance/00-sayc.conf:110  Jacoby 2NT answers, without the second suit
+ok    conformance/00-sayc.conf:122  after Jacoby 2NT and a shortness answer, responder signs off or asks for aces
+ok    conformance/00-sayc.conf:128  three notrump over one of a minor: 16-17
+ok    conformance/00-sayc.conf:133  one notrump over one of a minor: 6-10
+ok    conformance/00-sayc.conf:138  a new suit at the two level over one diamond: 11 or more
+ok    conformance/00-sayc.conf:143  raises of a minor: 6-9, and 10-12 invites
+ok    conformance/00-sayc.conf:149  after a two-over-one, preference and invitations
+ok    conformance/00-sayc.conf:158  standing partner's doubled contract with a fit
+ok    conformance/00-sayc.conf:163  after partner's cuebid, opener shows a stopper in notrump
+ok    conformance/00-sayc.conf:168  after a reverse and partner's preference, opener may stop
+ok    conformance/00-sayc.conf:174  responder's 3NT after Stayman is to play
+ok    conformance/00-sayc.conf:180  after two clubs and a suit rebid, three of opener's major is not forcing
+ok    conformance/00-sayc.conf:187  over a new suit, opener without a fit rebids his suit with a minimum, or bids notrump with a maximum
+ok    conformance/00-sayc.conf:194  three of a major over one notrump: six cards, 15 or more
+ok    conformance/00-sayc.conf:200  over an opening and a new-suit response, the fourth seat bids the unbid suits
+ok    conformance/00-sayc.conf:215  over an opening and a 1NT response, a two-level suit is not a jump
+ok    sayc-booklet/conformance/01-openings.conf:6  one notrump is 15-17 balanced
+ok    sayc-booklet/conformance/01-openings.conf:11  five-four-two-two is not balanced: it opens the suit
+ok    sayc-booklet/conformance/01-openings.conf:15  two notrump is 20-21 balanced
+ok    sayc-booklet/conformance/01-openings.conf:19  three notrump is 25-27 balanced
+ok    sayc-booklet/conformance/01-openings.conf:23  one of a major promises five
+ok    sayc-booklet/conformance/01-openings.conf:28  with five-five, open the higher suit
+ok    sayc-booklet/conformance/01-openings.conf:32  with four-four in the minors, open one diamond
+ok    sayc-booklet/conformance/01-openings.conf:36  with three-three in the minors, open one club
+ok    sayc-booklet/conformance/01-openings.conf:40  four-four in the majors, three diamonds and two clubs opens one diamond
+ok    sayc-booklet/conformance/01-openings.conf:44  one diamond suggests four
+ok    sayc-booklet/conformance/01-openings.conf:48  two clubs is strong and artificial
+ok    sayc-booklet/conformance/01-openings.conf:52  weak twos: a six-card suit, 5-11
+ok    sayc-booklet/conformance/01-openings.conf:58  notrump may be opened with a five-card minor
+ok    sayc-booklet/conformance/01-openings.conf:62  with six-six, open the higher suit
+ok    sayc-booklet/conformance/02-notrump.conf:4  Stayman: opener shows hearts first with both majors
+ok    sayc-booklet/conformance/02-notrump.conf:10  a Jacoby transfer is accepted, or super-accepted with 17 and four
+ok    sayc-booklet/conformance/02-notrump.conf:16  after an accepted transfer to spades
+ok    sayc-booklet/conformance/02-notrump.conf:28  two spades relays to three clubs
+ok    sayc-booklet/conformance/02-notrump.conf:33  after the relay, responder passes with clubs or bids three diamonds
+ok    sayc-booklet/conformance/02-notrump.conf:39  three of a minor over one notrump: six cards, invitational
+ok    sayc-booklet/conformance/02-notrump.conf:51  four clubs is Gerber over one notrump
+ok    sayc-booklet/conformance/02-notrump.conf:59  four notrump over one notrump is natural, inviting six
+ok    sayc-booklet/conformance/02-notrump.conf:65  over a double of one notrump, Stayman and transfers stay on
+ok    sayc-booklet/conformance/02-notrump.conf:72  over an overcall of one notrump, the cuebid is a game-forcing Stayman
+ok    sayc-booklet/conformance/02-notrump.conf:77  completing a doubled transfer shows a real fit
+ok    sayc-booklet/conformance/02-notrump.conf:83  responses to two notrump
+ok    sayc-booklet/conformance/02-notrump.conf:96  responses to three notrump
+ok    sayc-booklet/conformance/02-notrump.conf:107  Stayman is non-forcing: responder may pass the answer
+ok    sayc-booklet/conformance/02-notrump.conf:120  a Jacoby transfer shows five of the major
+ok    sayc-booklet/conformance/02-notrump.conf:134  after the relay and three diamonds, opener passes
+ok    sayc-booklet/conformance/02-notrump.conf:139  Gerber answers by steps
+ok    sayc-booklet/conformance/02-notrump.conf:164  over a double of one notrump, transfers stay on
+ok    sayc-booklet/conformance/02-notrump.conf:169  over an overcall of one notrump, a suit is natural
+ok    sayc-booklet/conformance/02-notrump.conf:175  over a double of the transfer, pass with only two of the major
+ok    sayc-booklet/conformance/03-majors.conf:4  one spade over one heart: four spades, 6+
+ok    sayc-booklet/conformance/03-majors.conf:21  the single raise: three hearts, 6-10 dummy points
+ok    sayc-booklet/conformance/03-majors.conf:27  Jacoby 2NT: a game-forcing raise, 13+ dummy points
+ok    sayc-booklet/conformance/03-majors.conf:36  strong jump shifts
+ok    sayc-booklet/conformance/03-majors.conf:55  three notrump over one heart: 15-17 balanced, two hearts
+ok    sayc-booklet/conformance/03-majors.conf:60  the preemptive raise to four
+ok    sayc-booklet/conformance/04-minors.conf:4  raising one diamond takes four, one club five
+ok    sayc-booklet/conformance/04-minors.conf:11  two notrump over one of a minor: 13-15, game forcing
+ok    sayc-booklet/conformance/04-minors.conf:22  up the line at the one level
+ok    sayc-booklet/conformance/04-minors.conf:27  there is no forcing minor-suit raise
+ok    sayc-booklet/conformance/05-responder-rebids.conf:31  the fourth suit forces one round
+ok    sayc-booklet/conformance/05-responder-rebids.conf:36  after opener's one notrump, a new suit is not forcing
+ok    sayc-booklet/conformance/05-responder-rebids.conf:41  after opener's one notrump, a reverse forces to game
+ok    sayc-booklet/conformance/05-responder-rebids.conf:54  a two-over-one promises a second bid
+ok    sayc-booklet/conformance/06-strong-2c.conf:3  responses to two clubs
+ok    sayc-booklet/conformance/06-strong-2c.conf:11  two notrump rebid is 22-24, with the 2NT responses
+ok    sayc-booklet/conformance/06-strong-2c.conf:30  over a double of two clubs, two diamonds is natural and positive
+ok    sayc-booklet/conformance/06-strong-2c.conf:35  after a positive that takes 2NT away, a balanced opener rebids 3NT
+ok    sayc-booklet/conformance/06-strong-2c.conf:43  after the 2D waiting bid, 2NT is still 22-24 and 3NT 25+
+ok    sayc-booklet/conformance/07-weak-twos.conf:3  responses to a weak two
+ok    sayc-booklet/conformance/07-weak-twos.conf:11  opener over the 2NT enquiry
+ok    sayc-booklet/conformance/07-weak-twos.conf:17  the 2NT enquiry stays on over interference
+ok    sayc-booklet/conformance/07-weak-twos.conf:22  over a new suit, opener raises a major with three
+ok    sayc-booklet/conformance/07-weak-twos.conf:33  over a new suit, opener without a fit rebids his suit with a minimum, notrump with a maximum
+ok    sayc-booklet/conformance/08-slam.conf:3  Blackwood answers by steps
+ok    sayc-booklet/conformance/08-slam.conf:11  five notrump asks for kings, answered by steps
+ok    sayc-booklet/conformance/08-slam.conf:21  the Grand Slam Force: seven with two of the top three trump honours
+ok    sayc-booklet/conformance/09-defence.conf:3  overcalls show 8-16
+ok    sayc-booklet/conformance/09-defence.conf:9  the cuebid of opener's suit asks about the overcall
+ok    sayc-booklet/conformance/09-defence.conf:16  one notrump overcall: 15-18 balanced
+ok    sayc-booklet/conformance/09-defence.conf:21  over the notrump overcall, two clubs is Stayman
+ok    sayc-booklet/conformance/09-defence.conf:26  the unusual 2NT: the two lowest unbid suits
+ok    sayc-booklet/conformance/09-defence.conf:33  jump overcalls are preemptive
+ok    sayc-booklet/conformance/09-defence.conf:38  Michaels over a minor: both majors
+ok    sayc-booklet/conformance/09-defence.conf:43  Michaels over a major: the other major and a minor
+ok    sayc-booklet/conformance/09-defence.conf:48  over a major Michaels, 2NT asks for the minor
+ok    sayc-booklet/conformance/09-defence.conf:56  a reopening notrump is 10-15
+ok    sayc-booklet/conformance/09-defence.conf:61  a double of an opening preempt: takeout below game, penalty at game
+ok    sayc-booklet/conformance/09-defence.conf:68  over a takeout double, a below-game jump is invitational
+ok    sayc-booklet/conformance/09-defence.conf:73  over a takeout double, the cuebid forces
+ok    sayc-booklet/conformance/09-defence.conf:78  over their Stayman or transfer, a double is lead-directing
+ok    sayc-booklet/conformance/10-competitive.conf:4  negative double over one diamond: both majors
+ok    sayc-booklet/conformance/10-competitive.conf:10  negative double over one heart: exactly four spades
+ok    sayc-booklet/conformance/10-competitive.conf:16  negative double over one spade: four hearts, or five without the values
+ok    sayc-booklet/conformance/10-competitive.conf:21  a free major at the two level: 11+ and five
+ok    sayc-booklet/conformance/10-competitive.conf:26  a cuebid of their suit shows game values
+ok    sayc-booklet/conformance/10-competitive.conf:31  over an overcall, raise with three rather than notrump without a stopper
+ok    sayc-booklet/conformance/10-competitive.conf:36  after their takeout double
+ok    sayc-booklet/conformance/10-competitive.conf:48  after their takeout double, a jump shift is to play
+ok    sayc-booklet/conformance/10-competitive.conf:54  the SOS redouble: support for at least two of the unbid suits
+ok    sayc-booklet/conformance/10-competitive.conf:61  a redouble at the four level is to play
+ok    sayc-booklet/conformance/10-competitive.conf:66  against their two-suited convention: double with 10+, cuebid forces
+ok    sayc-booklet/conformance/10-competitive.conf:72  a convention is off once they bid: two notrump is natural
+ok    sayc-booklet/conformance/10-competitive.conf:77  after partner's cuebid, opener never raises their suit
+ok    sayc-booklet/conformance/11-later-rounds.conf:4  over a raise of their suit, opener raises the major partner's double promised
+ok    sayc-booklet/conformance/11-later-rounds.conf:10  a doubled two notrump keeps its conventional responses
+ok    sayc-booklet/conformance/11-later-rounds.conf:17  after a transfer over 2C-2D-2NT, five-three-three-two offers 3NT
+ok    sayc-booklet/conformance/11-later-rounds.conf:25  dummy points: a singleton is worth less with only three trumps
+ok    sayc-booklet/conformance/11-later-rounds.conf:31  after a transfer over 1NT, responder's 3NT offers a choice of games
+ok    sayc-booklet/conformance/11-later-rounds.conf:37  opener's 3NT rebid, raised to game, is to play
+ok    sayc-booklet/conformance/11-later-rounds.conf:43  a weak two raised to 3NT is to play
+sayc: 122 passed, 0 failed, 0 known, 0 fixed of 122
+exit 0

@@ -1,0 +1,11 @@
+system t18
+open
+  1C  hcp 13+, C 3+
+  pass any   priority -1
+on responder, partner-opened 1-minor as m, our-first-turn, uncontested
+  1S  hcp 6+, S 4+   forcing forcing
+  pass hcp <=5   priority -1
+on overcaller
+  pass any   priority -1
+on advancer
+  pass any   priority -1
