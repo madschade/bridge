@@ -1,0 +1,8 @@
+[1mP[0m  Pass
+  when        tp <=12
+  shows       no opening bid
+  why         Not the strength to open and no shape to preempt.
+
+[33mno rule describes this position[0m
+[2mthe auction cannot legitimately end here, so this is a gap — `bidc check` lists it with the situation to write[0m
+exit 0

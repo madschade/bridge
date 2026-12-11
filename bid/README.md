@@ -3,9 +3,9 @@
 A bidding system is written as rules in `.bid` files under `systems/<id>/`.
 `bidc` compiles them into the bidding graph, and **proves** the system is
 complete while doing it. One directory per system, named by the system's id.
-Systems share chapters — Stayman, the slam conventions, competitive bidding —
-by importing them from `conventions/` (see [Modules](#modules)), so a new
-system writes only what it plays differently.
+A system that plays another with changes `extends` it (see [Extending a
+system](#extending-a-system)), so a new system writes only what it plays
+differently.
 
 ## Install
 
@@ -24,13 +24,24 @@ its own directory.
 
 ## Develop
 
+The recipes run the Lean compiler, `.lake/build/bin/bidc`, building it first.
+`just test` and `just test-systems` also run the Python compiler's tests, and
+`just install` installs the Python `bidc`, until `python/` is deleted.
+
+The compiler's tests are golden: `tests/golden/<suite>/<group>/<case>/` holds a
+command line (`args`) and what `bidc` must print (`expected`), and
+`tests/Run.lean` runs them (`lake test` for the `fast` suite, `lake exe bidtest
+systems` or `big` for whole systems). `lake exe bidtest --bless <suite>`
+rewrites a suite's expected outputs from what `bidc` prints now: review the
+diff before committing it.
+
 ```sh
 just check             # compile and report; non-zero exit on any error
 just build             # compile and write out/
 just explain 1H-P-1S
 just stats
-just test              # unit tests, on a small fixture system
-just test-systems      # integration: compile every real system as data
+just test              # golden tests (tests/golden/fast), small fixture systems
+just test-systems      # golden tests on whole systems (tests/golden/systems)
 just conform           # check every system against its specification
                        # `just lint` / `just fmt` live in the repo-root Justfile
 ```
@@ -68,17 +79,17 @@ take the balanced 15-17s. What a call **shows** — what its seat is known to
 hold from then on, which every later position reads — is its rule less the
 hands a higher-priority sibling takes, so the rebids after 1D never have to
 cover a 15-17 balanced hand. Both obligations are proved by exhaustive
-evaluation over **94,236 hand classes** — every (shape, HCP, aces, kings) some
+evaluation over **93,692 hand classes** — every (shape, HCP, aces, kings) some
 real hand has, across the 560 shapes — as bitsets. A position whose rules say
 which suit an honour is in (`top`, `ak`, `side-ak`) is proved over a refined
 universe instead, where each class is split by which of the ace, king and queen
-each suit holds: 2,119,680 classes, built only when such a position is reached.
+each suit holds: 2,116,496 classes, built only when such a position is reached.
 What a call there shows is projected back onto the coarse classes for the
 positions after it, which can only make them consider more hands, never fewer. No solver, no sampling, and a failure prints witness
 hands:
 
 ```
-conventions/standard-openings.bid:15: error: `cover` fails in root '__root__': 112 of 94236
+systems/sayc-booklet/10-standard-openings.bid:15: error: `cover` fails in root '__root__': 112 of 94236
 reachable hand classes match no call here
      at: (root)
    hint: uncovered examples: 5-4-2-2 15hcp 1A 1K, 5-4-2-2 15hcp 1A 2K, 5-4-2-2 16hcp 2A 0K
@@ -116,10 +127,12 @@ Line-oriented, indentation-structured. Comments are `#`.
 
 ```
 system <id>              metadata: name, summary, max-depth, extends
-import <module>, ...     read conventions/<module>.bid into this system
-replace <declaration>    override an imported def, ladder, block, `on` or `open`
-extend on <guard>        add rules, `cover` or `fallback` to an imported `on`
+import <module>, ...     read conventions/<module>.bid into this system (no system uses it now)
+replace <declaration>    override an imported def, const, ladder, block, `on` or `open`
+remove on <guard>        drop an imported `on`
+extend on <guard>        add rules, `cover`, `fallback` or `partial` to an imported `on`
 def <name> <constraint>  a named shorthand
+const <name> <number>    a named number, written {name} in a rule
 ladder <name>(params)    a reusable partition of hand space
 block <name>(params)     a reusable set of call rules
 open                     the root: what we do as dealer
@@ -143,6 +156,21 @@ partnerships bid the same system, so the same situations apply at every seat
 and roles are read relative to whoever is to call. `bidc check` lists the full
 condition vocabulary when it meets an unknown one. `not` negates any condition
 that binds nothing (`not partner-passed`); it counts as one clause.
+
+A `fallback` situation is a general principle: it applies only where no other
+situation matches. A `partial` situation speaks for some hands and leaves the
+rest to the fallback that matches the same position, if one does:
+
+```
+on responder, our-calls 1, partner-opened 1NT, flag stayman
+  partial
+  3C  C 5+, hcp 14+   priority 2
+  pass  priority -1   else
+```
+
+Its own calls rank first, then the fallback's, then one catch-all: its bare
+`else`, or the fallback's. A call it has is its own, and the fallback's rule for
+that call is left out. With no fallback there, it stands alone.
 
 A condition about a bid (`partner-opened`, `we-opened`, `they-opened`,
 `partner-bid`, `we-bid`) names it by kind — `1-major`, `1-minor`, `1-suit`,
@@ -190,6 +218,7 @@ then attributes on indented lines. A trailing `@name` tags a convention.
 | `else` | assert this rule is exactly its siblings' complement |
 | `cover` | (set level) assert the set is total |
 | `fallback` | (set level, `on` only) a general principle: applies only where no other situation matches |
+| `partial` | (set level, `on` only) the set gives calls to some hands; the rest fall to the `fallback` situation of the same position |
 | `domain` / `trump` | (set level) scope the set, and supply `sp`'s trump |
 
 #### Call patterns
@@ -271,7 +300,19 @@ has already settled — no hand can make it, or every hand does — makes the ru
 not apply, or no bound, at that position; neither is an error.
 
 They need a position to read partner from, so they are not allowed in a `def`
-or a set's `domain`.
+or a set's `domain`. The totals they test for are named numbers instead, each
+declared once with `const` and written `{name}` wherever a rule uses it:
+
+```
+const game 25
+
+  4{M}  team-sp {game}+   priority 5
+```
+
+A `const` is filled in once the whole system is read, so a system that
+extends another changes every rule using it with `replace const game 26`. A
+`{name}` left in a situation that is neither a `const` nor a variable its guard
+captures is an error.
 
 `team-aces` and `team-kings` are counts, so partner's side is a set, not a range:
 after "none or all four" partner holds 0 or 4, never 2. This hand qualifies only
@@ -326,24 +367,20 @@ ladder major-raise(M, step)
 The opponents need no rules of their own: they bid the same system, so their
 calls, passes included, come from the same situations.
 
-### Modules
+### Files
 
-A module is a `.bid` file in `conventions/` that declares no `system`. A system
-imports the modules it plays, and a module imports the ones it builds on:
+A system is every `.bid` file under `systems/<id>/`, read together as one
+program; only `00-system.bid` declares `system`. The numbers in the file names
+order the chapters for a reader. A rule may use a `def`, a `block` or a `const`
+from any file of the system, or of a system it extends.
 
-```
-system sayc-booklet
-import standard-openings, preempts, major-responses, notrump, slam
-```
-
-Every module is read once however many files import it, and an import cycle is
-an error. What a system and its modules declare is one program, so a module may
-use a `def` it does not declare: the importing system supplies it. That is how
-one notrump module serves any 15-17 or 12-14 system, and why the shared chapters
-are written in partnership totals rather than a fixed opening range.
+`import <module>` reads `conventions/<module>.bid`, from the nearest
+`conventions/` folder, into the system: a chapter shared by systems that do not
+extend one another. No system uses it now; each chapter lives in the one
+system that states it.
 
 A name or a situation declared twice is an error. To play something differently
-from an imported module, `replace` it:
+from a system it extends, `replace` it:
 
 ```
 replace block major-1nt-response(M)
@@ -351,7 +388,7 @@ replace block major-1nt-response(M)
     forcing forcing
 ```
 
-`replace` takes `def`, `ladder`, `block`, `on <guard>` (the guard written as the
+`replace` takes `def`, `const`, `ladder`, `block`, `on <guard>` (the guard written as the
 module writes it) and `open`, and stands in for the original wherever that is
 used. What it replaces must exist, so a module that renames something cannot
 leave a replacement silently overriding nothing. Where a system adds to a
@@ -359,7 +396,7 @@ situation rather than replacing it, a more specific `on` does that without
 `replace`: more clauses win.
 
 To add calls to a situation without restating it, `extend` it. The rules are
-added beside the ones already there, and `cover` or `fallback` may be added
+added beside the ones already there, and `cover`, `fallback` or `partial` may be added
 too; a `domain` or `trump` is changed only by `replace`. What it extends must
 exist, as with `replace`:
 
@@ -369,11 +406,19 @@ extend on anyone, partner-contract, partner-bid suit as P, they-doubled, level >
   pass  priority -1   else
 ```
 
+To take a situation out, `remove` it. The positions it described go to
+whatever else matches them, as if it had never been declared. What it removes
+must exist, and a situation is replaced or removed once:
+
+```
+remove on anyone, asking gerber-kings
+```
+
 ### Extending a system
 
 A system can be another system with changes. `extends` reads the other system
-(`systems/<id>/` beside this one) first: its files, its imports, what it
-replaces and extends. This system's own files are read on top:
+(`systems/<id>/` beside this one) first: its files, what it replaces and
+extends. This system's own files are read on top:
 
 ```
 system two-over-one
@@ -382,10 +427,10 @@ system two-over-one
 ```
 
 The system takes everything the one it extends declares, `max-depth` included,
-unless it says otherwise; its `replace` and `extend` change what that system
-declares, including what that system itself replaced. A module either system
-imports is read once. Systems can extend in a chain (`two-over-one` extends
-`sayc`, which extends `sayc-booklet`); a cycle is an error.
+unless it says otherwise; its `replace`, `remove` and `extend` change what that
+system declares, including what that system itself replaced. Systems can extend
+in a chain (`two-over-one` extends `sayc`, which extends `sayc-booklet`); a
+cycle is an error.
 
 Conformance cases stay with the system (`systems/<id>/conformance/`): a case
 checks an agreement of that system, wherever its rule is written.
@@ -451,7 +496,7 @@ and asks before overwriting unless given `--yes`.
 
 An export is skipped when it is already current. Beside the files it writes
 `.bidc-fingerprint`, a hash of everything they were made from: every source
-file the system reads (its own and each convention it imports), the compiler's
+file the system reads (its own and those of the systems it extends), the compiler's
 own code, and the options that shape the output. When the destination holds
 the files and a matching fingerprint, `export` says so and compiles nothing;
 `--rebuild` exports anyway. The fingerprint is removed before a new export is
@@ -465,26 +510,30 @@ every system exported, so it never names a system whose export failed.
 
 `--web` writes the sharded format a website fetches instead of `bids.json`, `bids.db`
 and `graph.json`: `meanings.json`, each distinct row once; `nodes/<k>.json`, the
-tree in shards of 1,024 nodes, each node `[meaning, ...children]`; and
+tree in shards of 1,024 nodes (`--shard-size` sets another), each node
+`[meaning, ...children]`; and
 `index.json`, the roots, node count, shard size and a `version` hashed from the
 content, for the pages to fetch the other files with `?v=<version>` so a browser
 never mixes two exports. `bidc/export/shards.py` describes the layout.
 
 ### The TypeScript runtime
 
-`bidc runtime --out <dir>` writes `runtime.ts`, the rules a website needs to bid
-by an export: a hand's facts and valuations, whether it meets a `when`, the
-laws of the auction, the contract an auction reaches, and the result of a
-contract. Beside it, `conformance.json` holds Python's answers on seeded hands,
-`when`s and auctions; `bidc runtime --out <dir> --check` checks both runtimes
-against them (the TypeScript under `node`, 22.18 or later).
+`python -m bidreader.runtime --out <dir>` (in `reader/`) writes `runtime.ts`,
+the rules a website needs to bid by an export: a hand's facts and valuations,
+whether it meets a `when`, the laws of the auction, the contract an auction
+reaches, and the result of a contract. Beside it, `conformance.json` holds the
+Python reader's answers on seeded hands, `when`s and auctions; `--check` checks
+both runtimes against them (the TypeScript under `node`, 22.18 or later). It
+is the reader's: nothing in it comes from the compiler.
 
 ### Bidding a hand
 
-`bidc.bidding.db` reads an export and bids dealt hands from it:
+The `bidreader` package (`bid/reader/`) reads an export and bids dealt hands
+from it, without the compiler: it reads only the export's files and
+`bridgetypes`. `bidreader.db` reads `bids.db`:
 
 ```python
-from bidc.bidding.db import Bidder
+from bidreader.db import Bidder
 from bridgetypes.calls import PASS
 from bridgetypes.cards import Card
 
@@ -593,34 +642,39 @@ bid/
 ├── ARCHITECTURE.md        how the compiler is built: the pipeline, the packages, the words the code uses
 ├── Justfile               install / check / build / test (`just bid <recipe>` from the repo root)
 ├── pyproject.toml         the `bidc` package (a member of the repo-root uv workspace)
-├── systems/               ← the bidding systems: metadata, shorthands, imports
+├── systems/               ← the bidding systems, one folder each
 │   ├── sayc-booklet/
-│   │   └── 00-system.bid              SAYC as the booklet states it: its chapters and shorthands
+│   │   ├── 00-system.bid              SAYC as the booklet states it: its chapters and shorthands
+│   │   ├── 01-point-counts.bid        game and slam totals, `const`s: common figures, not the booklet's
+│   │   ├── 02-tuning.bid              judgment values the booklet leaves open, `const`s: ours, by name
+│   │   ├── 10-standard-openings.bid   the openings, with `cover` and `else`
+│   │   ├── 11-preempts.bid            weak twos and 3- and 4-level preempts, one ladder each
+│   │   ├── 20-major-responses.bid     and Jacoby 2NT's continuations
+│   │   ├── 21-minor-responses.bid
+│   │   ├── 30-notrump.bid             Stayman, Jacoby transfers, and their continuations
+│   │   ├── 40-strong-2c.bid           the strong artificial 2C, to the end of its auction
+│   │   ├── 41-weak-two-responses.bid  facing a weak two
+│   │   ├── 42-preempt-responses.bid   facing a three-level preempt
+│   │   ├── 50-opener-rebid.bid
+│   │   ├── 51-responder-rebid.bid
+│   │   ├── 60-overcalls.bid           coming in over their opening
+│   │   ├── 61-advancing.bid           partner overcalled or doubled
+│   │   ├── 62-competing-over-our-opening.bid  when the opponents come in over ours
+│   │   ├── 63-sos-redoubles.bid       SOS, and the redouble to play
+│   │   ├── 70-slam.bid                Blackwood, Gerber, the Grand Slam Force (by `aces` / `kings`)
+│   │   └── conformance/               the booklet's agreements, as cases (see Conformance)
 │   ├── sayc/
 │   │   ├── 00-system.bid              Standard American Yellow Card: extends sayc-booklet
+│   │   ├── 10-booklet-departures.bid  where it plays differently from the booklet
+│   │   ├── 20-where-the-booklet-is-silent.bid  what it adds where the booklet says nothing
+│   │   ├── 30-placing-the-contract.bid  game, invite or stop, at any seat (a `fallback`)
+│   │   ├── 31-competing-no-fit.bid    competing once neither side has a fit
+│   │   ├── 32-doubled-contracts.bid   stand or run when our contract is doubled
 │   │   └── conformance/               the booklet's agreements, as cases (see Conformance)
 │   └── two-over-one/
 │       ├── 00-system.bid              2/1 Game Force: extends sayc…
 │       ├── 10-two-over-one.bid        …and what it replaces
 │       └── conformance/               what 2/1 plays differently, and SAYC's cases included
-├── conventions/           ← the chapters systems import (see Modules)
-│   ├── standard-openings.bid          the openings, with `cover` and `else`
-│   ├── preempts.bid                   weak twos and 3-level, one ladder each
-│   ├── major-responses.bid            and Jacoby 2NT's continuations
-│   ├── minor-responses.bid
-│   ├── notrump.bid                    Stayman, Jacoby transfers, and their continuations
-│   ├── strong-2c.bid                  the strong artificial 2C, to the end of its auction
-│   ├── weak-two-responses.bid         facing a weak two
-│   ├── preempt-responses.bid          facing a three-level preempt
-│   ├── opener-rebid.bid
-│   ├── placing-the-contract.bid       game, invite or stop, at any seat (a `fallback`)
-│   ├── responder-rebid.bid
-│   ├── overcalls.bid                  coming in over their opening
-│   ├── competing-over-our-opening.bid when the opponents come in over ours
-│   ├── competing-no-fit.bid           competing once neither side has a fit
-│   ├── advancing.bid                  partner overcalled or doubled
-│   ├── doubled-contracts.bid          stand, run, or redouble (SOS, to play)
-│   └── slam.bid                       Blackwood, Gerber, the Grand Slam Force (by `aces` / `kings`)
 ├── editors/vscode/        syntax highlighting for .bid (symlink into ~/.vscode/extensions)
 └── out/<id>/              ← compiled artifacts (gitignored)
 ```

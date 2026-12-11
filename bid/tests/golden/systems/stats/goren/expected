@@ -1,0 +1,13 @@
+system        goren — Enderton's Simple Goren
+distinct      68305
+  system      34126
+  opponent    34179
+shared        0 subtree reuses
+roots         19
+depth         1:19 2:97 3:360 4:1842 5:2497 6:4894 7:5473 8:6197 9:6230 10:5372 11:5419 12:6162 13:6012 14:6533 15:5649 16:2793 17:2398 18:233 19:69 20:56
+
+positions     68305 (path-expanded; 68305 distinct)
+auctions      14524 root-to-leaf
+  finished    14482  (99.7%) reach a legal end (or the root again)
+  stop short  42  (0.3%) hit a position with no rule
+exit 0

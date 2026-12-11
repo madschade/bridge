@@ -1,0 +1,7 @@
+warning: 2 position(s) have no rule (1 distinct situations to write)
+           2  opener, turn 2
+              e.g. 2H/P/3H/P
+
+13 distinct nodes (7 system, 6 opponent) · 0 shared subtrees
+PASS  0 error(s), 1 warning(s)
+exit 0

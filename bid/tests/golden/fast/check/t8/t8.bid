@@ -1,0 +1,9 @@
+system t8
+open
+  1S  hcp 12+, S 5+   priority 1
+  1NT  hcp 0-11   priority 0
+on overcaller
+  pass any   priority -1
+on responder
+  4S  any   priority 1
+  pass  priority -1   else

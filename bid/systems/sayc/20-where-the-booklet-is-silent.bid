@@ -604,3 +604,9 @@ extend on anyone, asking sos, we-bid suit as W
   pass  {W} 6+   priority 9
     shows a long suit; content to play it redoubled
     why   Six or more of the doubled suit: this is still the best contract.
+
+# --- opener's rebid after their overcall -----------------------------------------
+# TODO: over an overcall of partner's forcing response (1C P 1H 1S), the pass
+# and the penalty double the overcall makes available.
+# TODO: when partner passed their overcall (1C 1S P P), the rebids for the
+# remaining hands, then `cover`.

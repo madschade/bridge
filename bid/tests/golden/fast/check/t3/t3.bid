@@ -1,0 +1,16 @@
+system t3
+open
+  cover
+  2H  hcp 5-10, H 6   priority 2   @weak
+  2S  hcp 5-10, S 6   priority 1
+  pass  priority -1   else
+on responder, partner-opened @weak as T
+  cover
+  3{T}  {T} 3+   priority 1
+  pass  priority -1   else
+on responder
+  cover
+  2NT  hcp 15+   priority 1
+  pass  priority -1   else
+on overcaller
+  pass any   priority -1

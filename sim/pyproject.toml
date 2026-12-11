@@ -3,7 +3,7 @@ name = "bridgesim"
 version = "0.1.0"
 description = "Bridge bots bidding and playing against each other"
 requires-python = ">=3.14"
-dependencies = ["bridgetypes", "bidc", "playc", "score", "dds3"]
+dependencies = ["bridgetypes", "bidreader", "playc", "score", "dds3"]
 
 [project.scripts]
 bridgesim = "bridgesim.cli.main:main"
@@ -17,6 +17,6 @@ packages = ["src/bridgesim"]
 
 [tool.uv.sources]
 bridgetypes = { workspace = true }
-bidc = { workspace = true }
+bidreader = { workspace = true }
 playc = { workspace = true }
 score = { workspace = true }

@@ -8,8 +8,7 @@ without explaining them again.
 ## The pipeline
 
 ```
-systems/<id>/*.bid  ─┐
-conventions/*.bid   ─┴─►  lang      read the text into a Program
+systems/<id>/*.bid  ───►  lang      read the text into a Program
                               │
                               ▼
                           expand    walk every auction the system reaches;
@@ -47,18 +46,23 @@ the `mini` fixture system they compile.
 
 ## Words
 
-**System.** A directory under `systems/`: its `.bid` files, the modules
+**System.** A directory under `systems/`: its `.bid` files, any modules
 under `conventions/` they import, and the system it `extends`, if any, read
 first. `lang` reads one into a `Program` (`lang/program.py`).
 
 **Declaration.** A line at the left margin of a `.bid` file and what is
-indented beneath it: `system`, `import`, `def`, `block`, `ladder`, `open`, `on`,
-`replace` wrapped round one of these to swap an imported one, or `extend`
-wrapped round an `on` to add rules to an imported one. `lang/decl.py`
+indented beneath it: `system`, `import`, `def`, `const`, `block`, `ladder`, `open`, `on`,
+`replace` wrapped round one of these to swap an imported one, `extend`
+wrapped round an `on` to add rules to an imported one, or `remove` wrapped
+round an `on` to drop an imported one. `lang/decl.py`
 reads each into the `Program`.
 
 **`def`.** A named constraint, `def balanced  short 2+, …`, used by name in
 other constraints.
+
+**`const`.** A named number, `const game 25`, written `{game}` in a rule. The
+loader fills each in once the whole system is read (`Program.fill_consts`),
+after every `replace`, so a system that extends another can change it.
 
 **Rule.** One call and what the system says about it: the hands it needs (its
 constraint, written after the call), what it shows, why, and its priority.
@@ -77,7 +81,11 @@ its parameters bound: `use raise(T=H)`.
 **Situation.** An `on` set's guard, such as `responder, partner-opened 1NT,
 uncontested`. At each position the compiler matches every guard against the
 state (`matcher.py`) and uses the most specific one that holds. A `fallback`
-situation applies only where no other does.
+situation applies only where no other does. A `partial` situation leaves the
+hands it gives no call to the `fallback` that matches the same position: its own
+calls rank first, then the fallback's, then one catch-all, its bare `else` or
+the fallback's. A call it has is its own; the fallback's rule for it is left
+out.
 
 **Condition.** One clause of a guard: `partner-opened 1-major as M`. Each is
 defined once, by its words and the test that answers it (`conditions.py`), in

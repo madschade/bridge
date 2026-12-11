@@ -1,0 +1,10 @@
+warning: 1 position(s) have no rule (1 distinct situations to write)
+           1  overcaller, contested, turn 1
+              e.g. 1N
+
+t25.bid:4: warning: 1C is never chosen anywhere it applies: a higher-priority call (1N) takes every hand
+   hint: raise its priority, or narrow the sibling
+
+2 distinct nodes (2 system, 0 opponent) · 0 shared subtrees
+PASS  0 error(s), 2 warning(s)
+exit 0

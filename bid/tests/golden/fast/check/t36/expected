@@ -1,0 +1,3 @@
+t36.bid:2: error: unknown system field 'pass'
+  hint: fields: name summary max-depth extends
+exit 2

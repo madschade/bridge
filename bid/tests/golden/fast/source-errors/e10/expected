@@ -1,0 +1,10 @@
+e10.bid:5: error: unknown situation condition 'partner-opend 1NT'
+   hint: known conditions: advancer, anyone, asking, at-game, below-game, competed, contested, contract, contract-notrump, contract-suit, dealer, depth, doubled, fit, flag, forcing, game-forcing, intervening-bid, invitational, level, my-contract, no-fit, no-intervening-bid, not, not-forcing, only-passed, opener, other-major, other-minor, our-calls, our-calls-since-opening, our-calls-since-partner-entered, our-first-call, our-first-turn, overcaller, partner-acted-since-me, partner-bid, partner-bid-since-me, partner-bid-since-my-call, partner-calls, partner-contract, partner-doubled, partner-opened, partner-passed, partner-ran, partner-range, partner-redoubled, redoubled, responder, their-suit, their-suits, they-asking, they-doubled, they-forcing, they-not-forcing, they-opened, they-overcalled, they-overcalled-notrump, they-own-contract, they-showed, trailing-passes, uncontested, undoubled, unforced, we-bid, we-doubled, we-have-acted, we-have-bid, we-opened, we-own-contract
+
+warning: 1 position(s) have no rule (1 distinct situations to write)
+           1  responder, turn 1
+              e.g. 1N/P
+
+3 distinct nodes (2 system, 1 opponent) · 0 shared subtrees
+FAIL  1 error(s), 1 warning(s)
+exit 1

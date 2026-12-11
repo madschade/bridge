@@ -1,0 +1,13 @@
+system        sayc — Standard American Yellow Card
+distinct      731088
+  system      363837
+  opponent    367251
+shared        42 subtree reuses
+roots         20
+depth         1:20 2:112 3:618 4:2711 5:7595 6:14940 7:26048 8:33154 9:41451 10:43097 11:51916 12:51926 13:59205 14:58950 15:57783 16:53943 17:48060 18:45194 19:33171 20:29942 21:19144 22:17458 23:8889 24:6931 25:4830 26:4271 27:2256 28:1792 29:1512 30:1491 31:772 32:772 33:567 34:567
+
+positions     731362 (path-expanded; 731088 distinct)
+auctions      149791 root-to-leaf
+  finished    149727  (100.0%) reach a legal end (or the root again)
+  stop short  64  (0.0%) hit a position with no rule
+exit 0

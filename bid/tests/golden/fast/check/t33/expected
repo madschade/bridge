@@ -1,0 +1,11 @@
+warning: 3 position(s) have no rule (1 distinct situations to write)
+           3  responder, turn 2
+              e.g. 1N/P/2C/P/2H/P
+
+warning: 3 position(s) leave some hands without a call (1 rule set(s) without `cover`)
+           3  t33.bid:6: responder, partner-opened 1NT
+              e.g. 1N/P/2C/P/2H/P: 7-4-1-1 6hcp 0A 0K, 7-4-1-1 6hcp 0A 1K
+
+10 distinct nodes (5 system, 5 opponent) · 0 shared subtrees
+PASS  0 error(s), 2 warning(s)
+exit 0

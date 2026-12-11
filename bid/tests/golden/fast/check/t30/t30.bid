@@ -1,0 +1,11 @@
+system t30
+open
+  cover
+  1D  hcp 12+   priority 1
+  1H  hcp 0-11
+on overcaller
+  pass any   priority -1
+on responder, partner-opened 1-suit as O
+  2S  any   priority 1   if S > {O}
+  2C  any   priority 1   if C > {O}
+  pass any   priority -1   else

@@ -1,0 +1,14 @@
+system t33
+open
+  1N  any   priority 1
+on overcaller
+  pass any   priority -1
+on responder, partner-opened 1NT
+  2C  any
+    asking stayman
+on opener, asking stayman
+  cover
+  ^H  H 4+   priority 2
+  ^S  S 4+, H<=3   priority 2
+  ^D  H<=3, S<=3
+    else

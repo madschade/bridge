@@ -9,6 +9,7 @@ exclude-newer-span = "P7D"
 [manifest]
 members = [
     "bidc",
+    "bidreader",
     "bridge",
     "bridgesim",
     "bridgetypes",
@@ -36,7 +37,22 @@ wheels = [
 [[package]]
 name = "bidc"
 version = "0.1.0"
-source = { editable = "bid" }
+source = { editable = "bid/python" }
+dependencies = [
+    { name = "bidreader" },
+    { name = "bridgetypes" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "bidreader", editable = "bid/reader" },
+    { name = "bridgetypes", editable = "types" },
+]
+
+[[package]]
+name = "bidreader"
+version = "0.1.0"
+source = { editable = "bid/reader" }
 dependencies = [
     { name = "bridgetypes" },
 ]
@@ -50,6 +66,7 @@ version = "0.1.0"
 source = { virtual = "." }
 dependencies = [
     { name = "bidc" },
+    { name = "bidreader" },
     { name = "bridgesim" },
     { name = "bridgetypes" },
     { name = "deals" },
@@ -69,7 +86,8 @@ dev = [
 
 [package.metadata]
 requires-dist = [
-    { name = "bidc", editable = "bid" },
+    { name = "bidc", editable = "bid/python" },
+    { name = "bidreader", editable = "bid/reader" },
     { name = "bridgesim", editable = "sim" },
     { name = "bridgetypes", editable = "types" },
     { name = "deals", editable = "data" },
@@ -92,7 +110,7 @@ name = "bridgesim"
 version = "0.1.0"
 source = { editable = "sim" }
 dependencies = [
-    { name = "bidc" },
+    { name = "bidreader" },
     { name = "bridgetypes" },
     { name = "dds3" },
     { name = "playc" },
@@ -101,7 +119,7 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [
-    { name = "bidc", editable = "bid" },
+    { name = "bidreader", editable = "bid/reader" },
     { name = "bridgetypes", editable = "types" },
     { name = "dds3" },
     { name = "playc", editable = "play" },
@@ -429,7 +447,7 @@ name = "model"
 version = "0.1.0"
 source = { editable = "model" }
 dependencies = [
-    { name = "bidc" },
+    { name = "bidreader" },
     { name = "bridgesim" },
     { name = "bridgetypes" },
     { name = "dds3" },
@@ -441,7 +459,7 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [
-    { name = "bidc", editable = "bid" },
+    { name = "bidreader", editable = "bid/reader" },
     { name = "bridgesim", editable = "sim" },
     { name = "bridgetypes", editable = "types" },
     { name = "dds3" },

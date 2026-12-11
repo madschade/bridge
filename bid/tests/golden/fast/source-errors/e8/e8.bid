@@ -1,0 +1,9 @@
+system e8
+open
+  1NT  hcp 15-17
+  2Z  hcp 5-10
+  pass any   priority -1
+on overcaller
+  pass any   priority -1
+on advancer
+  pass any   priority -1

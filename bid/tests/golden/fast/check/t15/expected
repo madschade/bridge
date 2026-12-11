@@ -1,0 +1,12 @@
+t15.bid:8: error: `cover` fails in on 'on opener, we-opened 1NT, our-calls 1, uncontested': 504 of 1476 reachable hand classes match no call here
+     at: 1N/P/2C/P
+   hint: uncovered examples: 4-4-3-2 17hcp 0A 2K, 4-4-3-2 17hcp 0A 3K, 4-4-3-2 17hcp 0A 4K
+         add a branch for them, or widen a range
+
+warning: 1 position(s) have no rule (1 distinct situations to write)
+           1  responder, turn 2
+              e.g. 1N/P/2C/P/2H/P
+
+9 distinct nodes (5 system, 4 opponent) · 0 shared subtrees
+FAIL  1 error(s), 1 warning(s)
+exit 1

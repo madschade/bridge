@@ -1,0 +1,12 @@
+system t27
+open
+  2C  hcp 22+   priority 1
+  pass  priority -1   else
+on responder, partner-opened 2C
+  cover
+  7S  top S 2+   priority 2
+  6S  top S <=1   priority 1
+on overcaller
+  pass any   priority -1
+on advancer
+  pass any   priority -1

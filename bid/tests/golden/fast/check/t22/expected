@@ -1,0 +1,16 @@
+t22.bid:7: error: two situations match this position equally specifically
+     at: 1H/P
+   hint: ambiguous between: responder, uncontested / responder, our-first-turn
+         add a condition to one so the compiler has a reason to prefer it
+
+warning: 1 position(s) have no rule (1 distinct situations to write)
+           1  opener, turn 2
+              e.g. 1H/P/2H/P
+
+warning: 1 position(s) leave some hands without a call (1 rule set(s) without `cover`)
+           1  t22.bid:5: responder, uncontested
+              e.g. 1H/P: 7-2-3-1 6hcp 0A 0K, 7-2-3-1 6hcp 0A 1K
+
+5 distinct nodes (3 system, 2 opponent) · 0 shared subtrees
+FAIL  1 error(s), 2 warning(s)
+exit 1

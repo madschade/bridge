@@ -1,0 +1,7 @@
+system t36
+  pass hcp <=9
+    else
+on overcaller
+  pass any   priority -1
+on advancer
+  pass any   priority -1

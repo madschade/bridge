@@ -1,0 +1,12 @@
+system t22
+open
+  1H  hcp 13+, H 5+
+  pass any   priority -1
+on responder, uncontested
+  2H  hcp 6+, H 3+
+on responder, our-first-turn
+  2H  hcp 6+, H 3+
+on overcaller
+  pass any   priority -1
+on advancer
+  pass any   priority -1

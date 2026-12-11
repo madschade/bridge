@@ -1,0 +1,11 @@
+system t20
+open
+  1H  hcp 13+, H 5+
+  pass any   priority -1
+on responder, partner-opened 1-major as M, our-first-turn, uncontested
+  2{M}  hcp 6-9, {M} 3+   agree {M}
+  pass  any   priority -1
+on overcaller
+  pass any   priority -1
+on advancer
+  pass any   priority -1

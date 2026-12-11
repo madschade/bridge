@@ -1,0 +1,2 @@
+b/conformance/x.conf:1: error: a includes itself
+exit 2

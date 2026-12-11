@@ -1,0 +1,10 @@
+system e12
+open
+  1NT  hcp 15-17
+  1S  hcp 12+, S 5+
+  1H  hcp 12+, H 5+
+  pass  hcp <=11   else
+on overcaller
+  pass any   priority -1
+on advancer
+  pass any   priority -1

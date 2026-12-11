@@ -2,15 +2,33 @@
 
 ## bid — the compiler and its systems
 
-- **Split SAYC into the booklet and its completion.** `sayc-booklet` holds every
-  rule `sayc` plays; the rules the booklet does not state (most `else` rules,
-  the `fallback` sets, situations it never mentions) move into `sayc`'s own
-  files as `extend` and `on`, one module at a time, with `sayc`'s program
-  unchanged after each.
-- **Booklet conformance on `sayc-booklet`.** The `ref booklet` cases move to
-  `sayc-booklet`, and `sayc` includes them.
+- **Resolve sayc's departures from the booklet.** `sayc-booklet` holds what the
+  booklet states, and `sayc` plays as it did before the split by undoing each
+  change in `systems/sayc/10-booklet-departures.bid`. After the rollout, each
+  `# TODO:` there either goes (sayc takes the booklet's version) or stays as a
+  choice sayc makes.
 - **A check that completion only adds.** At every position `sayc-booklet`
   reaches, each of its calls shows the same hands in `sayc`.
+- **Vulnerability.** Positions do not know it, and hands have no measure of
+  playing tricks, so the booklet's preempts (within two, three or four tricks
+  of the bid by vulnerability) are sized by HCP and length instead.
+- **Bound the memory a build uses.** `bidc check` and `build` start one worker
+  per CPU by default, and each holds its own share of the graph, so a full
+  system build can take most of the machine's RAM; two or three at once exhaust
+  it and get killed. The default worker count, or each worker's memory, needs a
+  limit.
+- **`check` as part of `build`, and incremental.** `check` is `build` without
+  writing, so it can be a flag on `build`'s one walk. Its diagnostics can be
+  cached per position, keyed by the position's situations and rules, so that
+  editing one rule set rechecks only the positions it reaches. Each
+  per-position check can be stated as a property, with the checker proved to
+  report nothing exactly when it holds. Lean's `check` is still slower than
+  `bidc check` on `sayc` (169 s to 116 s; DESIGN.md).
+- **Witnesses in the partial-set report.** At a position whose hands are split
+  by placement, the "hands left" witnesses read placement bit positions as
+  class numbers, so they can name hands the seat cannot hold. Lean's `bidc`
+  reproduces this (`Universe.flat` in `bid/Bid/Build/Check.lean`) to match the
+  Python output; fix both together once the Python is deleted.
 
 ## play — card-play strategies
 

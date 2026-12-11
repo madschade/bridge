@@ -1,0 +1,13 @@
+system e11
+  max-depth 3
+open
+  1NT  hcp 15-17   priority 2
+  1H  hcp 15-17, H 5+
+  pass any   priority -1
+on responder
+  2C  any
+  pass  else
+on overcaller
+  pass any   priority -1
+on advancer
+  pass any   priority -1

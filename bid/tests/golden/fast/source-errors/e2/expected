@@ -1,0 +1,6 @@
+e2.bid:5: error: unknown call class '7NT'
+   hint: one of: 1-major, 1-minor, 1-suit, 1N, 1NT, 2C, 2N, 2NT, 3N, 3NT, 4N, 4NT, any, major, minor, notrump, suit, or a rule's tag: @weak-two
+
+5 distinct nodes (3 system, 2 opponent) · 0 shared subtrees
+FAIL  1 error(s), 0 warning(s)
+exit 1

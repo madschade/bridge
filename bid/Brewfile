@@ -1,0 +1,3 @@
+# What bid needs beyond dotfiles' Brewfile (`just bid tools`).
+# elan installs Lean; each Lean project pins its version in `lean-toolchain`.
+brew "elan-init"

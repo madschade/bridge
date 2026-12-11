@@ -1,0 +1,13 @@
+system        two-over-one — 2/1 Game Force
+distinct      767440
+  system      381790
+  opponent    385650
+shared        42 subtree reuses
+roots         20
+depth         1:20 2:112 3:618 4:2739 5:7589 6:15253 7:26415 8:34029 9:42794 10:44801 11:53942 12:54384 13:61697 14:61583 15:61461 16:57511 17:51568 18:48421 19:35645 20:32133 21:20365 22:18306 23:9354 24:7298 25:5087 26:4394 27:2359 28:1841 29:1528 30:1497 31:777 32:777 33:571 34:571
+
+positions     767714 (path-expanded; 767440 distinct)
+auctions      157106 root-to-leaf
+  finished    157036  (100.0%) reach a legal end (or the root again)
+  stop short  70  (0.0%) hit a position with no rule
+exit 0

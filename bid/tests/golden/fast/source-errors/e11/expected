@@ -1,0 +1,13 @@
+e11.bid:5: warning: 1H is never chosen anywhere it applies: a higher-priority call (1N) takes every hand
+   hint: raise its priority, or narrow the sibling
+
+e11.bid:9: warning: `else` on P is unreachable everywhere it applies: the other rules always claim every hand
+     at: 1N/P
+   hint: remove it, or narrow a sibling
+
+info: 1 position(s) stopped at max-depth 3
+   hint: first: 1N/P/2C
+
+4 distinct nodes (3 system, 1 opponent) · 0 shared subtrees
+PASS  0 error(s), 2 warning(s)
+exit 0

@@ -1,0 +1,16 @@
+system t23
+open
+  1H  hcp 13+, H 5+
+  pass any   priority -1
+on responder, uncontested, not-forcing
+  2H  hcp 6+, H 3+   agree H
+  pass any  priority -1
+on responder, partner-opened 1-major as M, our-first-turn, uncontested
+  3{M}  hcp 10+, {M} 3+   agree {M}
+  pass any  priority -1
+on anyone, not-forcing
+  pass any  priority -1
+on overcaller
+  pass any   priority -1
+on advancer
+  pass any   priority -1

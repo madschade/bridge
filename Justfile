@@ -57,7 +57,7 @@ cov integration="no":
     rm -f "$COVERAGE_FILE"
     marker="not integration"
     if [ "{{integration}}" = yes ]; then marker=""; fi
-    for p in types bid play sim score model data; do
+    for p in types bid/python bid/reader play sim score model data; do
         (cd "$root/$p" && uv run pytest -q -m "$marker" --cov --cov-config="$root/pyproject.toml" --cov-append --cov-report=)
     done
     uv run coverage report --rcfile="$root/pyproject.toml"

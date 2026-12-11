@@ -1,0 +1,15 @@
+system t15
+open
+  1NT  hcp 15-17, short 2+, H<=4, S<=4
+  pass any   priority -1
+on responder, partner-opened 1NT, our-first-turn, uncontested
+  2C   hcp 8+
+  pass any   priority -1
+on opener, we-opened 1NT, our-calls 1, uncontested
+  cover
+  2D   hcp 20-21
+  2H   hcp 15-16
+on overcaller
+  pass any   priority -1
+on advancer
+  pass any   priority -1

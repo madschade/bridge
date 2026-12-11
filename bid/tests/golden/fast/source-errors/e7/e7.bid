@@ -1,0 +1,10 @@
+system e7
+open
+  2D  hcp 5-10, D 6+   @weak
+  pass any   priority -1
+on responder, partner-opened @waek
+  pass any  priority -1
+on overcaller
+  pass any   priority -1
+on advancer
+  pass any   priority -1

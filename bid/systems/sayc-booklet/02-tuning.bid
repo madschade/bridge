@@ -40,8 +40,8 @@ const takeout-pass-trumps   5
 # and gives a strength only for its one-level example.
 const negative-double-two   8
 
-# Opener, competing: the extra values for a penalty double or a new suit at the
-# three level. The booklet names neither.
+# Opener, competing: the extra values for a penalty double of their overcall,
+# or a new suit at the three level. The booklet names neither.
 const opener-free-values    15
 
 # A redouble to play at the four level or higher: support points between the

@@ -1,0 +1,19 @@
+[1m1H/1S[0m  1♠
+  when        hcp 8-16, S 5+
+  shows       five+ spades
+  shows       8-16 HCP
+  why         At the one level an overcall costs almost nothing and takes a whole level of bidding away from the opening side. Five cards is the floor because partner will raise on three.
+
+[1mnext calls[0m (10):
+    4H  4♥                     hcp <=9, H 5+, short <=1
+    3H  3♥                     sp(H) 10-11, H 3+
+    2H  2♥                     sp(H) 6-9, H 3+
+    X   X (negative double)    hcp 6+, C 4+, D 4+
+    2S  2♠ (cuebid)            hcp 13+, S <=2 | sp(H) 13+, H 3+
+    2D  2♦                     hcp 11+, D 5+, D>S, D>H, D>=C
+    2C  2♣                     hcp 11+, C 5+, C>S, C>H, C>D
+    1N  1NT                    hcp 6-9, H <=2
+    2N  2NT                    hcp 12-14, H <=2
+    P   Pass
+[2msituation   62-competing-over-our-opening.bid:12[0m
+exit 0

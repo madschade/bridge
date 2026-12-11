@@ -1,0 +1,3 @@
+unknown guard in on
+
+Lean's output: source errors are found eagerly (DESIGN.md, Decisions)

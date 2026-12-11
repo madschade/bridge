@@ -1,0 +1,129 @@
+warning: 6667 position(s) have no rule (43 distinct situations to write)
+         413  responder, contested, after a forcing call, turn 2
+              e.g. 2C/2S/X/XX/3S/P
+         144  opener, contested, after a forcing call, turn 2
+              e.g. 1N/2S/3S/4S
+          96  responder, after a forcing call, turn 2
+              e.g. 1S/P/2C/P/3H/P
+          36  responder, contested, after a forcing call, with a fit, turn 2
+              e.g. 1S/P/2N/X/3C/3S
+          32  opener, after a forcing call, turn 3
+              e.g. 1N/P/2C/P/2H/P/3C/P
+          21  opener, contested, after a forcing call, turn 3
+              e.g. 1N/P/2C/X/2H/P/3C/P
+          20  opener, contested, after a forcing call, with a fit, turn 3
+              e.g. 2C/P/2N/X/3D/P/4D/P
+          19  opener, after a forcing call, with a fit, turn 3
+              e.g. 2C/P/2N/P/3D/P/4D/P
+          11  responder, after a forcing call, with a fit, turn 2
+              e.g. 1S/P/3D/P/4D/P
+           8  opener, contested, after a forcing call, with a fit, turn 2
+              e.g. 1S/P/2N/3H
+           4  overcaller, contested, after a forcing call, turn 2
+              e.g. 1S/X/P/2S/P
+           2  opener, after a forcing call, turn 2
+              e.g. 1D/P/2N/P
+           1  responder, after a forcing call, with a fit, turn 3
+              e.g. 2C/P/2D/P/2H/P/2S/P/3S/P
+        2206  responder, contested, turn 2
+              e.g. 2C/2S/X/XX/2N/P
+        1020  advancer, contested, turn 2
+              e.g. 2C/2S/3H/P/3N/P/P
+         457  advancer, contested, turn 3
+              e.g. 2C/P/2D/X/2N/P/3D/P/3H
+         456  opener, contested, turn 2
+              e.g. 2C/2S/3H/4H
+         334  responder, contested, with a fit, turn 2
+              e.g. 2N/X/3D/P/3H/P
+         235  advancer, contested, with a fit, turn 2
+              e.g. 2C/2S/3H/3S/3N/P/P
+         222  opener, contested, with a fit, turn 2
+              e.g. 1S/X/3S/4H
+         184  responder, contested, after an invitation, turn 2
+              e.g. 1S/X/2D/2H/3S/P
+          75  advancer, contested, turn 1
+              e.g. 2C/2S/2N
+          63  opener, contested, turn 3
+              e.g. 1N/P/3C/X/XX/P/3S/P
+          59  opener, contested, after an invitation, with a fit, turn 3
+              e.g. 1N/P/2D/X/2H/P/3H/P
+          59  opener, after an invitation, with a fit, turn 3
+              e.g. 1N/P/2D/P/2H/P/3H/P
+          58  overcaller, contested, with a fit, turn 2
+              e.g. 2C/2S/3H/3S/X
+          49  opener, contested, with a fit, turn 3
+              e.g. 2C/P/2D/X/3D/P/4D/P
+          49  overcaller, contested, turn 2
+              e.g. 1S/X/2H/3D/X
+          47  responder, turn 2
+              e.g. 3N/P/4C/P/4D/P
+          44  opener, turn 3
+              e.g. 1S/P/2C/P/2H/P/2N/P
+          39  opener, with a fit, turn 3
+              e.g. 2C/P/2D/P/3D/P/4D/P
+          39  responder, contested, after an invitation, with a fit, turn 2
+              e.g. 1S/2D/X/P/3H/P
+          39  opener, after an invitation, turn 3
+              e.g. 1S/P/2C/P/2H/P/3C/P
+          34  opener, contested, after an invitation, turn 3
+              e.g. 1S/P/2C/X/2H/P/3C/P
+          32  opener, contested, after an invitation, with a fit, turn 2
+              e.g. 1S/X/2N/P
+          25  opener, contested, after an invitation, turn 2
+              e.g. 1N/X/3C/P
+          13  responder, with a fit, turn 2
+              e.g. 2N/P/3D/P/3H/P
+           6  responder, after an invitation, with a fit, turn 2
+              e.g. 1H/P/1S/P/3S/P
+           4  responder, with a fit, turn 3
+              e.g. 1N/P/2D/P/2H/P/2N/P/3H/P
+           4  opener, after an invitation, with a fit, turn 2
+              e.g. 1S/P/3S/P
+           4  opener, with a fit, turn 2
+              e.g. 1S/P/2S/P
+           3  opener, after an invitation, turn 2
+              e.g. 1N/P/3C/P
+           1  responder, contested, turn 1
+              e.g. 3N/X
+
+warning: 515 position(s) leave some hands without a call (18 rule set(s) without `cover`)
+         121  63-sos-redoubles.bid:25: anyone, partner-contract, partner-bid suit as P, they-doubled, not partner-ran, level <=3, contested
+              e.g. 2C/2S/X: 11-2-0-0 3hcp 0A 0K, 11-2-0-0 4hcp 0A 0K
+          62  51-responder-rebid.bid:537: responder, our-calls 1, partner-opened 1-suit as O, partner-bid suit as R, we-bid suit as W, forcing, not game-forcing, below-game, we-own-contract, undoubled
+              e.g. 1S/2D/2H/3H/4C/P: 2-5-5-1 11hcp 0A 0K, 2-5-5-1 11hcp 0A 1K
+          58  51-responder-rebid.bid:401: responder, our-calls 1, partner-opened 2C, partner-calls >=2, partner-bid suit as R, no-intervening-bid
+              e.g. 2C/X/2D/P/2S/P: 2-4-6-1 8hcp 0A 0K, 2-4-6-1 8hcp 0A 1K
+          47  50-opener-rebid.bid:283: opener, our-calls 1, we-opened 1-suit as O, partner-bid suit as R, their-suit as T, no-fit, not-forcing, level <=2, contested
+              e.g. 1S/X/2D/2H: 5-3-3-2 16hcp 0A 2K, 5-3-3-2 16hcp 0A 3K
+          44  51-responder-rebid.bid:63: responder, our-calls 1, partner-opened 1-suit as O, partner-bid suit as O, no-fit, not game-forcing, undoubled, no-intervening-bid
+              e.g. 1S/P/3H/P/4S/P: 3-7-2-1 18hcp 0A 3K, 3-7-2-1 18hcp 0A 4K
+          38  40-strong-2c.bid:145: opener, we-opened 2C, our-calls 1, below-game, they-overcalled as T, contested
+              e.g. 2C/2S/3H/3S: 3-9-1-0 22hcp 2A 3K, 3-9-1-0 22hcp 3A 2K
+          31  50-opener-rebid.bid:248: opener, our-calls 1, we-opened 1-suit as O, partner-bid suit as R, forcing, no-intervening-bid
+              e.g. 1S/P/2C/P: 5-3-3-2 16hcp 0A 2K, 5-3-3-2 16hcp 0A 3K
+          22  51-responder-rebid.bid:563: responder, our-calls 1, flag two-over-one, partner-opened 1-suit as O, fit as F, not-forcing, below-game, level <=3, we-own-contract, undoubled
+              e.g. 1S/P/2C/X/3C/P: 2-4-3-4 10hcp 0A 0K, 2-4-3-4 10hcp 0A 1K
+          19  63-sos-redoubles.bid:33: anyone, partner-contract, partner-bid suit as P, they-doubled, level >=4, contested
+              e.g. 1S/X/3H/4D/X: 7-4-1-1 17hcp 0A 3K, 7-4-1-1 17hcp 0A 4K
+          18  50-opener-rebid.bid:267: opener, our-calls 1, we-opened 1-suit as O, partner-bid suit as R, their-suit as T, forcing, not game-forcing, level <=2, contested
+              e.g. 1S/2D/2H/P: 5-3-4-1 16hcp 0A 2K, 5-3-4-1 16hcp 0A 3K
+          14  61-advancing.bid:149: advancer, partner-doubled, they-opened suit, not they-opened 2C, their-suit as O, our-calls-since-partner-entered 0, trailing-passes 1, level <=2, contract-suit, contested
+              e.g. 1S/X/P: 4-3-3-3 6hcp 0A 0K, 4-3-3-3 6hcp 0A 1K
+          12  51-responder-rebid.bid:589: responder, our-calls 1, flag two-over-one, partner-opened 1-suit as O, partner-bid suit as R, we-bid suit as W, no-fit, not-forcing, below-game, undoubled, no-intervening-bid
+              e.g. 1S/P/2C/P/3S/P: 1-4-4-4 12hcp 0A 1K, 1-4-4-4 12hcp 0A 2K
+           9  51-responder-rebid.bid:550: responder, our-calls 1, partner-opened 1-suit as O, partner-bid suit as R, we-bid notrump, forcing, not game-forcing, below-game, we-own-contract, undoubled
+              e.g. 1H/X/1N/P/2S/P: 3-2-5-3 6hcp 0A 0K, 3-2-5-3 6hcp 0A 1K
+           9  41-weak-two-responses.bid:92: responder, partner-opened @weak-two as T, our-first-turn, they-overcalled as O, contested
+              e.g. 2S/3H: 7-4-1-1 8hcp 0A 0K, 7-4-1-1 8hcp 0A 1K
+           5  40-strong-2c.bid:139: opener, we-opened 2C, our-calls 1, below-game, no-intervening-bid
+              e.g. 2C/X/3C/P: 4-4-0-5 22hcp 1A 3K, 4-4-0-5 22hcp 2A 2K
+           2  51-responder-rebid.bid:423: opener, we-opened 2C, our-calls 2, we-bid suit as O, partner-bid suit as R, forcing, level <=3, no-intervening-bid
+              e.g. 2C/P/2D/X/2H/P/2S/P: 2-5-6-0 22hcp 2A 2K, 2-5-6-0 22hcp 2A 3K
+           2  20-major-responses.bid:40: responder, partner-opened 1-major as M, other-major as X, our-first-turn, uncontested
+              e.g. 1S/P: 4-7-1-1 6hcp 0A 0K, 4-7-1-1 6hcp 0A 1K
+           2  21-minor-responses.bid:11: responder, partner-opened 1-minor as m, other-minor as o, our-first-turn, uncontested
+              e.g. 1D/P: 3-3-6-1 10hcp 0A 0K, 3-3-6-1 10hcp 0A 1K
+
+32966 distinct nodes (16170 system, 16796 opponent) · 38 shared subtrees
+PASS  0 error(s), 2 warning(s)
+exit 0

@@ -1,0 +1,7 @@
+t13.bid:6: error: 2C has a rule no hand can satisfy
+     at: 1N/P
+   hint: the rule reads: never
+
+5 distinct nodes (3 system, 2 opponent) · 0 shared subtrees
+FAIL  1 error(s), 0 warning(s)
+exit 1

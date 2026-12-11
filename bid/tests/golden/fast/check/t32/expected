@@ -1,0 +1,11 @@
+warning: 1 position(s) have no rule (1 distinct situations to write)
+           1  opener, turn 2
+              e.g. 1S/P/2S/P
+
+warning: 1 position(s) leave some hands without a call (1 rule set(s) without `cover`)
+           1  t32.bid:8: responder
+              e.g. 1S/P: 7-4-1-1 10hcp 0A 0K, 7-4-1-1 10hcp 0A 1K
+
+5 distinct nodes (3 system, 2 opponent) · 0 shared subtrees
+PASS  0 error(s), 2 warning(s)
+exit 0

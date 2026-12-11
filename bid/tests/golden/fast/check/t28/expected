@@ -1,0 +1,12 @@
+t28.bid:5: error: `cover` fails in on 'on responder, partner-opened 2C': 1014658 of 1379988 reachable hand classes match no call here
+     at: 2C/P
+   hint: uncovered examples: 11-2-0-0 3hcp 0A 0K (S:Q), 11-2-0-0 4hcp 0A 0K (S:Q), 11-2-0-0 4hcp 0A 1K (S:K)
+         add a branch for them, or widen a range
+
+warning: 1 position(s) have no rule (1 distinct situations to write)
+           1  opener, turn 2
+              e.g. 2C/P/7S/P
+
+5 distinct nodes (3 system, 2 opponent) · 0 shared subtrees
+FAIL  1 error(s), 1 warning(s)
+exit 1

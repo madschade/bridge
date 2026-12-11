@@ -1,0 +1,9 @@
+system t11
+open
+  1NT  hcp 15-17, short 2+, H<=4, S<=4
+  pass hcp <=10
+    else
+on overcaller
+  pass any   priority -1
+on advancer
+  pass any   priority -1

@@ -1,0 +1,2 @@
+error: no `open` declaration: nothing to compile
+exit 2

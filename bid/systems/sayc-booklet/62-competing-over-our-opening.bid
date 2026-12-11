@@ -478,10 +478,8 @@ on responder, partner-opened 1-suit as O, they-doubled, our-first-turn, conteste
 # --- opener, after the opponents came in -----------------------------------
 # Scoped to opener's *second* call with `our-calls 1`.
 #
-# No `cover`: opener's options in competition depend on what partner's call
-# promised, and only the common cases are described. Claiming totality would be a
-# false guarantee.
-# TODO: describe the remaining cases, then add `cover`.
+# No `cover`: the booklet says only that calls keep their meanings, so the
+# rebids here are the uncontested ones that still apply, and a pass.
 
 # `no-fit`: once partner has raised, the decision is the general one — competing
 # for the part-score, or placing the contract — not this one.

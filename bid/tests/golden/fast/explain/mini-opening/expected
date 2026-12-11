@@ -1,0 +1,8 @@
+[1mnext calls[0m (5):
+    2C  2♣                     hcp 22+
+    1N  1NT                    hcp 15-17, C <=5, D <=5, H <=5, S <=4, short 2+, doubletons <=1
+    1S  1♠                     hcp 12+, S 5+
+    1D  1♦                     hcp 13-21, D 4+, D>=H, "diamonds" | hcp 13-21, C <=2, D 3, D>=H, "diamonds" | hcp 11-12, r20 20+, D 4+, D>=H, "diamonds" | hcp 11-12, r20 20+, C <=2, D 3, D>=H, "diamonds"
+    P   Pass
+[2msituation   mini.bid:36[0m
+exit 0

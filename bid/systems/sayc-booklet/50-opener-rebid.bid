@@ -254,8 +254,9 @@ on opener, our-calls 1, we-opened 1-suit as O, partner-bid suit as R, forcing, n
 # structure is written in cheapest-bid and jump patterns, and serves two-level
 # responses uncontested (a two-over-one), so through the two level the patterns
 # land on the calls they name: a reverse is still a reverse, the cheapest
-# notrump still a minimum. Above it they would not, and it does not apply.
-# TODO: the pass and the double, which the overcall makes available.
+# notrump still a minimum. Above it they would not, and it does not apply. The
+# overcall also makes a pass and a double available; the booklet gives them no
+# meaning here, so they are not.
 # Over an overcall, the cheapest notrump also promises their suit stopped.
 block contested-notrump(R, T)
   ^N  rebid-minimum, balanced, {R} <=3, {T} 3+   priority 20
@@ -287,7 +288,7 @@ on opener, our-calls 1, we-opened 1-suit as O, partner-bid suit as R, their-suit
     why   Game values with no natural call that shows them: their suit is the
           strong bid, and forces to game.
     forcing game-forcing
-  X  {T} 4+, hcp 15+   priority 21   if {T} != {R}
+  X  {T} 4+, hcp {opener-free-values}+   priority 21   if {T} != {R}
     alias X (penalty)
     shows length in {T:name}; extra values
     why   Their overcall sits under this hand's trumps, and the values are

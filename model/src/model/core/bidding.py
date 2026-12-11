@@ -14,7 +14,7 @@ from pathlib import Path
 import numpy as np
 import torch
 
-from bidc.bidding.choose import Choice
+from bidreader.choose import Choice
 from bridgesim.core.hand import Bidding, Call
 from bridgesim.core.library import Library
 from bridgetypes.board import dealer, vulnerable

@@ -1,10 +1,10 @@
 # The repo-wide Python environment: one .venv and one uv.lock at the top, with
-# each package (types/, bid/, play/, sim/, score/, model/, data/, and whatever comes next) a member of this workspace.
+# each package (types/, bid/python/, bid/reader/, play/, sim/, score/, model/, data/, and whatever comes next) a member of this workspace.
 [project]
 name = "bridge"
 version = "0.1.0"
 requires-python = ">=3.14"
-dependencies = ["bridgetypes", "bidc", "playc", "bridgesim", "score", "model", "deals"]
+dependencies = ["bridgetypes", "bidc", "bidreader", "playc", "bridgesim", "score", "model", "deals"]
 
 [tool.uv]
 package = false
@@ -16,11 +16,12 @@ exclude-newer = "7 days"
 find-links = ["../../dds-bridge/dds/bazel-bin/python/dist"]
 
 [tool.uv.workspace]
-members = ["types", "bid", "play", "sim", "score", "model", "data"]
+members = ["types", "bid/python", "bid/reader", "play", "sim", "score", "model", "data"]
 
 [tool.uv.sources]
 bridgetypes = { workspace = true }
 bidc = { workspace = true }
+bidreader = { workspace = true }
 playc = { workspace = true }
 bridgesim = { workspace = true }
 score = { workspace = true }
@@ -38,7 +39,7 @@ dev = [
 
 # Coverage of every package, combined across their test suites: `just cov`.
 [tool.coverage.run]
-source_pkgs = ["bridgetypes", "bidc", "playc", "bridgesim", "score", "model", "deals"]
+source_pkgs = ["bridgetypes", "bidc", "bidreader", "playc", "bridgesim", "score", "model", "deals"]
 branch = true
 # Tests sit next to the code; coverage measures the code they test.
 omit = ["*/tests/*", "*/conftest.py"]

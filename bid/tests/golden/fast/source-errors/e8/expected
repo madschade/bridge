@@ -1,0 +1,10 @@
+e8.bid:4: error: not a call pattern: '2Z'
+   hint: write a level and strain (2H, 3NT), or pass / X / XX
+
+warning: 1 position(s) have no rule (1 distinct situations to write)
+           1  responder, turn 1
+              e.g. 1N/P
+
+3 distinct nodes (2 system, 1 opponent) · 0 shared subtrees
+FAIL  1 error(s), 1 warning(s)
+exit 1

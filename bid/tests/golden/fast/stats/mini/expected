@@ -1,0 +1,13 @@
+system        mini — Mini
+distinct      79
+  system      37
+  opponent    42
+shared        1 subtree reuses
+roots         5
+depth         1:5 2:9 3:14 4:16 5:12 6:12 7:5 8:4 9:1 10:1
+
+positions     82 (path-expanded; 79 distinct)
+auctions      29 root-to-leaf
+  finished    12  (41.4%) reach a legal end (or the root again)
+  stop short  17  (58.6%) hit a position with no rule
+exit 0

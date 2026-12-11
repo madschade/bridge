@@ -1,0 +1,21 @@
+# Kinds of bid a guard names by their level and strain: `partner-opened
+# 1-major`. A class says only what a bid is, never what a system means by it;
+# a guard names a meaning by the rule's tag instead, `partner-opened @weak-two`.
+# `any` is every call, passes and doubles included.
+
+class 1-major  level 1, strain H S
+class 1-minor  level 1, strain C D
+class 1-suit   level 1, strain C D H S
+class 1NT      level 1, strain N
+class 1N       level 1, strain N
+class 2NT      level 2, strain N
+class 2N       level 2, strain N
+class 3NT      level 3, strain N
+class 3N       level 3, strain N
+class 4NT      level 4, strain N
+class 4N       level 4, strain N
+class 2C       level 2, strain C
+class major    strain H S
+class minor    strain C D
+class suit     strain C D H S
+class notrump  strain N

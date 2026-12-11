@@ -1,0 +1,5 @@
+--src
+{case}/systems
+--no-colour
+conform
+-v
