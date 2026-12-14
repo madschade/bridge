@@ -1008,6 +1008,46 @@ def advance (sys : System) (s : State) (call : Call) : State :=
     let offers := sys.offersWith s holdable
     advanceIn offers (shownBy offers holdable holdable) s call
 
+/-- The offer a hand of class `c`, with its honours at `p`, takes from `o`,
+whether or not the seat could hold it: the best that fits it, the first
+written among equals; failing that, the catch-all, if there is one. -/
+def pickAny (o : Offers) (c : HandClass) (p : Placement) : Option Offer :=
+  (best (·.needs.holdsAt c p) Offer.beats o.offers).or o.catchAll
+
+/-- Where `pickClass` takes an offer, `pickAny` takes the same one. -/
+theorem pickAny_of_pickClass {o : Offers} {dealable : Bool} {c : HandClass} {p : Placement} {x : Offer}
+    (h : pickClass o dealable c p = some x) : pickAny o c p = some x := by
+  unfold pickClass at h
+  unfold pickAny
+  cases hb : best (·.needs.holdsAt c p) Offer.beats o.offers with
+  | some a =>
+    rw [hb, Option.some_or] at h
+    rw [Option.some_or]
+    exact h
+  | none =>
+    rw [hb, Option.none_or, Option.filter_eq_some_iff] at h
+    rw [Option.none_or]
+    exact h.1
+
+/-- The state after `calls`, North dealing. Passes before the first bid are
+left out: the opening position is the same after them. Every call is made by
+`advance`, a call the system does not make there as well. -/
+def replay (sys : System) (calls : List Call) : State :=
+  (calls.dropWhile (· == .pass)).foldl sys.advance (State.start .north)
+
+/-- The offer the system takes after `calls` holding a hand of class `c`, with
+its honours at `p` (`pickAny`); none where it has no call for the hand. -/
+def bidAfter (sys : System) (calls : List Call) (c : HandClass) (p : Placement) : Option Offer :=
+  pickAny (sys.offersAt (sys.replay calls)) c p
+
+/-- Where `choose` gives a call after `calls`, `bidAfter` gives the same. -/
+theorem bidAfter_of_choose {sys : System} {calls : List Call} {i : Nat} {c : HandClass} {p : Placement}
+    {x : Offer} (hc : HandClass.all[i]? = some c) (h : sys.choose (sys.replay calls) i p = some x) :
+    sys.bidAfter calls c p = some x := by
+  unfold choose pick at h
+  rw [hc, Option.bind_some] at h
+  exact pickAny_of_pickClass h
+
 end System
 
 end Bid

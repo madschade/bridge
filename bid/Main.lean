@@ -176,7 +176,7 @@ def debug (args : List String) : IO UInt32 := do
     return 2
 
 def usage : String :=
-  "usage: bidc [--src SRC] [--no-colour] [--jobs JOBS] {check,build,export,conform,explain,stats,editor,debug} ..."
+  "usage: bidc [--src SRC] [--no-colour] [--jobs JOBS] {check,build,export,conform,explain,stats,bid,editor,debug} ..."
 
 /-- The global options, and the words from the command on. -/
 def globals (args : List String) (g : Global) : Except String (Global × List String) :=
@@ -222,6 +222,9 @@ def run (g : Global) : List String → IO UInt32
   | "stats" :: rest => do
     let some a ← args statsSpec rest | return 2
     cmdStats g a
+  | "bid" :: rest => do
+    let some a ← args bidSpec rest | return 2
+    cmdBid g a
   | "editor" :: "install" :: rest => do
     let some a ← args (editorSpec true) rest | return 2
     cmdEditorInstall a
@@ -236,7 +239,7 @@ def run (g : Global) : List String → IO UInt32
     return 2
   | "debug" :: rest => debug rest
   | w :: _ => do
-    IO.eprintln s!"{usage}\nbidc: error: argument command: invalid choice: '{w}' (choose from 'check', 'build', 'export', 'conform', 'explain', 'stats', 'editor', 'debug')"
+    IO.eprintln s!"{usage}\nbidc: error: argument command: invalid choice: '{w}' (choose from 'check', 'build', 'export', 'conform', 'explain', 'stats', 'bid', 'editor', 'debug')"
     return 2
   | [] => do
     IO.eprintln s!"{usage}\nbidc: error: the following arguments are required: command"

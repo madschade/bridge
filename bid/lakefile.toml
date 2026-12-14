@@ -16,3 +16,7 @@ root = "Main"
 [[lean_exe]]
 name = "bidtest"
 root = "tests.Run"
+
+# The bidder as a shared library for other languages (`BidLib.lean`, `lib/`).
+[[lean_lib]]
+name = "BidLib"
