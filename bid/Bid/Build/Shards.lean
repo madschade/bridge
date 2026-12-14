@@ -7,13 +7,15 @@ In: keys and how to work out each one's value. Out: each key's value, worked
 out once, shared by every thread.
 
 The map is spread over many maps, a key's hash picking its map, so two threads
-seldom wait for the same one.
+seldom wait for the same one, and each map stays small: a map shared between
+threads is never updated in place, so each change copies the map it is in.
 -/
 
 namespace Bid.Build
 
-/-- How many maps a `Shards` is spread over: many more than cores. -/
-def shardCount : Nat := 256
+/-- How many maps a `Shards` is spread over: enough that each holds a few
+dozen keys on the biggest systems (`sayc` queues about 750,000 positions). -/
+def shardCount : Nat := 65536
 
 structure Shards (κ α : Type) [BEq κ] [Hashable κ] where
   maps : Array (IO.Ref (Std.HashMap κ α))

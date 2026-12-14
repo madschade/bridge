@@ -343,6 +343,7 @@ than pass and who made them, and the flags rules have set.
 - [x] `Core`: partnership totals (`team-hcp` and the rest) in constraints, resolved against partner's bounds as `bidc` does
 - [x] `Hands`: `team S`, `team-hcp` proved to hold exactly when this hand and partner's share are in range
 - [x] `Hands`: a check, proved sound, that a resolved `team-aces` or `team-kings` agrees with the partnership's count for every hand partner can hold opposite
+- [x] `Build`: the `cover` check proved to find hands exactly when some hand the deck allows, at some placement of its honours, takes no offer and there is no bare `else` (`coverGap_ne_zero`)
 - [ ] `Hands`: `team-sp` proved like `team-hcp`; the ace and king check run at every position `Analysis` reaches
 - [x] `Core`: `choose` proved to pick the best fitting offer, or else the catch-all; two calls proved to show no hand in common
 - [x] `Surface`: lines, declarations, `replace`/`remove`/`extend`, `extends`, imports and `const`s; the program read is the one `bidc` reads, on every system (`bidc dump`)
@@ -368,9 +369,11 @@ than pass and who made them, and the flags rules have set.
   - [x] The same on `two-over-one`
   - [x] `bidc build` and `bidc export` take `bidc`'s command line (`--src`, `--no-colour`, `--jobs`; `--all`, `--system`, `--web`, `--shard-size`, `--no-db`, `--no-flat`, `--cap`, `--to`, `--create`, `--yes`, `--force`, `--rebuild`) and print its messages; `--web` files identical on `sayc-booklet` but for `source`, which names the export's fingerprint; the reader, sim and model tests pass with `BIDC` set to Lean's `bidc`
   - [x] `check`, and the report `build` and `export` print: gaps, sets without `cover` leaving hands, `cover` failures, `else` too narrow or overlapping, overlaps at equal priority, rules never chosen, `else` never needed, cuts at max depth, duplicate and unmeetable rules, ties between situations, tags no rule carries; the exit code 1 on errors, `--force` and `--strict`. Identical to `bidc check --jobs 1` on `mini`, `sayc-booklet`, `goren` and the 39 programs of `bidc`'s tests; source errors in its words and places, found eagerly (Decisions)
+  - [x] The report on sets without `cover` names hands the seat can hold where hands are split by placement (`Universe.witnesses`); the Python `bidc` read its placement bits as class numbers there (`fast/check/t40`)
   - [x] `conform`: each system's `conformance/*.conf`, with `--system` and `-v`; identical to `bidc conform -v` on every system and on fixtures of each way a case fails, as fast (4.3 s on `sayc-booklet`). Only the positions along a case's auction are worked out, each step once, the checks only at the position a case asks about
   - [x] `explain`: identical to `bidc explain` on 22 auctions of `sayc-booklet` and `mini` (the opening position, opponents' calls, an ended auction, gaps, a call the system never makes), as fast, working out only the positions along the auction. `bidc explain` prints colour even with `--no-colour`; Lean's prints none then
   - [x] `stats`: identical on `mini` and every system
+  - [x] `export --system` may repeat: those systems in `--all`'s layout, with a `systems.json` of them (bridgle exports `sayc` and `two-over-one` so); one `--system` as before
   - [x] `editor install|uninstall` (`--editor`, `--extensions-dir`, `--copy`): identical messages and results, link or copy, replaced or left alone; the link made with `ln -s`, which the standard library cannot make
   - [x] A term's atoms in `bidc`'s order (by metric, then suit) wherever a constraint is printed: `explain`, and `check`'s "the rule reads"
   - [x] The readers their own package, `bidreader` (`bid/reader/`: `db` for `sim` and `model`, `shards` for bridgle's table), reading only the export and `bridgetypes`; a `when` checked against a hand by `bidreader.when`, the twin of `runtime.ts`'s `matches` (the compiler's answers on every `when` the four systems export, 400 hands each)
@@ -382,7 +385,13 @@ than pass and who made them, and the flags rules have set.
 - [ ] Speed: `build` no slower than `bidc build`, wall-clock, on every system
   - [x] Constraint masks from per-metric masks; each position's offers worked out once; what each call shows by mask where offers do not ask where honours are
   - [x] `Mask.members`, a mask's set bits read a half at a time (`members_eq_membersFast`); `Mask.bounds` and `Mask.counts` over a mask's members
-  - [ ] `Mask.spread` over a mask's members
+  - [x] `State.dealable` once per position, not four times (`Expansion.dealt` for the walk's gaps): `check` on `sayc-booklet` 9.19 s → 7.15 s
+  - [x] `Mask.spread` by halving over the at-least masks (`lastTrue`), about 6 ANDs of masks for each end instead of one for every value; the greatest value kept in the metric's table (`Metric.top_eq`): `check` on `sayc-booklet` CPU 45 s → 40 s
+  - [x] Masks from bits by 32-bit words (`Mask.word`, `testBit_fromBits`), not one bit at a time: `check` on `sayc-booklet` CPU 42.8 s → 36.0 s, peak memory 1.59 → 1.48 GB
+  - [x] Each `on` set translated in its own task, joined in the order written: `check` on `sayc-booklet` wall 6.4 s → 5.5 s
+  - [x] Terms no holdable class meets get no bits (`holdsBits_termBitsIn`); a class's honours made distinct through a hash set (`mem_once`)
+  - [x] Where offers ask where honours are, a class takes the calls of the first class that reads alike off the tables (`pickBits_agree`), each honours worked out once and filed by its key (`callsInShared_contains`): `check` on `sayc-booklet` CPU 37 s → 32 s
+  - [x] The pool spread over 65,536 maps, as a map threads share is copied on every change; the walk's positions, and those `lookahead` past them, worked out first (`walkPriority`): `check` on `sayc` 141 s → 102 s
   - [x] Where offers ask where honours are: each class's honours (`Honours`, the refined classes) built once, each term's bounds read as bits, only the honours bounds tested per refined class (`pickBits_eq`, `contains_callsAt`)
   - [x] The pool's slots spread over many maps, so workers do not wait for one another
   - [x] Where offers ask where honours are, each class tries only the offers with a term whose bounds it meets (`best_filter`)
@@ -406,12 +415,11 @@ than pass and who made them, and the flags rules have set.
 
   | System         | `bidc` wall | `bidc` CPU | `bidc` memory | Lean wall | Lean memory |
   | -------------- | ----------- | ---------- | ------------- | --------- | ----------- |
-  | `sayc`         | 116 s       | 786 s      | 6,083 MB      | 169 s     | 4,959 MB    |
-  | `two-over-one` | 120 s       | 798 s      | 6,465 MB      | 230 s     | 5,131 MB    |
+  | `sayc`         | 116 s       | 786 s      | 6,083 MB      | 102 s     | 5,385 MB    |
+  | `two-over-one` | 120 s       | 798 s      | 6,465 MB      | 121 s     | 5,430 MB    |
 
-  `two-over-one`'s Lean time is from before the walk queued positions ahead of
-  itself (`lookahead`). On `sayc` the pool's workers are still idle most of the
-  time, waiting for the positions the walk needs to be queued.
-- [ ] `Mask.spread`, `Mask.counts`, `Mask.bounds` and `Team.count` proved against a definition over the classes in the mask
+  Lean's measured with another VM busy on the machine (load 3 to 8).
+- [x] `Mask.spread` proved against the classes in the mask: every class in it between its two ends, some class at each (`spread_spec`), none for no class (`spread_eq_none`)
+- [ ] `Mask.counts`, `Mask.bounds` and `Team.count` proved against a definition over the classes in the mask
 - [ ] `Lower` and `Emit`: TypeScript, Python, Rust
 - [ ] Generated code used by bridgle, `sim` and `model`

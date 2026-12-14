@@ -132,12 +132,14 @@ def cmdExport (g : Global) (a : Given) : IO UInt32 := do
   let force := a.has "--force"
   let agreed := force || a.has "--yes"
   let root ← exportRoot to (a.has "--create")
-  if !a.has "--all" then
-    let src ← oneSystem g (a.get? "--system")
+  let named := a.getAll "--system"
+  if !a.has "--all" && named.length ≤ 1 then
+    let src ← oneSystem g named.head?
     if !(← mayOverwrite root agreed) then return 1
     return (← exportOne g src root shape force (a.has "--rebuild")).1
-  if (a.get? "--system").isSome then sourceError "--all and --system are exclusive" "pass one of them"
-  let systems ← discoverSystems g.src
+  if a.has "--all" && !named.isEmpty then sourceError "--all and --system are exclusive" "pass one of them"
+  -- Every system, or the ones named, each in a folder of its own, with an index.
+  let systems ← if named.isEmpty then discoverSystems g.src else named.mapM (oneSystem g <| some ·)
   for d in root :: systems.map (root / systemName ·) do
     if !(← mayOverwrite d agreed) then return 1
   let mut worst : UInt32 := 0

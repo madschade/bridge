@@ -5,11 +5,74 @@
 # hand has a call.
 
 # --- responding to a one-level major ---------------------------------------
-# With the ranges sayc plays, every hand has a response.
+# The booklet's limit raise is 10-11 dummy points and Jacoby 2NT 13+ with four
+# trumps, so a raise with 12, or with three trumps and too few high cards for a
+# two-level suit, has no call; nor has a 3-4-3-3 game force opposite 1S, with
+# no four-card suit to bid. The limit raise takes the first two, and 2C on three
+# clubs the last. A call has one rule in a situation, so the booklet's rules
+# are written again here with those hands added.
 extend on responder, partner-opened 1-major as M, other-major as X, our-first-turn, uncontested
   cover
 
+replace ladder major-raise(M, step)
+  domain {M} 3+
+  trump  {M}
+
+  4{M}       hcp <=9, {M} 5+, short <=1   priority 3
+    shows five+ {M:name}; a singleton or void; fewer than 10 HCP
+    why   Preemptive, not strong. With a long fit and shape the opponents surely
+          have a fit too, and bidding game at once takes away the room they need
+          to find it. A strong raise goes through Jacoby 2NT instead.
+    agree {M}
+
+  # The booklet gives 10 dummy points to both the single and the limit raise;
+  # the limit raise takes them. It also outranks a two-level new suit: the
+  # booklet makes the limit raise at once with 10-11 and three trumps, since a
+  # later jump raise after a two-level response forces to game.
+  3{M}       {M} 3+, sp 10-12 | {M} 3, sp 13+, hcp <=9 | {M} 3, sp 13+, hcp 10, C <=3, D <=3   priority 2
+    shows three+ {M:name}; 10-12 support points, or more on shortness with
+          too few high cards for anything else (with 10, no four-card minor
+          to bid at the two level)
+    why   The limit raise: invitational, not forcing. Opener passes with a
+          minimum and bids game with anything extra. Counted in support points,
+          so a void or singleton can carry a hand into this range on fewer high
+          cards.
+    agree {M}
+    forcing invitational
+
+  {step}{M}  sp 6-10, {M} 3+
+    shows three+ {M:name}; 6-10 support points
+    why   The single raise. It is the most useful bid available on a weak hand
+          with a fit: it tells partner the trump suit is agreed and the hand is
+          minimum, in one call.
+    agree {M}
+
+replace ladder two-level-new-suit(M)
+  2C  resp-new-suit, C 4+, {M} <=3, C>=D, C>=H | hcp 13+, {M} 3, C 3, D 3   priority 1   if C != {M}
+    shows 10+ HCP; four+ clubs, or three on a 3-4-3-3 game force
+    why   A two-level new suit promises real values — opener is entitled to bid
+          again, so responder must be able to stand the next round.
+    forcing forcing
+    sets two-over-one
+  2D  resp-new-suit, D 4+, {M} <=3, D>C, D>=H   priority 1   if D != {M}
+    shows 10+ HCP; four+ diamonds
+    forcing forcing
+    sets two-over-one
+  2H  hcp 11+, H 5+, {M} <=3, H>C, H>D   priority 1   if H != {M}
+    shows 11+ HCP; five+ hearts
+    forcing forcing
+    sets two-over-one
+
 # --- responding to a one-level minor ---------------------------------------
+# The booklet's 1NT is 6-9 and its new suits need four, so a 10-count with no
+# suit to bid has no response: 1NT takes it.
+replace block minor-1nt-response(m)
+  1NT  hcp 6-10   priority 1
+    shows a minimum
+    denies a four-card major
+    why   No major to show and not enough to force. 1NT keeps the auction low
+          and lets opener pass with a minimum.
+
 extend on responder, partner-opened 1-minor as m, other-minor as o, our-first-turn, uncontested
   cover
   5{m}  hcp 18+, {m} 7+, {o} <=1, H<=2, S<=2   priority 1   agree {m}
@@ -18,8 +81,11 @@ extend on responder, partner-opened 1-minor as m, other-minor as o, our-first-tu
           fit at once.
 
 # --- opener's rebid --------------------------------------------------------
-# With the bands sayc plays (10-booklet-departures.bid), every opening has a
-# rebid.
+# The booklet's own-suit rebid is a minimum, so a medium hand with no rebid of
+# its band has none. The own-suit rebid ranks below every other, so letting it
+# reach 18 gives those hands, and only those, a call.
+replace def rebid-own-suit    hcp <=18
+
 extend on opener, our-calls 1, we-opened 1-suit as O, partner-bid suit as R, forcing, no-intervening-bid
   cover
 
@@ -27,9 +93,61 @@ extend on opener, our-calls 1, we-opened 1-suit as O, partner-bid suit as R, the
   cover
 
 # --- responder's second call -----------------------------------------------
-# With the bands sayc plays, every hand above the sign-off has another call.
+# After opener rebids his suit, the booklet's calls stop at an unbalanced hand
+# with 10+, no fit and no six-card suit, and at a three-card fit with more
+# support points than the invitation but short of game in high cards. The
+# booklet's forcing new suit takes the first; the raise to three the second.
+replace on responder, our-calls 1, partner-opened 1-suit as O, partner-bid suit as O, no-fit, not game-forcing, undoubled, no-intervening-bid
+  partial
+  trump {O}
+  4{O}  resp-game, {O} 3+   priority 4
+    shows three+ {O:name}; game values
+    why   Opener has six, so three is a nine-card fit. With game values, bid it.
+    agree {O}
+  3{O}  sp 10-11, {O} 3+ | sp 12+, hcp <=11, {O} 3+   priority 4
+    shows three+ {O:name}; invitational
+    why   The belated raise: invitational, now that opener's length is known.
+    agree {O}
+    forcing invitational
+  2{O}  sp 6-9, {O} 3+   priority 4
+    shows three+ {O:name}; 6-9 support points
+    why   A simple preference. Opener's six-card suit opposite three is a better
+          contract than notrump on a minimum.
+    agree {O}
+  3NT  resp-game, {O} <=2, balanced   priority 3
+    shows game values; balanced
+    denies three-card {O:name} support
+    why   Game values with no fit. Opener's long suit will supply tricks even
+          opposite a doubleton.
+  2NT  resp-invite, {O} <=2, balanced   priority 3
+    shows invitational values; balanced
+    denies three-card {O:name} support
+    why   Invitational. Opener passes on a minimum and bids game with extras.
+    forcing invitational
+  # After a suit response the pass comes from the set below, so that it ranks
+  # after two of responder's own suit.
+  pass  priority -1   else
+    shows a minimum with no fit for {O:name}, or nothing else to say
+    why   Opener's rebid was limited and we have no support and no extra values.
+          Passing a known six-card suit at the two level is a sound contract.
+
+# The booklet: after opener rebids in a suit, a new suit by responder is
+# forcing. `{R} == {O}`: over a new-suit rebid the new suit is the fourth suit.
+# With game values and no four-card suit to name, it is the force on three.
+# Higher suits first.
+ladder new-suit-over-rebid(V, O, R, W, p)
+  ^{V}  hcp 10+, {V} 4+ | resp-game, {V} 3   priority {p}   if {V} != {O}, {V} != {W}, {R} == {O}
+    shows four+ {V:name}; forcing
+    why   No fit, no long suit and no balanced hand for notrump: a new suit,
+          which forces, and opener describes further.
+    forcing forcing
+
 extend on responder, our-calls 1, partner-opened 1-suit as O, partner-bid suit as R, we-bid suit as W, no-fit, unforced, below-game, undoubled, no-intervening-bid, partner-calls 2
   cover
+  use new-suit-over-rebid(V=S, O={O}, R={R}, W={W}, p=3)
+  use new-suit-over-rebid(V=H, O={O}, R={R}, W={W}, p=2)
+  use new-suit-over-rebid(V=D, O={O}, R={R}, W={W}, p=1)
+  use new-suit-over-rebid(V=C, O={O}, R={R}, W={W}, p=0)
 
 # --- after a 2C opening ------------------------------------------------------
 # Opener's rebid when responder's answer has outrun every descriptive bid.

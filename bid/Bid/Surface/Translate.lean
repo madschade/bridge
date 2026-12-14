@@ -254,9 +254,14 @@ def translate (p : Program) : Parse (System × List SourceError) := do
   let go : Tr System := do
     let rootRules ← rules p env root
     let rootDomain ← domainOf env root
+    -- Each `on` set in its own task; their situations and problems joined
+    -- in the order written, as if run one after another.
+    let tasks := p.situations.map fun rs => Task.spawn fun _ => (situations p env rs).run []
     let mut sits := []
-    for rs in p.situations do
-      sits := sits ++ (← situations p env rs)
+    for t in tasks do
+      let (found, errors) := t.get
+      sits := sits ++ found
+      modify (· ++ errors)
     -- Most specific first, the order written kept among equals.
     let sorted := sits.mergeSort fun a b => a.specificity ≥ b.specificity
     return { root := { source := s!"{root.loc}", kind := "root", guardText := root.guard, name := root.name, domainText := root.domain,

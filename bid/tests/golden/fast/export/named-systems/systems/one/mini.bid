@@ -1,0 +1,159 @@
+# A deliberately small system for the test suite: enough of the language to give
+# every artifact test something to check — `cover` and `else`, a parameterised
+# ladder, a `^` pattern, a forced relay, opponents' calls, a gap and shared
+# subtrees — and every metric, comparison and note a `when` can export, with
+# constraints that factor into one `anyOf` and into two under `allOf`. Small
+# enough to compile in about a second. Its artifacts are pinned in
+# `snapshots/mini`.
+#
+# Not a bidding system anyone should play. The real one is systems/sayc.
+
+system one
+  name Mini
+  summary A test fixture.
+  max-depth 12
+
+def balanced  short 2+, doubletons <=1, C<=5, D<=5, H<=5, S<=5
+
+block openings
+  cover
+  2C   hcp 22+   priority 3
+    shows 22+ HCP
+    why   The strong opening.
+  1NT  hcp 15-17, balanced, S<=4   priority 2
+    shows 15-17 HCP; balanced
+    why   The strong notrump.
+  1S   hcp 12+, S 5+   priority 1
+    shows 12+ HCP; five+ spades
+    why   Five-card spades.
+  1D   (hcp 13-21 | hcp 11-12, r20 20+), (D 4+ | D 3, C<=2), D>=H, "diamonds"   priority 0
+    shows an opening with diamonds
+    why   The minor.
+  pass  priority -1   else
+    shows no opening
+    why   Nothing else fits.
+
+open
+  use openings
+
+ladder raise(T)
+  trump {T}
+  ^^{T}  sp 10+, {T} 3+   priority 3
+    shows three+ {T:name}; 10+ support points
+    agree {T}
+    forcing invitational
+  ^{T}   sp 6-9, {T} 3+   priority 3
+    shows three+ {T:name}; 6-9 support points
+    agree {T}
+
+on responder, partner-opened 1-major as M, our-first-turn, uncontested
+  cover
+  trump {M}
+  4NT  tp 18+, top {M} 1+, side-ak 2+, {M} 3+   priority 4
+    shows slam interest; a trump honour and two outside
+    why   Slam is likely.
+  use raise(T={M})
+  pass  priority -1   else
+    shows no fit or no values
+    why   Nothing to say.
+
+on responder, partner-opened 1NT, our-first-turn, uncontested
+  cover
+  2D  H 5+   priority 2   @jacoby-transfer
+    shows five+ hearts
+    why   A transfer.
+    asking transfer-h
+  pass  priority -1   else
+    shows no five-card heart suit
+    why   Nothing to transfer.
+
+on opener, asking transfer-h, uncontested
+  cover
+  2H  any
+    alias 2♥ (transfer completed)
+    shows nothing; a forced relay
+    why   Forced.
+    agree H
+
+# Artificial: neither overcall names a suit. (Sharing is shown under 2C below.)
+on overcaller, they-opened suit as T, contested
+  cover
+  2D  hcp 10-12   priority 1
+    shows 10-12 HCP
+    why   An artificial overcall.
+  2H  hcp 13-16   priority 1
+    shows 13-16 HCP
+    why   An artificial overcall.
+  pass  priority -1   else
+    shows nothing to overcall
+    why   Nothing to say.
+
+on responder, partner-opened 1-major as M, our-first-turn, contested
+  cover
+  use raise(T={M})
+  pass  priority -1   else
+    shows no fit or no values
+    why   Nothing to say.
+
+on anyone, unforced, at-game, uncontested
+  cover
+  pass  any   priority -1   else
+    shows no reason to disturb the contract
+    why   Game is reached.
+
+on advancer, our-first-turn, contested
+  cover
+  pass  any   priority -1   else
+    shows nothing to add
+    why   Partner's overcall said it all.
+
+# Opener after the raise in competition. This is where 1S 2D 2S P and 1S 2H 2S P
+# converge, so its subtree is compiled once and reached twice.
+on opener, our-calls 1, fit as M, contested
+  cover
+  4{M}  hcp 17+   priority 1
+    shows 17+ HCP
+    why   Enough for game opposite a limited raise.
+  pass  priority -1   else
+    shows nothing more to say
+    why   The fit is found and partner's raise was limited.
+
+# Sound sharing, which needs every later dispatch to be identical. 2C 2S 3D 3NT
+# and 2C 2NT 3D 3NT differ only in responder's *first* answer. 2S needs the
+# spade ace or king, so this position is proved over the refined universe;
+# what each answer shows is then projected back to the coarse one, which counts
+# aces and kings but does not know their suits. 3NT shows exactly one ace, no
+# king, a queen or jack besides, and two to nine spades and hearts: every such
+# hand could hold that ace in spades (2S) or in hearts (2NT), so after 3NT the
+# two answers show the same coarse hands. Both are above every overcall and share a floor of 5, so the
+# opponents' passes deny the same hands and face the same deck too. Last bids,
+# call counts and every seat's promise agree, so the two share a subtree.
+on responder, partner-opened 2C, our-first-turn, uncontested
+  cover
+  2S  hcp 5-9, ak S 1+   priority 2
+    shows a weak hand
+    why   Waiting.
+  3H  hcp 0-4   priority 1
+    shows nothing
+    why   A double negative.
+  2NT  hcp 5-15   priority 1
+    shows some values
+    why   Waiting, with something.
+  3C  hcp 16+   priority 1
+    shows a strong hand
+    why   Slam is possible.
+
+on opener, we-opened 2C, our-calls 1, uncontested
+  cover
+  3D  any
+    shows a strong hand
+    why   The rebid.
+
+on responder, partner-opened 2C, our-calls 1, uncontested
+  cover
+  3NT  hcp 5-6, aces 1, kings 0, S 2-9, H 2-9   priority 1
+    shows 5-6 HCP; one ace
+    why   Enough for game.
+  pass  priority -1   else
+    shows nothing more
+    why   Nothing to add.

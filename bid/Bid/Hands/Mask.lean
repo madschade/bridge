@@ -12,16 +12,39 @@ namespace Bid
 
 namespace Mask
 
+/-- How many bits `fromBits` reads one at a time, into a number small enough
+to be held unboxed. -/
+def wordSize : Nat := 32
+
+/-- The number whose bit `i` is `bits[lo + i]`, for `i < len`, read bit by
+bit, with arithmetic on small numbers. -/
+def word (bits : Array Bool) (lo : Nat) : Nat → Nat
+  | 0 => 0
+  | n + 1 => (bits.getD lo false).toNat ||| 2 * word bits (lo + 1) n
+
+theorem testBit_word (bits : Array Bool) (lo len i : Nat) :
+    (word bits lo len).testBit i = (decide (i < len) && bits.getD (lo + i) false) := by
+  induction len generalizing lo i with
+  | zero => simp [word]
+  | succ n ih =>
+    rw [word, show 2 * word bits (lo + 1) n = word bits (lo + 1) n <<< 1 by
+      rw [Nat.shiftLeft_eq, Nat.pow_one, Nat.mul_comm], Nat.testBit_or, Nat.testBit_shiftLeft]
+    cases i with
+    | zero => cases bits.getD lo false <;> simp
+    | succ i =>
+      rw [Nat.add_sub_cancel, ih (lo + 1) i, show lo + 1 + i = lo + (i + 1) by omega]
+      cases h : bits.getD lo false <;> simp [Nat.testBit_succ, Nat.succ_le_succ_iff]
+
 /-- The mask whose bit `i` is `bits[lo + i]`, for `i < len`: built from its two
-halves, so each step joins two numbers instead of rebuilding a whole one. -/
+halves down to `wordSize` bits, so each step joins two numbers instead of
+rebuilding a whole one. -/
 def fromBits (bits : Array Bool) (lo len : Nat) : Nat :=
-  if _h : len ≤ 1 then
-    if len == 1 then (bits.getD lo false).toNat else 0
+  if _h : len ≤ wordSize then word bits lo len
   else
     let half := len / 2
     fromBits bits lo half ||| (fromBits bits (lo + half) (len - half) <<< half)
 termination_by len
-decreasing_by all_goals omega
+decreasing_by all_goals (simp [wordSize] at _h; omega)
 
 theorem testBit_fromBits (bits : Array Bool) (lo len i : Nat) :
     (fromBits bits lo len).testBit i = (decide (i < len) && bits.getD (lo + i) false) := by
@@ -29,19 +52,9 @@ theorem testBit_fromBits (bits : Array Bool) (lo len i : Nat) :
   | _ len ih =>
     unfold fromBits
     split
+    · exact testBit_word bits lo len i
     · rename_i h
-      split
-      · rename_i h1
-        have : len = 1 := by simpa using h1
-        subst this
-        cases i with
-        | zero => cases bits.getD lo false <;> simp
-        | succ i => cases bits.getD lo false <;> simp [Nat.testBit_succ]
-      · rename_i h1
-        have : len = 0 := by simp at h1; omega
-        subst this
-        simp
-    · rename_i h
+      simp only [wordSize] at h
       rw [Nat.testBit_or, Nat.testBit_shiftLeft, ih (len / 2) (by omega), ih (len - len / 2) (by omega)]
       by_cases hi : i < len / 2
       · have : ¬ (i ≥ len / 2) := by omega

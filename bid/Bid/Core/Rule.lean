@@ -372,20 +372,36 @@ theorem _root_.Bid.Term.getD_bits (t : Term) {i : Nat} {c : HandClass} (hc : Han
   rw [Term.bits, Mask.getD_toBits, Term.testBit_fastMask, hc, decide_eq_true hi, Option.map_some,
     Option.getD_some, Bool.true_and]
 
-/-- Each term of `k` with the classes that meet its bounds, as bits. -/
-def termBits (k : Constraint) : List (Term × Array Bool) := k.terms.map fun t => (t, t.bits)
+/-- Each term of `k` that some class in `held` meets the bounds of, with the
+classes that meet them, as bits. A term no class in `held` meets is left out:
+for a class in `held` its bit is false anyway (`holdsBits_termBitsIn`). -/
+def termBitsIn (held : Nat) (k : Constraint) : List (Term × Array Bool) :=
+  (k.terms.filter fun t => t.fastMask &&& held != 0).map fun t => (t, t.bits)
 
 /-- Does the hand of class `i` with honours `r` meet some term of `tb`: its
 bit, and the term's bounds on where honours are? -/
 def holdsBits (tb : List (Term × Array Bool)) (i : Nat) (r : Honours) : Bool :=
   tb.any fun e => e.2.getD i false && e.1.placed.all fun (m, rg) => rg.contains (m.read r)
 
-theorem holdsBits_termBits (k : Constraint) {i : Nat} {c : HandClass} (hc : HandClass.all[i]? = some c)
-    (r : Honours) : holdsBits (termBits k) i r = k.holdsWith c r := by
-  unfold holdsBits termBits Constraint.holdsWith
+theorem holdsBits_termBitsIn (held : Nat) (k : Constraint) {i : Nat} {c : HandClass}
+    (hc : HandClass.all[i]? = some c) (hh : held.testBit i = true) (r : Honours) :
+    holdsBits (termBitsIn held k) i r = k.holdsWith c r := by
+  unfold holdsBits termBitsIn Constraint.holdsWith
   induction k.terms with
   | nil => rfl
-  | cons t ts ih => rw [List.map_cons, List.any_cons, List.any_cons, ih, Term.getD_bits t hc]; rfl
+  | cons t ts ih =>
+    rw [List.filter_cons]
+    by_cases hz : (t.fastMask &&& held != 0) = true
+    · rw [ite_eq_left hz, List.map_cons, List.any_cons, List.any_cons, ih, Term.getD_bits t hc, Term.holdsWith]
+    · rw [ite_eq_right hz, List.any_cons, ← ih]
+      have h0 : t.fastMask &&& held = 0 := by
+        rw [Bool.not_eq_true, bne_eq_false_iff_eq] at hz; exact hz
+      have ht : t.holds c = false := by
+        have h := congrArg (·.testBit i) h0
+        simp only [Nat.testBit_and, hh, Bool.and_true, Nat.zero_testBit, Term.testBit_fastMask, hc,
+          Option.map_some, Option.getD_some] at h
+        exact h
+      rw [Term.holdsWith, ht, Bool.false_and, Bool.false_or]
 
 /-- What `pickBits` reads at a position: each offer, the catch-all and the
 domain with their terms' bits, worked out once for every class and its honours. -/
@@ -394,35 +410,36 @@ structure HonourTables where
   catchAll : Option (Offer × List (Term × Array Bool))
   domain : List (Term × Array Bool)
 
-def HonourTables.of (o : Offers) : HonourTables :=
-  ⟨o.offers.map fun x => (x, termBits x.needs), o.catchAll.map fun x => (x, termBits x.needs), termBits o.domain⟩
+def HonourTables.of (held : Nat) (o : Offers) : HonourTables :=
+  ⟨o.offers.map fun x => (x, termBitsIn held x.needs), o.catchAll.map fun x => (x, termBitsIn held x.needs),
+    termBitsIn held o.domain⟩
 
 /-- `pickWith` for the class at index `i`, by the tables. -/
 def pickBits (tbl : HonourTables) (dealable : Bool) (i : Nat) (r : Honours) : Option Offer :=
   ((best (fun x => holdsBits x.2 i r) (fun a b => a.1.beats b.1) tbl.offers).map (·.1)).or
     ((tbl.catchAll.filter fun x => holdsBits x.2 i r && holdsBits tbl.domain i r && dealable).map (·.1))
 
-theorem pickBits_eq (o : Offers) (dealable : Bool) {i : Nat} {c : HandClass}
-    (hc : HandClass.all[i]? = some c) (r : Honours) :
-    pickBits (HonourTables.of o) dealable i r = pickWith o dealable c r := by
+theorem pickBits_eq (o : Offers) (dealable : Bool) (held : Nat) {i : Nat} {c : HandClass}
+    (hc : HandClass.all[i]? = some c) (hh : held.testBit i = true) (r : Honours) :
+    pickBits (HonourTables.of held o) dealable i r = pickWith o dealable c r := by
   have hb : best (·.needs.holdsWith c r) Offer.beats o.offers =
       (best (fun x => holdsBits x.2 i r) (fun a b => a.1.beats b.1)
-        (o.offers.map fun x => (x, termBits x.needs))).map (·.1) := by
-    conv => lhs; rw [show o.offers = (o.offers.map fun x => (x, termBits x.needs)).map (·.1) by
+        (o.offers.map fun x => (x, termBitsIn held x.needs))).map (·.1) := by
+    conv => lhs; rw [show o.offers = (o.offers.map fun x => (x, termBitsIn held x.needs)).map (·.1) by
       simp [List.map_map, Function.comp_def]]
     rw [best_map]
     congr 1
     apply best_congr
     intro x hx
     obtain ⟨y, _, rfl⟩ := List.mem_map.mp hx
-    simp [holdsBits_termBits _ hc]
+    simp [holdsBits_termBitsIn _ _ hc hh]
   unfold pickBits pickWith HonourTables.of
   rw [hb]
   congr 1
   cases o.catchAll with
   | none => rfl
   | some x =>
-    simp only [Option.map_some, Option.filter_some, holdsBits_termBits _ hc]
+    simp only [Option.map_some, Option.filter_some, holdsBits_termBitsIn _ _ hc hh]
     split <;> rfl
 
 /-- The tables with only the offers class `i` can meet: those with a term
@@ -488,8 +505,9 @@ def callsAt (o : Offers) (bits : Thunk (List (Offer × Array Bool))) (tbl : Thun
 are. -/
 def plainBits (o : Offers) : List (Offer × Array Bool) := o.offers.map fun x => (x, x.bits)
 
-theorem contains_callsAt (o : Offers) (dealable holdable : Bool) (call : Call) (i : Nat) :
-    (callsAt o (Thunk.mk fun _ => plainBits o) (Thunk.mk fun _ => HonourTables.of o) dealable holdable i).contains call =
+theorem contains_callsAt (o : Offers) (dealable holdable : Bool) (held : Nat) (call : Call) (i : Nat)
+    (hh : holdable = true → held.testBit i = true) :
+    (callsAt o (Thunk.mk fun _ => plainBits o) (Thunk.mk fun _ => HonourTables.of held o) dealable holdable i).contains call =
       showsAt o dealable holdable call i := by
   unfold callsAt showsAt
   rw [thunk_get, thunk_get]
@@ -503,7 +521,8 @@ theorem contains_callsAt (o : Offers) (dealable holdable : Bool) (call : Call) (
         rw [honoursOf_eq hc]
         rw [Bool.eq_iff_iff]
         simp only [List.contains_iff_mem, List.mem_filterMap, List.any_eq_true, Option.map_eq_some_iff,
-          Option.any_eq_true, beq_iff_eq, pick, hc, Option.bind_some, pickBits_forClass, pickBits_eq o dealable hc]
+          Option.any_eq_true, beq_iff_eq, pick, hc, Option.bind_some, pickBits_forClass,
+          pickBits_eq o dealable held hc (hh rfl)]
         constructor
         · rintro ⟨r, hr, x, hx, rfl⟩
           obtain ⟨p, hp, rfl⟩ := mem_honours.mp hr
@@ -531,7 +550,7 @@ def callsIn (o : Offers) (dealable holdable : Nat) : Array (List Call) :=
   let d := Mask.toBits dealable n
   let h := Mask.toBits holdable n
   let bits := Thunk.mk fun _ => plainBits o
-  let tbl := Thunk.mk fun _ => HonourTables.of o
+  let tbl := Thunk.mk fun _ => HonourTables.of holdable o
   (Array.range n).map fun i => callsAt o bits tbl (d.getD i false) (h.getD i false) i
 
 /-- The classes whose calls include `call`. -/
@@ -545,7 +564,232 @@ theorem shownOf_callsIn (o : Offers) (dealable holdable : Nat) (call : Call) :
   rw [Array.map_map]
   congr 2
   funext i
-  simp only [Function.comp_def, contains_callsAt]
+  simp only [Function.comp_def]
+  exact contains_callsAt o _ _ holdable call i fun h => by
+    rw [Mask.getD_toBits, Bool.and_eq_true] at h; exact h.2
+
+/-- Do classes `i` and `j` read alike off `ts`: the same bit in each term's bits? -/
+def sameBits (ts : List (Term × Array Bool)) (i j : Nat) : Bool :=
+  ts.all fun e => e.2.getD i false == e.2.getD j false
+
+/-- Do classes `i` and `j` read alike off the tables? Then `pickBits` picks
+alike for them (`pickBits_agree`). -/
+def HonourTables.agree (tbl : HonourTables) (i j : Nat) : Bool :=
+  tbl.offers.all (sameBits ·.2 i j) && tbl.catchAll.all (sameBits ·.2 i j) && sameBits tbl.domain i j
+
+theorem HonourTables.agree_self (tbl : HonourTables) (i : Nat) : tbl.agree i i = true := by
+  unfold HonourTables.agree sameBits
+  cases tbl.catchAll <;> simp
+
+theorem holdsBits_same {ts : List (Term × Array Bool)} {i j : Nat} (h : sameBits ts i j = true) (r : Honours) :
+    holdsBits ts i r = holdsBits ts j r := by
+  unfold holdsBits
+  unfold sameBits at h
+  induction ts with
+  | nil => rfl
+  | cons e es ih =>
+    rw [List.all_cons, Bool.and_eq_true] at h
+    rw [List.any_cons, List.any_cons, ih h.2, beq_iff_eq.mp h.1]
+
+theorem pickBits_agree {tbl : HonourTables} {i j : Nat} (h : tbl.agree i j = true) (dealable : Bool) (r : Honours) :
+    pickBits tbl dealable i r = pickBits tbl dealable j r := by
+  unfold HonourTables.agree at h
+  rw [Bool.and_eq_true, Bool.and_eq_true] at h
+  obtain ⟨⟨hoffers, hcatch⟩, hdomain⟩ := h
+  unfold pickBits
+  rw [best_congr _ _ (g := fun x => holdsBits x.2 j r)
+    (fun x hx => holdsBits_same (List.all_eq_true.mp hoffers x hx) r), holdsBits_same hdomain r]
+  congr 1
+  cases hc : tbl.catchAll with
+  | none => rfl
+  | some x =>
+    rw [hc] at hcatch
+    simp only [Option.all_some] at hcatch
+    simp only [Option.filter_some, holdsBits_same hcatch r]
+
+/-- The call class `j` makes with honours `r`, by the tables. -/
+def pickCall (tbl : HonourTables) (dealable : Array Bool) (j : Nat) (r : Honours) : Option Call :=
+  (pickBits (tbl.forClass j) (dealable.getD j false) j r).map Offer.call
+
+/-- For `callsShared`: at `slot * keyCount + k`, a class and the call it makes
+with honours `Honours.ofKey k`, once worked out. -/
+abbrev Filed := Array (Option (Nat × Option Call))
+
+/-- Each entry of `t` is the call its class makes with its key's honours. -/
+def Filed.Sound (tbl : HonourTables) (dealable : Array Bool) (t : Filed) : Prop :=
+  ∀ key j v, t[key]? = some (some (j, v)) → v = pickCall tbl dealable j (Honours.ofKey (key % keyCount))
+
+theorem Filed.sound_append (tbl : HonourTables) (dealable : Array Bool) (t : Filed) (n : Nat)
+    (h : Filed.Sound tbl dealable t) : Filed.Sound tbl dealable (t ++ Array.replicate n none) := by
+  intro key j v hk
+  rw [Array.getElem?_append] at hk
+  split at hk
+  · exact h key j v hk
+  · simp [Array.getElem?_replicate] at hk
+
+/-- The call class `j` makes with honours `Honours.ofKey k`, read from `t` at
+`key` where filed there for `j`, else worked out and filed. -/
+def callFiled (tbl : HonourTables) (dealable : Array Bool) (j key k : Nat) (t : Filed) : Option Call × Filed :=
+  match t[key]? with
+  | some (some (j', v)) =>
+    if j' == j then (v, t)
+    else let v := pickCall tbl dealable j (Honours.ofKey k); (v, t.setIfInBounds key (some (j, v)))
+  | _ => let v := pickCall tbl dealable j (Honours.ofKey k); (v, t.setIfInBounds key (some (j, v)))
+
+theorem callFiled_spec (tbl : HonourTables) (dealable : Array Bool) (j key k : Nat) (t : Filed)
+    (hk : key % keyCount = k) (h : Filed.Sound tbl dealable t) :
+    (callFiled tbl dealable j key k t).1 = pickCall tbl dealable j (Honours.ofKey k) ∧
+      Filed.Sound tbl dealable (callFiled tbl dealable j key k t).2 := by
+  have fresh : Filed.Sound tbl dealable (t.setIfInBounds key (some (j, pickCall tbl dealable j (Honours.ofKey k)))) := by
+    intro key' j' v' h'
+    rw [Array.getElem?_setIfInBounds] at h'
+    split at h'
+    · rename_i he
+      subst he
+      split at h'
+      · cases h'; rw [hk]
+      · cases h'
+    · exact h key' j' v' h'
+  unfold callFiled
+  split
+  · rename_i j' v hv
+    split
+    · rename_i hj
+      rw [beq_iff_eq] at hj
+      subst hj
+      exact ⟨by rw [h key j' v hv, hk], h⟩
+    · exact ⟨rfl, fresh⟩
+  · exact ⟨rfl, fresh⟩
+
+/-- The calls class `j`, in slot `slot`, makes with the honours of each key of
+`ks`. -/
+def callsKeyed (tbl : HonourTables) (dealable : Array Bool) (slot j : Nat) : List Nat → Filed → List Call × Filed
+  | [], t => ([], t)
+  | k :: ks, t =>
+    let here := callFiled tbl dealable j (slot * keyCount + k) k t
+    let rest := callsKeyed tbl dealable slot j ks here.2
+    (here.1.toList ++ rest.1, rest.2)
+
+theorem callsKeyed_spec (tbl : HonourTables) (dealable : Array Bool) (slot j : Nat) (ks : List Nat)
+    (hks : ∀ k ∈ ks, k < keyCount) :
+    ∀ t, Filed.Sound tbl dealable t →
+      (callsKeyed tbl dealable slot j ks t).1 = ks.filterMap (fun k => pickCall tbl dealable j (Honours.ofKey k)) ∧
+        Filed.Sound tbl dealable (callsKeyed tbl dealable slot j ks t).2 := by
+  induction ks with
+  | nil => intro t h; exact ⟨rfl, h⟩
+  | cons k ks ih =>
+    intro t h
+    have hkey : (slot * keyCount + k) % keyCount = k := by
+      rw [Nat.add_comm, Nat.add_mul_mod_self_right]
+      exact Nat.mod_eq_of_lt (hks k (List.mem_cons_self ..))
+    obtain ⟨e1, e2⟩ := callFiled_spec tbl dealable j _ k t hkey h
+    obtain ⟨r1, r2⟩ := ih (fun k hk => hks k (List.mem_cons_of_mem _ hk)) _ e2
+    refine ⟨?_, r2⟩
+    unfold callsKeyed
+    dsimp only
+    rw [r1, e1, List.filterMap_cons]
+    cases pickCall tbl dealable j (Honours.ofKey k) <;> rfl
+
+/-- `callsAt` for each class of `is`, onto `out`, where the offers ask where
+honours are. A class that reads alike off the tables, with the same bit in
+`dealable`, as one of `reps` (each with its slot) takes that one's call for
+each honours, filed in `t`; else it is a new one. -/
+def callsShared (tbl : HonourTables) (dealable holdable : Array Bool) :
+    List Nat → List (Nat × Nat) → Filed → Array (List Call) → Array (List Call)
+  | [], _, _, out => out
+  | i :: is, reps, t, out =>
+    if holdable.getD i false then
+      let kh := keyedOf i
+      let rest := kh.rest.filterMap (pickCall tbl dealable i)
+      let d := dealable.getD i false
+      match reps.find? (fun (_, j) => dealable.getD j false == d && tbl.agree i j) with
+      | some (slot, j) =>
+        let keyed := callsKeyed tbl dealable slot j kh.keys t
+        callsShared tbl dealable holdable is reps keyed.2 (out.push (keyed.1 ++ rest))
+      | none =>
+        let slot := reps.length
+        let keyed := callsKeyed tbl dealable slot i kh.keys (t ++ Array.replicate keyCount none)
+        callsShared tbl dealable holdable is ((slot, i) :: reps) keyed.2 (out.push (keyed.1 ++ rest))
+    else callsShared tbl dealable holdable is reps t (out.push [])
+
+/-- What class `i` makes of `callsAt` where the offers ask where honours are,
+by its honours' keys. -/
+theorem contains_keyed (tbl : HonourTables) (dealable : Array Bool) (i j : Nat) (call : Call)
+    (hd : dealable.getD j false = dealable.getD i false) (ha : tbl.agree i j = true) :
+    ((((keyedOf i).keys.filterMap fun k => pickCall tbl dealable j (Honours.ofKey k)) ++
+        (keyedOf i).rest.filterMap (pickCall tbl dealable i)).contains call) =
+      ((honoursOf i).filterMap fun r => (pickBits tbl (dealable.getD i false) i r).map Offer.call).contains call := by
+  have hj : ∀ r, pickCall tbl dealable j r = (pickBits tbl (dealable.getD i false) i r).map Offer.call := by
+    intro r; rw [pickCall, pickBits_forClass, hd, pickBits_agree ha]
+  have hi : ∀ r, pickCall tbl dealable i r = (pickBits tbl (dealable.getD i false) i r).map Offer.call := by
+    intro r; rw [pickCall, pickBits_forClass]
+  rw [Bool.eq_iff_iff]
+  simp only [List.contains_iff_mem, List.mem_append, List.mem_filterMap, hj, hi, keyedOf_eq]
+  exact (KeyedHonours.exists_iff (honoursOf i)
+    (fun r => (pickBits tbl (dealable.getD i false) i r).map Offer.call = some call)).symm
+
+theorem callsShared_spec (o : Offers) (refined : o.refined = true) (tbl : HonourTables)
+    (dealable holdable : Array Bool) (bits : Thunk (List (Offer × Array Bool))) (call : Call) (is : List Nat) :
+    ∀ reps t out, Filed.Sound tbl dealable t →
+      (callsShared tbl dealable holdable is reps t out).map (·.contains call) =
+        out.map (·.contains call) ++ (is.map fun i => (callsAt o bits (Thunk.mk fun _ => tbl)
+          (dealable.getD i false) (holdable.getD i false) i).contains call).toArray := by
+  induction is with
+  | nil => intro reps t out _; simp [callsShared]
+  | cons i is ih =>
+    intro reps t out h
+    have hat : callsAt o bits (Thunk.mk fun _ => tbl) (dealable.getD i false) (holdable.getD i false) i =
+        if holdable.getD i false then
+          (honoursOf i).filterMap fun r => (pickBits tbl (dealable.getD i false) i r).map Offer.call
+        else [] := by
+      unfold callsAt
+      rw [ite_eq_left refined, thunk_get]
+      split <;> simp only [pickBits_forClass]
+    have step : ∀ (x : List Call) (l : List Bool),
+        (out.push x).map (·.contains call) ++ l.toArray = out.map (·.contains call) ++ (x.contains call :: l).toArray := by
+      intro x l; rw [← Array.toList_inj]; simp
+    have keys := fun k (hk : k ∈ (keyedOf i).keys) => KeyedHonours.lt_of_mem (keyedOf_eq i ▸ hk)
+    unfold callsShared
+    rw [List.map_cons, hat]
+    by_cases hh : holdable.getD i false = true
+    · rw [ite_eq_left hh, ite_eq_left hh]
+      dsimp only
+      split
+      · rename_i slot j hj
+        have hp := List.find?_some hj
+        rw [Bool.and_eq_true, beq_iff_eq] at hp
+        obtain ⟨k1, k2⟩ := callsKeyed_spec tbl dealable slot j _ keys t h
+        rw [ih _ _ _ k2, step, k1, contains_keyed tbl dealable i j call hp.1 hp.2]
+      · obtain ⟨k1, k2⟩ := callsKeyed_spec tbl dealable reps.length i _ keys _
+          (Filed.sound_append tbl dealable t keyCount h)
+        rw [ih _ _ _ k2, step, k1, contains_keyed tbl dealable i i call rfl (HonourTables.agree_self tbl i)]
+    · rw [ite_eq_right hh, ite_eq_right hh, ih _ _ _ h, step]
+
+theorem range_map_onto {α β : Type} (n : Nat) (f : Nat → α) (g : α → β) :
+    (Array.emptyWithCapacity n : Array α).map g ++ ((List.range n).map fun i => g (f i)).toArray =
+      ((Array.range n).map f).map g := by
+  rw [← Array.toList_inj]
+  simp [Array.toList_range]
+
+/-- `callsIn`, where the offers ask where honours are, each class's honours
+read off those of a class that reads alike off the tables (`callsInShared_contains`). -/
+def callsInShared (o : Offers) (dealable holdable : Nat) : Array (List Call) :=
+  if o.refined then
+    let n := HandClass.all.size
+    callsShared (HonourTables.of holdable o) (Mask.toBits dealable n) (Mask.toBits holdable n)
+      (List.range n) [] #[] (Array.emptyWithCapacity n)
+  else callsIn o dealable holdable
+
+theorem callsInShared_contains (o : Offers) (dealable holdable : Nat) (call : Call) :
+    (callsInShared o dealable holdable).map (·.contains call) = (callsIn o dealable holdable).map (·.contains call) := by
+  unfold callsInShared
+  split
+  · rename_i refined
+    rw [callsShared_spec o refined _ _ _ (Thunk.mk fun _ => plainBits o) call _ _ _ _
+      (fun _ _ _ h => by simp at h)]
+    unfold callsIn
+    exact range_map_onto _ _ _
+  · rfl
 
 /-- Do the offers, the catch-all and the domain leave where honours are alone?
 Then each call's hands are read off masks (`shownPlain`). -/
@@ -653,14 +897,15 @@ theorem shownPlain_eq (o : Offers) (dealable holdable : Nat) (call : Call) (plai
 /-- The hands that show each call at a position with offers `o`: off masks
 where the offers are plain, else class by class. -/
 def shownBy (o : Offers) (dealable holdable : Nat) : Call → Nat :=
-  if o.plain then shownPlain o dealable else shownOf (callsIn o dealable holdable)
+  if o.plain then shownPlain o dealable else shownOf (callsInShared o dealable holdable)
 
 theorem shownBy_eq (o : Offers) (dealable holdable : Nat) (call : Call) :
     shownBy o dealable holdable call = shownIn o dealable holdable call := by
   unfold shownBy
   split
   · exact shownPlain_eq o dealable holdable call (by assumption)
-  · exact shownOf_callsIn o dealable holdable call
+  · rw [shownOf, callsInShared_contains, ← shownOf]
+    exact shownOf_callsIn o dealable holdable call
 
 /-- The hands that show `call` at `s`: those that choose it, projected onto
 their classes where the offers ask where honours are. -/

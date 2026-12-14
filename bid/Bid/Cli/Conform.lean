@@ -186,18 +186,18 @@ def _root_.Bid.Build.Universe.project (u : Universe) (m : Hands) : Nat := Id.run
     at_ := at_ + ps.size
   return m.whole ||| Mask.ofArray classes
 
-/-- For each call at `p`, highest priority first, the classes that choose it:
+/-- For each call of `ex`, at a position whose seat to call can hold
+`holdable`, highest priority first, the classes that choose it:
 holdable there, inside its rule, and taken by no call of higher priority;
 calls of equal priority each keep the hands they share. Worked out over the
 refined universe where a call says where honours are, and given over classes.
 A catch-all takes what is left: of its domain, or, refined, of every hand. -/
-def effective (s : State) (ex : Expansion) : List (String × Nat) := Id.run do
-  let holdable := s.holdable
+def effective (holdable : Nat) (ex : Expansion) : List (String × Nat) := Id.run do
   let refined := ex.items.any fun it => !it.catchAll && it.offer.needs.hasPlaced
   let u : Universe := if refined then Universe.refined holdable ex.offers else {}
   let held := u.lift holdable
   let claimedAll := ex.offers.offers.foldl (fun m x => m ||| x.needs.fastMask) 0
-  let gap := without (s.dealable &&& ex.offers.domain.fastMask) claimedAll
+  let gap := without (holdable &&& ex.offers.domain.fastMask) claimedAll
   let ranked := ex.items.toList.mergeSort fun a b => a.priority ≥ b.priority
   let mut claimed : Hands := 0
   let mut out := []
@@ -217,6 +217,8 @@ structure Reached where
   tiers : List Situation
   path : String := ""
   errors : Array Diagnostic := #[]
+  /-- The hands the seat to call can hold (`State.holdable`). -/
+  holdable : Thunk Nat
   noting : Thunk (Offers × Array System.Notice)
   expansion : Thunk Expansion
 
@@ -224,9 +226,10 @@ structure Reached where
 worked out without the checks, which only the position a case asks about needs. -/
 def Reached.at (sys : System) (d : Dispatch) (s : State) (path : String) (errors : Array Diagnostic) : Reached :=
   let tiers := sys.tiersIn d s
-  let noting := Thunk.mk fun _ => System.offersNoting s tiers s.holdable (Thunk.mk fun _ => s.partnerBounds)
-  { state := s, tiers, path, errors, noting
-    expansion := Thunk.mk fun _ => expansionOf s tiers noting.get.1 none }
+  let holdable := Thunk.mk fun _ => s.holdable
+  let noting := Thunk.mk fun _ => System.offersNoting s tiers holdable.get (Thunk.mk fun _ => s.partnerBounds)
+  { state := s, tiers, path, errors, holdable, noting
+    expansion := Thunk.mk fun _ => expansionOf holdable.get tiers noting.get.1 none }
 
 /-- What working out the offers at `r` reports. -/
 def Reached.notices (r : Reached) : Array Diagnostic := errorsOf (r.noting.get.2.map noticed) r.path
@@ -250,13 +253,13 @@ def Reached.position (sys : System) (d : Dispatch) (r : Reached) (opening : Bool
   if !opening && stops sys r.state then { state := r.state, expansion := none, errors := distinct r.errors }
   else
     let (o, notices) := r.noting.get
-    let ex := { r.expansion.get with checked := check r.state r.tiers o notices }
+    let ex := { r.expansion.get with checked := check r.holdable.get r.tiers o notices }
     let ties := if opening then #[] else
       ex.items.foldl (init := #[]) fun acc it =>
         acc ++ errorsOf (tieAt d (ex.next r.state it)).toArray (extend r.path it.offer.call)
     { state := r.state, expansion := some ex
       errors := distinct (r.errors ++ errorsOf ex.checked.diagnostics r.path ++ ties)
-      chosen := Thunk.mk fun _ => effective r.state ex }
+      chosen := Thunk.mk fun _ => effective r.holdable.get ex }
 
 /-- A number as a case writes it. -/
 def natOf (s : String) : Option Nat := s.toNat?

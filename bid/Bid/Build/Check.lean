@@ -182,24 +182,6 @@ def witnesses (u : Universe) (m : Hands) (limit : Nat := 3) : List String :=
   | none => Build.witnesses m.whole limit
   | some _ => ((u.members m).take limit).map fun (c, p) => describe c p
 
-/-- `m` as one number over every hand of the classes the seat can hold, a bit
-each, in order: how the Python `bidc` holds a refined set. -/
-def flat (u : Universe) (m : Hands) : Nat :=
-  match u.holdable with
-  | none => m.whole
-  | some h => Id.run do
-    let mut bits : Array Bool := #[]
-    let mut at_ := 0
-    let splitAt := u.split.toList.zipIdx.map fun ((i, _), k) => (i, k)
-    for i in Mask.membersFast h HandClass.all.size do
-      let n := (placements HandClass.all[i]!).length
-      match splitAt.lookup i with
-      | some _ =>
-        for k in [0:n] do bits := bits.push (m.split.testBit (at_ + k))
-        at_ := at_ + n
-      | none => bits := bits ++ Array.replicate n (m.whole.testBit i)
-    return Mask.ofArray bits
-
 end Universe
 
 /-- A range as rules write it: `12-14`, `5+`, `<=3`. -/
@@ -252,13 +234,16 @@ structure Use where
   chosen : Bool
   takenBy : List String
 
+/-- How many hands the report on sets without `cover` names for each. -/
+def partialWitnesses : Nat := 2
+
 /-- The hands a set without `cover` leaves without a call at a position. -/
 structure Left where
   loc : String
   /-- Its guard as written, or its name. -/
   label : String
-  /-- The hands, as the Python `bidc` holds them (`Universe.flat`). -/
-  hands : Thunk Nat
+  /-- Examples of the hands, as `Universe.witnesses` names them. -/
+  witnesses : Thunk (List String)
 
 /-- What a position's checks found, its auction not yet known: the
 diagnostics, the hands left without a call, the bare `else` and whether any
@@ -349,29 +334,53 @@ def noticed : System.Notice → Diagnostic
       level := .error, loc := r.loc, message := s!"{c.segment} has a rule no hand can satisfy",
       hint := s!"the rule reads: {constraintText needs}" }
 
-/-- The checks at a position `s`, whose tiers are `ts` and offers `o`, with
-what working out the offers noticed. -/
-def check (s : State) (ts : List Situation) (o : Offers) (notices : Array System.Notice) : Checked := Id.run do
+/-- The universe a position with offers `o` is checked over, the seat able to
+be dealt `dealable`. -/
+def universeOf (dealable : Nat) (o : Offers) : Universe :=
+  if o.refined then Universe.refined dealable o else {}
+
+/-- The hands the deck allows and the first situation's domain admits, as
+`check` reads them. -/
+def reachableOf (dealable : Nat) (o : Offers) : Hands :=
+  (universeOf dealable o).lift (dealable &&& o.domain.fastMask)
+
+/-- Each offer's hands, as `check` reads them. -/
+def masksOf (dealable : Nat) (o : Offers) : List Hands :=
+  o.offers.map fun x => (universeOf dealable o).mask x.needs
+
+/-- The hands of `reachable` no call takes, the offers taking `masks`: none
+where a bare `else` takes what the offers leave. -/
+def gapOf (o : Offers) (reachable : Hands) (masks : List Hands) : Hands :=
+  if o.catchAll.isSome then 0 else reachable.without (masks.foldl (· ||| ·) 0)
+
+/-- The hands no call takes at a position (`coverGap_ne_zero`). -/
+def coverGap (dealable : Nat) (o : Offers) : Hands := gapOf o (reachableOf dealable o) (masksOf dealable o)
+
+/-- The checks at a position whose seat to call can be dealt `dealable`
+(`State.dealable`), whose tiers are `ts` and offers `o`, with what working out
+the offers noticed. -/
+def check (dealable : Nat) (ts : List Situation) (o : Offers) (notices : Array System.Notice) :
+    Checked := Id.run do
   let diags := notices.map noticed
   let some first := ts.head? | return { diagnostics := diags }
-  let dealable := s.dealable
-  let u := if o.refined then Universe.refined dealable o else {}
+  let u := universeOf dealable o
   let holdable := u.lift dealable
-  let reachable := u.lift (dealable &&& o.domain.fastMask)
-  let mut ms : Array Match := o.offers.toArray.map fun x =>
-    { offer := x, priority := x.rule.priority - tierStep * x.tier, hands := u.mask x.needs }
+  let reachable := reachableOf dealable o
+  let masks := masksOf dealable o
+  let mut ms : Array Match := (o.offers.zip masks).toArray.map fun (x, hands) =>
+    { offer := x, priority := x.rule.priority - tierStep * x.tier, hands }
   let tiers := ms
   let mut bareElse := none
   if let some x := o.catchAll then
-    let gap := reachable.without (ms.foldl (· ||| ·.hands) 0)
+    let gap := reachable.without (masks.foldl (· ||| ·) 0)
     bareElse := some (x.rule.loc, x.call, gap != 0)
     if gap != 0 then ms := ms.push { offer := x, priority := catchAllPriority x ts, hands := gap }
   let mut out : Checked := { diagnostics := diags, bareElse }
-  -- `cover`
-  let gap := if reachable == 0 then 0 else reachable.without (ms.foldl (· ||| ·.hands) 0)
+  -- `cover` (`coverGap_ne_zero`)
+  let gap := gapOf o reachable masks
   if gap != 0 then
     match (ts.take 2).find? (·.cover) with
-    | none => out := { out with left := some { loc := first.source, hands := Thunk.mk fun _ => u.flat gap,
+    | none => out := { out with left := some { loc := first.source, witnesses := Thunk.mk fun _ => u.witnesses gap partialWitnesses,
                                                 label := if first.guardText.isEmpty then first.name else first.guardText } }
     | some c =>
       out := { out with diagnostics := out.diagnostics.push {
@@ -450,7 +459,7 @@ structure Partial where
   label : String
   positions : Nat
   path : String
-  hands : Thunk Nat
+  witnesses : Thunk (List String)
 
 /-- What the walk records for the end of the run, each kept in the order first
 met. -/
@@ -473,7 +482,7 @@ def note (r : Records) (c : Checked) (path : String) : Records := Id.run do
   if let some l := c.left then
     match r.partials.findIdx? (·.1 == l.loc) with
     | some i => r := { r with partials := r.partials.modify i fun (k, p) => (k, { p with positions := p.positions + 1 }) }
-    | none => r := { r with partials := r.partials.push (l.loc, { label := l.label, positions := 1, path, hands := l.hands }) }
+    | none => r := { r with partials := r.partials.push (l.loc, { label := l.label, positions := 1, path, witnesses := l.witnesses }) }
   if let some (loc, call, needed) := c.bareElse then
     match r.elseAt[loc]? with
     | some i => r := { r with elses := r.elses.modify i fun (l, c, p, n) => (l, c, p, n || needed) }
@@ -510,7 +519,7 @@ def partialReport (ps : Array (String × Partial)) : String := Id.run do
   let mut lines := #[s!"{total} position(s) leave some hands without a call ({rows.length} rule set(s) without `cover`)"]
   for (loc, p) in rows do
     lines := lines.push s!"       {gapReport.padLeft (toString p.positions) 5}  {loc}: {p.label}"
-    lines := lines.push s!"              e.g. {p.path}: {", ".intercalate (witnesses p.hands.get 2)}"
+    lines := lines.push s!"              e.g. {p.path}: {", ".intercalate p.witnesses.get}"
   return "\n".intercalate lines.toList
 
 /-- The end-of-run diagnostics. -/

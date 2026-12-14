@@ -1,0 +1,11 @@
+warning: 1 position(s) have no rule (1 distinct situations to write)
+           1  responder, turn 1
+              e.g. 1C/P
+
+warning: 1 position(s) leave some hands without a call (1 rule set(s) without `cover`)
+           1  t40.bid:2: __root__
+              e.g. : 12-1-0-0 13hcp 1A 2K (S:AKQ H:K), 12-1-0-0 13hcp 2A 1K (S:AKQ H:A)
+
+3 distinct nodes (2 system, 1 opponent) · 0 shared subtrees
+PASS  0 error(s), 2 warning(s)
+exit 0

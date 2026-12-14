@@ -43,17 +43,18 @@ theorem testBit_maskOf (f : HandClass → Bool) (i : Nat) :
   rw [maskOf, Mask.testBit_ofArray]
   by_cases h : i < HandClass.all.size <;> simp [h, Array.getD_eq_getD_getElem?]
 
-/-- A metric's value for every class, and the masks of the classes with at
-least `v`, for every `v` up to one past the greatest; each mask is built the
-first time it is read. -/
+/-- A metric's value for every class, the greatest of them, and the masks of
+the classes with at least `v`, for every `v` up to one past the greatest; each
+mask is built the first time it is read. -/
 structure MetricTable where
   values : Array Nat
+  top : Nat
   atLeast : Array (Thunk Nat)
 
 def MetricTable.build (m : Metric) : MetricTable :=
   let values := HandClass.all.map m.measure
   let top := values.foldl Max.max 0
-  ⟨values, (Array.range (top + 2)).map fun v =>
+  ⟨values, top, (Array.range (top + 2)).map fun v =>
     Thunk.mk fun _ => Mask.ofArray (values.map fun x => decide (x ≥ v))⟩
 
 theorem thunk_get {α : Type} (f : Unit → α) : (Thunk.mk f).get = f () := rfl
@@ -280,22 +281,223 @@ def placementsKept (c : HandClass) : List Placement := placementsAt (placementsB
   funext c
   rw [placementsKept, placementsByStrengthKept_eq, placements]
 
+/-- A `v` in `lo, …, hi - 1` that `p` holds for and, below `hi`, not for
+`v + 1`, found by halving, for a `p` that holds at `lo` (`lastTrue_spec`). For a
+`p` that once false stays false, the greatest `v` it holds for. -/
+def lastTrue (p : Nat → Bool) (lo hi : Nat) : Nat :=
+  if lo + 1 < hi then
+    let mid := (lo + hi) / 2
+    if p mid then lastTrue p mid hi else lastTrue p lo mid
+  else lo
+termination_by hi - lo
+
+theorem lastTrue_spec (p : Nat → Bool) (lo hi : Nat) (h0 : p lo = true) (hlt : lo < hi) :
+    lo ≤ lastTrue p lo hi ∧ lastTrue p lo hi < hi ∧ p (lastTrue p lo hi) = true ∧
+      (lastTrue p lo hi + 1 < hi → p (lastTrue p lo hi + 1) = false) := by
+  induction lo, hi using lastTrue.induct p with
+  | case1 lo hi hstep mid hmid ih =>
+    have hmd : mid = (lo + hi) / 2 := rfl
+    have e : lastTrue p lo hi = lastTrue p mid hi := by
+      rw [lastTrue]; simp only [hstep, ↓reduceIte, ← hmd, hmid]
+    rw [e]
+    have := ih hmid (by omega)
+    exact ⟨by omega, this.2.1, this.2.2.1, this.2.2.2⟩
+  | case2 lo hi hstep mid hmid ih =>
+    have hmd : mid = (lo + hi) / 2 := rfl
+    have hf : p mid = false := by simpa using hmid
+    have e : lastTrue p lo hi = lastTrue p lo mid := by
+      rw [lastTrue]; simp only [hstep, ↓reduceIte, ← hmd, hf, Bool.false_eq_true]
+    rw [e]
+    have := ih h0 (by omega)
+    refine ⟨this.1, by omega, this.2.2.1, fun _ => ?_⟩
+    by_cases h : lastTrue p lo mid + 1 < mid
+    · exact this.2.2.2 h
+    · have : lastTrue p lo mid + 1 = mid := by omega
+      rw [this]; exact hf
+  | case3 lo hi hstep =>
+    have e : lastTrue p lo hi = lo := by rw [lastTrue]; simp only [hstep, ↓reduceIte]
+    rw [e]
+    exact ⟨Nat.le_refl _, hlt, h0, fun h => absurd h hstep⟩
+
+theorem ne_zero_iff_testBit (x : Nat) : x ≠ 0 ↔ ∃ i, x.testBit i = true := by
+  constructor
+  · intro h
+    apply Classical.byContradiction
+    intro hn
+    apply h
+    apply Nat.eq_of_testBit_eq
+    intro i
+    rw [Nat.zero_testBit]
+    cases hb : x.testBit i
+    · rfl
+    · exact absurd ⟨i, hb⟩ hn
+  · rintro ⟨i, hi⟩ rfl
+    rw [Nat.zero_testBit] at hi
+    cases hi
+
+theorem and_eq_self_iff (a b : Nat) : (a &&& b == a) = true ↔ ∀ i, a.testBit i = true → b.testBit i = true := by
+  rw [beq_iff_eq]
+  constructor
+  · intro h i hi
+    have := congrArg (·.testBit i) h
+    simp only [Nat.testBit_and, hi, Bool.true_and] at this
+    exact this
+  · intro h
+    apply Nat.eq_of_testBit_eq
+    intro i
+    rw [Nat.testBit_and]
+    cases hi : a.testBit i
+    · rfl
+    · simp [h i hi]
+
+theorem and_ne_zero_iff (a b : Nat) : (a &&& b != 0) = true ↔ ∃ i, a.testBit i = true ∧ b.testBit i = true := by
+  rw [bne_iff_ne, ne_zero_iff_testBit]
+  simp [Nat.testBit_and]
+
+/-- Every value of an array is at most its fold of `max` from 0. -/
+theorem le_foldl_max (xs : Array Nat) (x : Nat) (h : x ∈ xs) : x ≤ xs.foldl Max.max 0 := by
+  rw [← Array.foldl_toList]
+  have h := Array.mem_toList_iff.mpr h
+  suffices ∀ (l : List Nat) (a : Nat), x ∈ l ∨ x ≤ a → x ≤ l.foldl Max.max a from this _ _ (Or.inl h)
+  intro l
+  induction l with
+  | nil => intro a h; simpa using h
+  | cons y ys ih =>
+    intro a h
+    apply ih
+    rcases h with h | h
+    · rcases List.mem_cons.mp h with rfl | h
+      · exact Or.inr (Nat.le_max_right _ _)
+      · exact Or.inl h
+    · exact Or.inr (Nat.le_trans h (Nat.le_max_left _ _))
+
+/-- The greatest value of a metric over every class, from its table. -/
+def Metric.top (m : Metric) : Nat :=
+  match metricTables[m.index]?.map Thunk.get with
+  | some t => t.top
+  | none => (HandClass.all.map m.measure).foldl Max.max 0
+
+theorem Metric.top_eq (m : Metric) : m.top = (HandClass.all.map m.measure).foldl Max.max 0 := by
+  rw [Metric.top, metricTables_index]
+  rfl
+
+theorem Metric.measure_le_top (m : Metric) {i : Nat} {c : HandClass} (hc : HandClass.all[i]? = some c) :
+    m.measure c ≤ m.top := by
+  rw [Metric.top_eq]
+  apply le_foldl_max
+  exact Array.mem_map.mpr ⟨c, Array.mem_of_getElem? hc, rfl⟩
+
+
+theorem testBit_atLeast (m : Metric) (v i : Nat) :
+    (atLeast m v).testBit i = (HandClass.all[i]?.map fun c => decide (m.measure c ≥ v)).getD false := by
+  rw [atLeast_eq, testBit_maskOf]
+
 namespace Mask
 
 /-- The least and greatest value of a metric over the classes in a mask; none
-for an empty mask. Read off the metric's masks: the least is the greatest `v`
-whose at-least mask holds every class in it, the greatest the greatest `v`
-whose at-least mask holds one. -/
+for an empty mask (`spread_spec`, `spread_eq_none`). The least is the greatest
+`v` whose at-least mask holds every class in it, the greatest the greatest `v`
+whose at-least mask holds one, each found by halving (`lastTrue`). -/
 def spread (m : Nat) (metric : Metric) : Option (Nat × Nat) :=
   let m := m &&& Mask.full
   if m == 0 then none
   else
-    let masks := ((metricTables[metric.index]?.map Thunk.get).map (·.atLeast)).getD #[]
-    let (lo, hi) := (List.range masks.size).foldl (init := (0, 0)) fun (lo, hi) v =>
-      let a := m &&& (masks.getD v (Thunk.pure 0)).get
-      (if a == m then v else lo, if a != 0 then v else hi)
-    some (lo, hi)
+    let hi := metric.top + 2
+    some (lastTrue (fun v => m &&& atLeast metric v == m) 0 hi,
+      lastTrue (fun v => m &&& atLeast metric v != 0) 0 hi)
+
+theorem spread_eq_none (m : Nat) (metric : Metric) : spread m metric = none ↔ m &&& Mask.full = 0 := by
+  unfold spread
+  by_cases h : m &&& Mask.full = 0 <;> simp [h]
+
+/-- A bit of `m &&& full` is a class in `m`. -/
+theorem testBit_and_full {m i : Nat} (h : (m &&& Mask.full).testBit i = true) :
+    m.testBit i = true ∧ ∃ c, HandClass.all[i]? = some c := by
+  rw [Nat.testBit_and, Bool.and_eq_true, testBit_full, decide_eq_true_eq] at h
+  exact ⟨h.1, _, Array.getElem?_eq_getElem h.2⟩
+
+/-- What `spread` gives: every class in the mask has a value between the two,
+and some class in it has each. -/
+theorem spread_spec (m : Nat) (metric : Metric) (lo hi : Nat) (h : spread m metric = some (lo, hi)) :
+    (∀ i c, m.testBit i = true → HandClass.all[i]? = some c →
+      lo ≤ metric.measure c ∧ metric.measure c ≤ hi) ∧
+    (∃ i c, m.testBit i = true ∧ HandClass.all[i]? = some c ∧ metric.measure c = lo) ∧
+    (∃ i c, m.testBit i = true ∧ HandClass.all[i]? = some c ∧ metric.measure c = hi) := by
+  unfold spread at h
+  generalize hm : m &&& Mask.full = m' at h
+  by_cases hz : m' = 0
+  · simp [hz] at h
+  simp only [hz, beq_iff_eq, ↓reduceIte, Option.some.injEq, Prod.mk.injEq] at h
+  obtain ⟨hlo, hhi⟩ := h
+  -- a class in `m` is a bit of `m'`, and back
+  have inM' : ∀ i c, m.testBit i = true → HandClass.all[i]? = some c → m'.testBit i = true := by
+    intro i c hb hc
+    rw [← hm, Nat.testBit_and, hb, testBit_full_of_some hc]; rfl
+  have ofM' : ∀ i, m'.testBit i = true → m.testBit i = true ∧ ∃ c, HandClass.all[i]? = some c := by
+    intro i hb; rw [← hm] at hb; exact testBit_and_full hb
+  obtain ⟨i0, hi0⟩ := (ne_zero_iff_testBit m').mp hz
+  obtain ⟨_, c0, hc0⟩ := ofM' i0 hi0
+  -- the least
+  have P_iff : ∀ v, (m' &&& atLeast metric v == m') = true ↔
+      ∀ i c, m.testBit i = true → HandClass.all[i]? = some c → v ≤ metric.measure c := by
+    intro v
+    rw [and_eq_self_iff]
+    constructor
+    · intro hp i c hb hc
+      have := hp i (inM' i c hb hc)
+      rw [testBit_atLeast, hc] at this
+      simpa using this
+    · intro hp i hb
+      obtain ⟨hb, c, hc⟩ := ofM' i hb
+      rw [testBit_atLeast, hc]
+      simpa using hp i c hb hc
+  have Q_iff : ∀ v, (m' &&& atLeast metric v != 0) = true ↔
+      ∃ i c, m.testBit i = true ∧ HandClass.all[i]? = some c ∧ v ≤ metric.measure c := by
+    intro v
+    rw [and_ne_zero_iff]
+    constructor
+    · rintro ⟨i, hb, ha⟩
+      obtain ⟨hb', c, hc⟩ := ofM' i hb
+      rw [testBit_atLeast, hc] at ha
+      exact ⟨i, c, hb', hc, by simpa using ha⟩
+    · rintro ⟨i, c, hb, hc, hv⟩
+      refine ⟨i, inM' i c hb hc, ?_⟩
+      rw [testBit_atLeast, hc]
+      simpa using hv
+  have top0 := Metric.measure_le_top metric hc0
+  have sl := lastTrue_spec (fun v => m' &&& atLeast metric v == m') 0 (metric.top + 2)
+    ((P_iff 0).mpr fun _ _ _ _ => Nat.zero_le _) (by omega)
+  have sh := lastTrue_spec (fun v => m' &&& atLeast metric v != 0) 0 (metric.top + 2)
+    ((Q_iff 0).mpr ⟨i0, c0, (ofM' i0 hi0).1, hc0, Nat.zero_le _⟩) (by omega)
+  rw [hlo] at sl
+  rw [hhi] at sh
+  obtain ⟨_, _, plo, plo1⟩ := sl
+  obtain ⟨_, _, qhi, qhi1⟩ := sh
+  have allLo := (P_iff lo).mp plo
+  obtain ⟨j, d, hj, hd, hjv⟩ := (Q_iff hi).mp qhi
+  -- `lo` and `hi` are at most the top, as some class is in `m`
+  have loTop : lo ≤ metric.top :=
+    Nat.le_trans (allLo i0 c0 (ofM' i0 hi0).1 hc0) top0
+  have hiTop : hi ≤ metric.top := Nat.le_trans hjv (Metric.measure_le_top metric hd)
+  have notLo1 := plo1 (by omega)
+  have notHi1 := qhi1 (by omega)
+  refine ⟨fun i c hb hc => ⟨allLo i c hb hc, ?_⟩, ?_, ⟨j, d, hj, hd, ?_⟩⟩
+  · apply Classical.byContradiction; intro hn
+    have := (Q_iff (hi + 1)).mpr ⟨i, c, hb, hc, by omega⟩
+    rw [notHi1] at this; cases this
+  · apply Classical.byContradiction; intro hn
+    apply absurd notLo1
+    rw [Bool.not_eq_false]
+    apply (P_iff (lo + 1)).mpr
+    intro i c hb hc
+    have := allLo i c hb hc
+    have : metric.measure c ≠ lo := fun e => hn ⟨i, c, hb, hc, e⟩
+    omega
+  · apply Classical.byContradiction; intro hn
+    have := (Q_iff (hi + 1)).mpr ⟨j, d, hj, hd, by omega⟩
+    rw [notHi1] at this; cases this
 
 end Mask
+
 
 end Bid

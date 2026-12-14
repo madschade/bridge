@@ -17,18 +17,14 @@
   system build can take most of the machine's RAM; two or three at once exhaust
   it and get killed. The default worker count, or each worker's memory, needs a
   limit.
-- **`check` as part of `build`, and incremental.** `check` is `build` without
-  writing, so it can be a flag on `build`'s one walk. Its diagnostics can be
+- **`check` incremental, and as fast as `bidc check`.** `check` is `build`
+  without writing, the checks inside its one walk. Its diagnostics can be
   cached per position, keyed by the position's situations and rules, so that
   editing one rule set rechecks only the positions it reaches. Each
   per-position check can be stated as a property, with the checker proved to
   report nothing exactly when it holds. Lean's `check` is still slower than
-  `bidc check` on `sayc` (169 s to 116 s; DESIGN.md).
-- **Witnesses in the partial-set report.** At a position whose hands are split
-  by placement, the "hands left" witnesses read placement bit positions as
-  class numbers, so they can name hands the seat cannot hold. Lean's `bidc`
-  reproduces this (`Universe.flat` in `bid/Bid/Build/Check.lean`) to match the
-  Python output; fix both together once the Python is deleted.
+  `bidc check` on `sayc` (169 s to 116 s; DESIGN.md). The plan, with a
+  profile: `bid/CHECK-PLAN.md`.
 
 ## play — card-play strategies
 

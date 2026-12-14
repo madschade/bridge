@@ -1,0 +1,8 @@
+system t40
+open
+  1C   hcp 13+, top C 2+   priority 1
+  pass hcp <=12
+on overcaller
+  pass any   priority -1
+on advancer
+  pass any   priority -1

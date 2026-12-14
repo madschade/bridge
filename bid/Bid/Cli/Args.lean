@@ -36,6 +36,9 @@ def has (g : Given) (flag : String) : Bool := g.flags.contains flag
 
 def get? (g : Given) (name : String) : Option String := (g.values.find? (·.1 == name)).map (·.2)
 
+/-- Every value given for `name`, in order: an option that may repeat. -/
+def getAll (g : Given) (name : String) : List String := (g.values.filter (·.1 == name)).map (·.2)
+
 /-- The number given for `name`, if any. -/
 def nat? (g : Given) (name : String) : Except String (Option Nat) :=
   match g.get? name with

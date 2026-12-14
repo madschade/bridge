@@ -1,0 +1,12 @@
+[
+  {
+    "id": "two",
+    "name": "Mini",
+    "summary": "A test fixture."
+  },
+  {
+    "id": "one",
+    "name": "Mini",
+    "summary": "A test fixture."
+  }
+]

@@ -508,6 +508,8 @@ forced through errors with `--force`, is never taken for current.
 and beside them `systems.json`: one `{"id", "name", "summary"}` per system, so a
 consumer can list the systems without reading a graph. It is written only when
 every system exported, so it never names a system whose export failed.
+`--system` given more than once (`--system sayc --system two-over-one`) does
+the same for just those systems.
 
 `--web` writes the sharded format a website fetches instead of `bids.json`, `bids.db`
 and `graph.json`: `meanings.json`, each distinct row once; `nodes/<k>.json`, the
