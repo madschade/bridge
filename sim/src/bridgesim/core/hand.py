@@ -90,7 +90,7 @@ class Bidding:
 
     @property
     def unfound(self) -> int:
-        """Calls for which the bidder's system had no rule, so it passed."""
+        """Calls where the bidder's system makes none, so it passed."""
         return sum(not c.choice.found for c in self.calls)
 
     def __str__(self) -> str:
@@ -168,7 +168,7 @@ def bid_hand(
         if len(auction) >= MAX_CALLS:
             raise RuntimeError(f"no end to the auction: {auction.path}")
         seat = auction.seat
-        choice = lib.bidder(lineup.team(seat).system).choose(deal[seat], auction.calls)
+        choice = lib.bidder(lineup.team(seat).system).choose(auction.calls, deal[seat])
         made.append(Call(seat, choice))
         auction = auction.then(choice.call)
     return Bidding(dealer, tuple(made))

@@ -1,6 +1,7 @@
 import Bid.Cli.Args
 import Bid.Cli.Common
 import Bid.Cli.Explain
+import Bid.Spec.System
 
 /-!
 `bidc bid`: the reference bidder, which generated code is held to.
@@ -13,8 +14,9 @@ one (`1S true`; `P false` where it passes for want of one).
 
 It answers by `System.bidAfter`: the auction replayed by `System.advance`,
 then the offer the hand takes, a catch-all taking a hand no other offer
-takes. Where `System.choose` gives a call, it is the same
-(`System.bidAfter_of_choose`). Where there is no call, it passes.
+takes. That is the call `Spec.bid` defines (`Spec.bid_eq`). Where
+`System.choose` gives a call, it is the same (`System.bidAfter_of_choose`).
+Where there is no call, it passes.
 -/
 
 namespace Bid.Cli
@@ -36,18 +38,6 @@ def cardOf (text : String) : Option Card :=
   match text.toList with
   | [s, r] => do pure ⟨← suitOfLetter s, ← rankOfLetter r⟩
   | _ => none
-
-/-- Which of the ace, king and queen a rank is, as a placement holds it. -/
-def heldBit : Rank → Nat
-  | .ace => Held.ace | .king => Held.king | .queen => Held.queen | _ => 0
-
-/-- The class and placement of thirteen distinct cards. -/
-def classOfCards (cards : List Card) : HandClass × Placement :=
-  let inSuit (s : Suit) := cards.filter (·.suit == s)
-  let c : HandClass :=
-    ⟨BySuit.ofFn fun s => (inSuit s).length, (cards.map (·.rank.hcp)).sum,
-      (cards.filter (·.rank == .ace)).length, (cards.filter (·.rank == .king)).length⟩
-  (c, BySuit.ofFn fun s => (inSuit s).foldl (fun b x => b ||| heldBit x.rank) 0)
 
 /-- A call as an auction path writes it (`Call.segment`). -/
 def callOfSegment (seg : String) : Option Call :=
@@ -73,14 +63,13 @@ def answer (sys : System) (line : String) : Except String String := do
     match cardOf t with
     | some c => pure c
     | none => throw s!"not a card: {t}"
-  if cards.length != handSize || cards.eraseDups.length != handSize then
-    throw s!"a hand is {handSize} distinct cards: {hand}"
+  let some h := (if hn : cards.Nodup ∧ cards.length = handSize then some (⟨cards, hn.1, hn.2⟩ : Hand) else none)
+    | throw s!"a hand is {handSize} distinct cards: {hand}"
   let (_, segs) := explainSegments (if trim auction == "-" then "" else trim auction)
   let calls ← segs.mapM fun seg => match callOfSegment seg with
     | some c => pure c
     | none => throw s!"not a call: {seg}"
-  let (c, p) := classOfCards cards
-  return match sys.bidAfter calls c p with
+  return match sys.bidAfter calls h.toClass (Spec.placement h) with
     | some x => s!"{x.call.segment} true"
     | none => "P false"
 

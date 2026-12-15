@@ -1,2 +1,0 @@
-files/: bidc's export (bids.db left out: a SQLite file's header names the library that wrote it)
-expected: bidc --jobs 1 export (bidc's workers order the gap report by which finishes first)

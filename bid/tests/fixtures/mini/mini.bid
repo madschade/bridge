@@ -1,7 +1,7 @@
 # A deliberately small system for the test suite: enough of the language to give
 # every artifact test something to check — `cover` and `else`, a parameterised
 # ladder, a `^` pattern, a forced relay, opponents' calls, a gap and shared
-# subtrees — and every metric, comparison and note a `when` can export, with
+# subtrees — and every metric, comparison and note a `when` can hold, with
 # constraints that factor into one `anyOf` and into two under `allOf`. Small
 # enough to compile in about a second. Its artifacts are pinned in
 # `snapshots/mini`.

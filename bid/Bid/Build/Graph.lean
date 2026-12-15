@@ -1,5 +1,6 @@
 import Std.Data.HashMap
 import Bid.Core
+import Bid.Spec.Language.Reach
 import Bid.Build.Shards
 import Bid.Build.Check
 
@@ -39,15 +40,16 @@ def callKindIndex : Call → Nat
 
 def nonEmpty (t : String) : Option String := if t.isEmpty then none else some t
 
-/-- A mask as a hash-map key, hashed once over all its bits. -/
+/-- A mask as a hash-map key, hashed once over all its bits. The hash comes
+first, so that two keys are compared by it before their masks. -/
 structure MaskKey where
-  mask : Nat
   hash : UInt64
+  mask : Nat
+  deriving DecidableEq
 
 def MaskKey.of (m : Nat) : MaskKey :=
-  ⟨m, mixHash (m % 2305843009213693951).toUInt64 (m % 1152921504606846883).toUInt64⟩
+  ⟨mixHash (m % 2305843009213693951).toUInt64 (m % 1152921504606846883).toUInt64, m⟩
 
-instance : BEq MaskKey := ⟨fun a b => a.hash == b.hash && a.mask == b.mask⟩
 instance : Hashable MaskKey := ⟨MaskKey.hash⟩
 
 /-- What the key keeps of one seat. -/
@@ -63,7 +65,7 @@ structure SeatKey where
   lastBid : Option Bid
   lastCall : Option Nat
   lastBidTag : Option String
-  deriving BEq, Hashable
+  deriving DecidableEq, Hashable
 
 /-- What the key keeps of one side; its first seat to act counted clockwise
 from the seat to call. -/
@@ -74,7 +76,7 @@ structure SideKey where
   suits : List Suit
   force : Force
   asking : Option String
-  deriving BEq, Hashable
+  deriving DecidableEq, Hashable
 
 /-- The sharing key of a position. Seats are counted from the seat to call;
 `shown` holds each seat's shown hands. -/
@@ -89,7 +91,7 @@ structure Key where
   flags : List String
   opening : Option (Nat × Bid × Option String)
   seats : List SeatKey
-  deriving BEq, Hashable
+  deriving DecidableEq, Hashable
 
 /-- The situation a position is in, for the key: the first tier's name,
 domain and trump, and the second tier's name. -/
@@ -162,8 +164,11 @@ structure Expansion where
   checked : Checked := {}
   /-- Can the seat to call be dealt any hand there (`State.dealable`)? -/
   dealt : Bool := false
+  /-- The position it was worked out at; none for what the pool keeps of a
+  slot the walk has read. -/
+  source : Option Pos := none
 
-instance : Nonempty Expansion := ⟨⟨{}, #[], #[], #[], {}, false⟩⟩
+instance : Nonempty Expansion := ⟨{ offers := {}, items := #[] }⟩
 
 /-- The state after the call of `it`, at `s`. -/
 def Expansion.next (ex : Expansion) (s : State) (it : Item) : State :=
@@ -230,7 +235,7 @@ def key (s : State) : Key :=
     shown := seats.map fun x => MaskKey.of (s.facts x).shown
     own := sideKey s s.seat.side
     other := sideKey s s.seat.side.other
-    flags := (s.flags.toArray.qsort (· < ·)).toList
+    flags := s.flags.mergeSort fun a b => decide (a ≤ b)
     opening := s.opening.map fun (seat, b, tag) => (steps s.seat seat, b, nonEmpty tag)
     seats := seats.map (seatKey s) }
 
@@ -300,15 +305,22 @@ structure Pool where
 
 def Pool.new : IO Pool := return ⟨← Shards.new, ← Shards.new, ← IO.mkRef 0⟩
 
-/-- `key s`, its masks the pool's copies. -/
-def Pool.key (pool : Pool) (s : State) : IO Key := do
-  let k := Build.key s
+/-- `k`, its masks the pool's copies. -/
+def Pool.intern (pool : Pool) (k : Key) : IO Key :=
   return { k with shown := ← k.shown.mapM fun m => return (← pool.masks.getOrPut m fun _ => m).1 }
+
+/-- `key s`, its masks the pool's copies. -/
+def Pool.key (pool : Pool) (s : State) : IO Key := pool.intern (Build.key s)
+
+/-- `n`, the masks of its key the pool's copies. -/
+def Pool.share (pool : Pool) : Next → IO Next
+  | .pos q => return .pos { q with slot := (← pool.intern q.slot.1, q.slot.2) }
+  | n => return n
 
 /-- Drops the expansion of `slot` once the walk has read it, keeping that it
 was queued. -/
 def Pool.release (pool : Pool) (slot : Slot) : IO Unit := do
-  pool.expansions.set slot { task := Task.pure ⟨{}, #[], #[], #[], {}, false⟩, ahead := lookahead, start := pure () }
+  pool.expansions.set slot { task := Task.pure { offers := {}, items := #[] }, ahead := lookahead, start := pure () }
   pool.unread.modify (· - 1)
 
 /-- The most specific situations of one kind (fallback or not) whose guards
@@ -336,12 +348,19 @@ def tieAt (d : Dispatch) (s : State) : List Diagnostic :=
     let general := if specific.all (·.isPartial) then tieOf d values true else none
     first.toList ++ general.toList
 
-/-- Where the walk goes at `s`. -/
-def Next.of (sys : System) (d : Dispatch) (pool : Pool) (s : State) : IO Next := do
-  if s.finished || (s.standing.isNone && s.depth > 0) then return .ends
-  if s.depth ≥ sys.maxDepth then return .capped
-  let ts := sys.tiersIn d s
-  return .pos ⟨s, ts, (← pool.key s, situationKey ts)⟩
+/-- Where the walk goes after `s`. -/
+def Next.ofPure (sys : System) (d : Dispatch) (s : State) : Next :=
+  if s.finished || (s.standing.isNone && s.depth > 0) then .ends
+  else if s.depth ≥ sys.maxDepth then .capped
+  else
+    let ts := sys.tiersIn d s
+    .pos ⟨s, ts, (key s, situationKey ts)⟩
+
+/-- The expansion at `p`, the positions after it worked out from `p` itself. -/
+def expandAt (sys : System) (d : Dispatch) (p : Pos) : Expansion :=
+  let ex := expansion p.state p.tiers
+  let afters := ex.items.map (ex.next p.state ·)
+  { ex with nexts := afters.map (Next.ofPure sys d), ties := afters.map (tieAt d), source := some p }
 
 /-- The expansion of `p`: queued in the pool if no position of its slot has
 been, with the positions after it worked out alongside, and queued in turn
@@ -359,10 +378,9 @@ partial def queue (sys : System) (d : Dispatch) (pool : Pool) (p : Pos) (ahead :
   -- Worked out by whichever claims it first.
   let start : IO Unit := do
     if ← claimed.modifyGet fun c => (!c, true) then
-      let ex ← IO.lazyPure fun _ => expansion p.state p.tiers
-      let afters := ex.items.map (ex.next p.state ·)
-      let nexts ← afters.mapM (Next.of sys d pool ·)
-      promise.resolve { ex with nexts, ties := afters.map (tieAt d) }
+      let ex ← IO.lazyPure fun _ => expandAt sys d p
+      let nexts ← ex.nexts.mapM pool.share
+      promise.resolve { ex with nexts }
       let unread ← pool.unread.modifyGet fun n => (n + 1, n + 1)
       if unread < maxUnread || ahead > 0 then
         for n in nexts do
@@ -372,7 +390,7 @@ partial def queue (sys : System) (d : Dispatch) (pool : Pool) (p : Pos) (ahead :
     | some q => if ahead > q.ahead then ({ q with ahead }, Queueing.further q) else (q, Queueing.known q)
   -- A promise freed unresolved blocks what waits on it, so one not used is
   -- resolved, with nothing.
-  if !(found matches .fresh) then promise.resolve ⟨{}, #[], #[], #[], {}, false⟩
+  if !(found matches .fresh) then promise.resolve { offers := {}, items := #[] }
   match found with
   | .known q =>
     if prio == walkPriority then discard <| IO.asTask (prio := prio) q.start
@@ -387,78 +405,119 @@ partial def queue (sys : System) (d : Dispatch) (pool : Pool) (p : Pos) (ahead :
     discard <| IO.asTask (prio := prio) start
     return t
 
+/-- A position's calls, each with where the walk goes after it and the ties
+found there. -/
+def Expansion.calls (ex : Expansion) : List (Item × Next × List Diagnostic) :=
+  ex.items.toList.zip (ex.nexts.toList.zip ex.ties.toList)
+
+/-- The node for `node.call` at key `k`: the one already numbered for them,
+replaced by `node`, or a new one. -/
+def Walk.addNode (st : Walk) (k : Key) (node : Node) : Nat × Walk :=
+  match st.nodeAt[(k, node.call)]? with
+  | some i => (i, { st with graph := { st.graph with nodes := st.graph.nodes.set! i node } })
+  | none =>
+    let i := st.graph.nodes.size
+    (i, { st with graph := { st.graph with nodes := st.graph.nodes.push node },
+                  nodeAt := st.nodeAt.insert (k, node.call) i })
+
+/-- Node `i`'s children. -/
+def Walk.setChildren (st : Walk) (i : Nat) (children : Array Nat) : Walk :=
+  { st with graph := { st.graph with nodes := st.graph.nodes.modify i (fun n => { n with children }) } }
+
+/-- The walk stopped at the system's depth after `after`. -/
+def Walk.cap (st : Walk) (after : String) : Walk :=
+  let r := st.records
+  { st with records := { r with capped := r.capped + 1, firstCapped := if r.capped == 0 then after else r.firstCapped } }
+
+/-- `p` met again at `path`, its slot already given the nodes `ids`. -/
+def Walk.revisit (st : Walk) (p : Pos) (path : String) (ids : Array Nat) : Walk :=
+  let st := { st with graph.shared := st.graph.shared + 1 }
+  if ids.isEmpty then st.gap p path fun _ => p.state.dealable != 0 else st
+
+/-- `p`'s slot worked out at `path`: its nodes `ids`, and a gap if there are
+none. -/
+def Walk.finish (st : Walk) (p : Pos) (path : String) (ids : Array Nat) (dealt : Bool) : Walk :=
+  let st := { st with done := st.done.insert p.slot ids }
+  if ids.isEmpty then st.gap p path fun _ => dealt else st
+
 mutual
 
-/-- The nodes for the calls of `ex`, at a position whose key is `k`, reached
-by the auction `path`. -/
-partial def nodes (sys : System) (d : Dispatch) (pool : Pool) (w : IO.Ref Walk) (k : Key) (path : String)
-    (ex : Expansion) : IO (Array Nat) := do
-  let mut ids := #[]
-  for it in ex.items, p in ex.nexts, tie in ex.ties do
+/-- The nodes at `p`, reached by the auction `path`, worked out once per slot,
+its expansion from `fetch`; its checks noted the first time. `fuel` bounds how
+deep the walk goes; the system's depth bounds it first. -/
+def walkFrom {n : Type → Type} [Monad n] (fetch : Pos → n Expansion) :
+    Nat → Pos → String → StateT Walk n (Array Nat)
+  | 0, _, _ => pure #[]
+  | fuel + 1, p, path => do
+    match (← get).done[p.slot]? with
+    | some ids =>
+      modify (·.revisit p path ids)
+      pure ids
+    | none =>
+      modify fun st => { st with done := st.done.insert p.slot #[] }
+      let ex ← fetch p
+      modify (·.note ex.checked path)
+      let ids ← nodesFrom fetch fuel p.slot.1 path ex.calls #[]
+      modify (·.finish p path ids ex.dealt)
+      pure ids
+termination_by fuel _ _ => (fuel, 0)
+
+/-- The nodes for `calls`, at a position whose key is `k`, reached by the
+auction `path`, after the nodes `ids`. -/
+def nodesFrom {n : Type → Type} [Monad n] (fetch : Pos → n Expansion) :
+    Nat → Key → String → List (Item × Next × List Diagnostic) → Array Nat → StateT Walk n (Array Nat)
+  | _, _, _, [], ids => pure ids
+  | fuel, k, path, (it, p, tie) :: rest, ids => do
     let node : Node := { call := it.offer.call, rule := it.offer.rule, needs := it.offer.needs,
                          catchAll := it.catchAll, priority := it.priority, system := k.side == .northSouth }
-    let i ← w.modifyGet fun st =>
-      match st.nodeAt[(k, node.call)]? with
-      | some i => (i, { st with graph := { st.graph with nodes := st.graph.nodes.set! i node } })
-      | none =>
-        let i := st.graph.nodes.size
-        (i, { st with graph := { st.graph with nodes := st.graph.nodes.push node },
-                      nodeAt := st.nodeAt.insert (k, node.call) i })
+    let i ← modifyGet (·.addNode k node)
     let after := extend path it.offer.call
-    for t in tie do w.modify (·.report { t with path := after })
+    modify fun st => tie.foldl (fun st t => st.report { t with path := after }) st
     let children ← match p with
-      | .pos p => walk sys d pool w p after
-      | .capped => do
-        w.modify fun st =>
-          let r := st.records
-          { st with records := { r with capped := r.capped + 1,
-                                        firstCapped := if r.capped == 0 then after else r.firstCapped } }
-        pure #[]
+      | .pos p => walkFrom fetch fuel p after
+      | .capped => do modify (·.cap after); pure #[]
       | .ends => pure #[]
-    w.modify fun st =>
-      let nodes := st.graph.nodes.modify i (fun n => { n with children })
-      { st with graph := { st.graph with nodes } }
-    ids := ids.push i
-  return ids
-
-/-- The nodes at `p`, reached by the auction `path`, worked out once per slot;
-its checks noted the first time. -/
-partial def walk (sys : System) (d : Dispatch) (pool : Pool) (w : IO.Ref Walk) (p : Pos) (path : String) :
-    IO (Array Nat) := do
-  if let some ids := (← w.get).done[p.slot]? then
-    w.modify fun st =>
-      let st := { st with graph.shared := st.graph.shared + 1 }
-      if ids.isEmpty then st.gap p path fun _ => p.state.dealable != 0 else st
-    return ids
-  w.modify fun st => { st with done := st.done.insert p.slot #[] }
-  let ex := (← queue sys d pool p (urgent := true)).get
-  pool.release p.slot
-  -- The positions after this one, queued `lookahead` calls deep, are worked
-  -- out while the walk goes down the first.
-  for n in ex.nexts do
-    if let .pos n := n then discard <| queue sys d pool n lookahead
-  w.modify (·.note ex.checked path)
-  let ids ← nodes sys d pool w p.slot.1 path ex
-  w.modify fun st =>
-    let st := { st with done := st.done.insert p.slot ids }
-    if ids.isEmpty then st.gap p path fun _ => ex.dealt else st
-  return ids
+    modify (·.setChildren i children)
+    nodesFrom fetch fuel k path rest (ids.push i)
+termination_by fuel _ _ calls _ => (fuel, calls.length + 1)
 
 end
 
+/-- `ex`, the pool's answer for `p`, if it was worked out at a position of
+`p`'s slot; an error otherwise. -/
+def ofSlot (p : Pos) (ex : Expansion) : IO Expansion :=
+  if ex.source.any (·.slot == p.slot) then return ex
+  else throw (IO.userError "internal: the pool answered with an expansion of another slot")
+
+/-- A slot's expansion from the pool, the positions after it queued
+`lookahead` calls deep, to be worked out while the walk goes down the first. -/
+def fetchFrom (sys : System) (d : Dispatch) (pool : Pool) (p : Pos) : IO Expansion := do
+  let ex ← ofSlot p (← queue sys d pool p (urgent := true)).get
+  pool.release p.slot
+  for n in ex.nexts do
+    if let .pos n := n then discard <| queue sys d pool n lookahead
+  return ex
+
+/-- No guard of the situation or its rules has a literal list of names. -/
+def _root_.Bid.Situation.noNames (x : Situation) : Bool := x.guard.noNames && x.rules.all (·.guard.noNames)
+
+/-- No guard in the system has a literal list of names. -/
+def _root_.Bid.System.noNames (sys : System) : Bool := sys.root.noNames && sys.situations.all (·.noNames)
+
 /-- The graph of `sys`, North dealing. Situations are found by dispatch
-(`System.tiersIn_eq`). -/
+(`System.tiersIn_eq`). Stops with an error naming the situation if a guard has
+a literal list of names, where positions are not shared soundly. -/
 def build (sys : System) : IO Graph := do
+  if let some x := (sys.root :: sys.situations).find? (!·.noNames) then
+    throw (IO.userError s!"{x.source}: a guard of `{x.name}` has a literal list of names")
   let d := Dispatch.of sys.situations
   let pool ← Pool.new
-  let w ← IO.mkRef ({} : Walk)
   let s := State.start .north
   let ts := sys.tiersIn d s
   let root : Pos := ⟨s, ts, (← pool.key s, situationKey ts)⟩
-  let ex := (← queue sys d pool root (urgent := true)).get
-  w.modify (·.note ex.checked "")
-  let roots ← nodes sys d pool w root.slot.1 "" ex
-  let st ← w.get
+  let ex ← ofSlot root (← queue sys d pool root (urgent := true)).get
+  let (roots, st) ← (nodesFrom (fetchFrom sys d pool) (sys.maxDepth + 1) root.slot.1 "" ex.calls #[]).run
+    (({} : Walk).note ex.checked "")
   let st := (st.records.report sys.maxDepth).foldl Walk.report st
   return { st.graph with roots }
 

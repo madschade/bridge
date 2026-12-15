@@ -29,8 +29,9 @@ system goren
 # two for six cards, three for seven (`tp`: a point for each card past four),
 # and, only with a trump fit, short-suit points: a doubleton 1, a singleton 2, a
 # void 3 (`sp`).
-# TODO: `tp` counts every long suit, good or not; `sp` counts 5/3/1 for
-# shortness with four or more trumps, where the sheet counts 3/2/1 always.
+# Where these differ from the sheet: `tp` counts every long suit, good or not;
+# `sp` counts 5/3/1 for shortness with four or more trumps, where the sheet
+# counts 3/2/1 always.
 
 # 4-3-3-3, 4-4-3-2 and 5-3-3-2.
 def balanced     short 2+, doubletons <=1, C<=5, D<=5, H<=5, S<=5

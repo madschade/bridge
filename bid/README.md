@@ -1,11 +1,13 @@
 # bidc — a compiler for bridge bidding systems
 
 A bidding system is written as rules in `.bid` files under `systems/<id>/`.
-`bidc` compiles them into the bidding graph, and **proves** the system is
-complete while doing it. One directory per system, named by the system's id.
+`bidc` walks every auction the system bids and checks it there with checks
+proved correct in Lean (see [The model](#the-model) for what they cover), and
+compiles it to a Python and a TypeScript module that bid by it. One
+directory per system, named by the system's id.
 A system that plays another with changes `extends` it (see [Extending a
-system](#extending-a-system)), so a new system writes only what it plays
-differently.
+system](#extending-a-system)), so a new system writes only what it
+plays differently. [`systems/`](systems) lists the systems.
 
 ## Install
 
@@ -21,8 +23,7 @@ just editor-install    # just the highlighting, for another editor
 From the repo root these are `just bid install`, and so on. The install is a
 link to `.lake/build/bin/bidc` on purpose: `bidc` reads `systems/` and
 `prelude/` from this checkout, so `.bid` edits take effect without
-reinstalling, a `lake build` updates the installed `bidc`, and any consumer can
-run `bidc export` from its own directory.
+reinstalling, and a `lake build` updates the installed `bidc`.
 
 ## Develop
 
@@ -39,7 +40,7 @@ diff before committing it.
 ```sh
 just check             # compile and report; non-zero exit on any error
 just build             # compile and write out/
-just explain 1H-P-1S
+bidc explain 1H-P-1S --system sayc   # what a system says at one position
 just stats
 just test              # golden tests (tests/golden/fast), small fixture systems
 just test-systems      # golden tests on whole systems (tests/golden/systems)
@@ -49,27 +50,19 @@ just conform           # check every system against its specification
 
 ## The model
 
-Each *rule* is written once, and the compiler produces the per-auction rows:
-shared structures are not copied under every occurrence, the opponents' calls
-need no hand-written layer, and a contradiction four levels deep is a compile
-error rather than something an audit has to find.
+Each *rule* is written once, and the compiler produces a row for every auction
+it applies to. The opponents bid the same system, so their calls come from the
+same rules.
 
+At any position, the laws of bridge permit a fixed set of calls: after `1H`
+`Pass`, 33 of them. The compiler walks forward from the opening, takes the legal
+calls at each position, and asks the rules which hands make each one.
 
-At any position, the laws of bridge permit a fixed set of calls — after `1H`
-`Pass`, exactly 33. The compiler walks forward from the deal, asks
-`legal_calls()` what is permitted, and asks the rules what each one *means*.
-Nothing is enumerated by hand, so which positions exist is a property of the
-algorithm rather than a claim about how carefully someone typed.
+**The graph holds only the calls the system makes.** A legal call that no hand
+makes at a position has no node there.
 
-**The graph holds only the calls the system makes.** Of those 33 legal calls,
-SAYC produces 11. The other 22 are not nodes: a call no hand produces is not part
-of the system, and putting it in the graph would mix the system up with its
-complement.
-
-**One valid call per hand, not per position.** A position branches because the
-*hand* varies, not because the system is undecided. The 11 calls SAYC produces
-after `1H` `Pass` partition hand space between them, and two obligations make
-that exact:
+**One call per hand.** The calls a system makes at a position divide the hands
+between them, and two obligations make that exact:
 
 - `cover` — every hand that can be dealt here matches **at least one** call
 - disjointness — at equal priority, **at most one** call matches any hand
@@ -86,11 +79,11 @@ which suit an honour is in (`top`, `ak`, `side-ak`) is proved over a refined
 universe instead, where each class is split by which of the ace, king and queen
 each suit holds: 2,116,496 classes, built only when such a position is reached.
 What a call there shows is projected back onto the coarse classes for the
-positions after it, which can only make them consider more hands, never fewer. No solver, no sampling, and a failure prints witness
-hands:
+positions after it, which can only make them consider more hands, never fewer.
+A failure prints example hands:
 
 ```
-systems/sayc-booklet/10-standard-openings.bid:15: error: `cover` fails in root '__root__': 112 of 94236
+systems/sayc-booklet/10-standard-openings.bid:15: error: `cover` fails in root '__root__': 112 of 93692
 reachable hand classes match no call here
      at: (root)
    hint: uncovered examples: 5-4-2-2 15hcp 1A 1K, 5-4-2-2 15hcp 1A 2K, 5-4-2-2 16hcp 2A 0K
@@ -108,7 +101,7 @@ The other obligations:
   `pass` claims every hand, so totality there proves nothing, but "pass is
   precisely the hands no opening wants" is checkable. Overlap with a
   *higher-priority* sibling is allowed, because a consumer picks the
-  highest-priority match (see [Output](#output)) and would never choose the
+  highest-priority match (see [`when`](#when)) and would never choose the
   catch-all for such a hand.
 - **chosen** — a rule every hand of which goes to a higher-priority sibling is
   never made. It gets no node there, and a rule for which that is true
@@ -128,7 +121,7 @@ Line-oriented, indentation-structured. Comments are `#`.
 
 ```
 system <id>              metadata: name, summary, max-depth, extends
-import <module>, ...     read conventions/<module>.bid into this system (no system uses it now)
+import <module>, ...     read conventions/<module>.bid into this system
 replace <declaration>    override an imported def, const, ladder, block, `on` or `open`
 remove on <guard>        drop an imported `on`
 extend on <guard>        add rules, `cover`, `fallback` or `partial` to an imported `on`
@@ -230,13 +223,10 @@ built from a parameter, `2{M}`.
 `^S` is the **cheapest bid in that strain**: the lowest spade bid that outranks
 the standing bid. Each extra caret steps one level higher, so `^^S` is the jump.
 
-This exists because a raise of partner's suit does not have a fixed level. Over a
-1♠ overcall a spade raise is 2♠; over 2♥ it is *still* 2♠, because spades outrank
-hearts at the same level; over 2♠ a club raise is 3♣. The level depends on the
-standing bid's **rank**, not just its level, so writing it out means either
-getting it wrong somewhere or splitting one rule set into one per level. An
-opening is always at the one level, which is why the response tables can write
-`2{O}` literally and the advancer tables cannot.
+A raise of partner's suit has no fixed level: over a 1♠ overcall a spade raise
+is 2♠, and over 2♥ it is still 2♠, because spades outrank hearts; over 2♠ a club
+raise is 3♣. `^` lets one rule serve all of them. An opening is always at the
+one level, so responses to it can write `2{O}`.
 
 A caret pattern that steps off the top of the ladder resolves to nothing and the
 rule is skipped, like any other call the auction has already passed.
@@ -260,8 +250,8 @@ control, a feature), and `side-ak` the aces and kings outside the `trump` suit.
 A `note` is text for people: it matches every hand and nothing evaluates it,
 so a rule never rests on one.
 
-Each metric maps to one `when` key (see [Output](#output)), so a parsed
-constraint exports verbatim. Factors shared by every branch of a disjunction
+Each metric maps to one `when` key (see [`when`](#when)), so a parsed
+constraint is written out verbatim. Factors shared by every branch of a disjunction
 are hoisted out of the `anyOf` so the result stays readable.
 
 `sp` takes its trump from the enclosing `trump`, which is what lets one raise
@@ -296,7 +286,8 @@ a raise promised support points, a rebid HCP — since in the other unit either
 looks unlimited. `-mid` is the median over partner's possible hands, so a few
 outlying shapes do not move it. Opposite a 12+
 opening, `team-hcp 25+` is `hcp 13+`. Only `hcp` and length bounds reach the
-export, so the soundness invariant below holds unchanged. A total that partner
+export, so [the soundness invariant](#the-soundness-invariant) holds
+unchanged. A total that partner
 has already settled — no hand can make it, or every hand does — makes the rule
 not apply, or no bound, at that position; neither is an error.
 
@@ -377,8 +368,7 @@ from any file of the system, or of a system it extends.
 
 `import <module>` reads `conventions/<module>.bid`, from the nearest
 `conventions/` folder, into the system: a chapter shared by systems that do not
-extend one another. No system uses it now; each chapter lives in the one
-system that states it.
+extend one another.
 
 A name or a situation declared twice is an error. To play something differently
 from a system it extends, `replace` it:
@@ -391,8 +381,7 @@ replace block major-1nt-response(M)
 
 `replace` takes `def`, `const`, `ladder`, `block`, `on <guard>` (the guard written as the
 module writes it) and `open`, and stands in for the original wherever that is
-used. What it replaces must exist, so a module that renames something cannot
-leave a replacement silently overriding nothing. Where a system adds to a
+used. What it replaces must exist. Where a system adds to a
 situation rather than replacing it, a more specific `on` does that without
 `replace`: more clauses win.
 
@@ -438,20 +427,33 @@ checks an agreement of that system, wherever its rule is written.
 
 ## Output
 
-`bidc build` writes to `out/<system-id>/`:
+`bidc emit` compiles systems to code: each system named by `--system`, or
+every system, as a Python module in `--python-out <dir>` and a TypeScript
+module in `--ts-out <dir>`, with an index of them in each (`index.py`,
+`index.ts`). A module is a class named for the system, `Sayc` for `sayc`,
+extending the language's `System` ([`bidreader`](reader)): `bid(auction,
+hand)` gives the call, `calls(auction)` each call the system makes there with
+what it means, and `hasCalls(auction)` whether it makes any. An index imports
+a system's module only when the system is loaded; a Python module reads its
+decision table from the file beside it (`sayc.json`). The TypeScript folder
+also gets `bidder.ts` and the `runtime.ts` it imports.
+
+`bidc build` writes the tree of auctions to `out/<system-id>/`, for reading
+and debugging:
 
 | file | what it is |
 |---|---|
 | `graph.json` | the DAG: one entry per *distinct* node, children by id. Anything derivable is left out — an empty rule, an empty promise list, a display string that is just the call. |
 | `bids.json` | the same graph expanded to one row per path, one JSON object per line. |
 | `bids.db` | a SQLite mirror of `bids.json`: one `bids` table keyed by path. |
+| `table.json` | the decision table the modules hold. |
 
 `bidc stats` prints the size and shape of the current build.
 
 ### Rows
 
 A row of `bids.json` has `path`, `call`, `when`, `display` and `promises`, and
-optionally `denies`, `why`, `followUp`, `conventionId`, `instruction` and
+optionally `denies`, `why`, `conventionId`, `instruction` and
 `priority`. `path` is the auction as `/`-joined segments — `1C`, `3N`, `P`, `X`,
 `XX` — and a row's parent is the row at its path minus the last segment.
 
@@ -480,97 +482,24 @@ bounds every case shares sit at the top level, and each independent choice is on
                       {"length": {"C": {"max": 2}, "D": {"min": 3, "max": 3}}}]}]}
 ```
 
-rather than the four cases they multiply out to. A consumer can render it as text
-as it stands; there is no second, display-only copy of the rule.
-- among the calls at a position, the highest-priority match is chosen, at the
-  user's own seat only
+and not as the four cases they multiply out to. A consumer can render it as
+text as it stands.
+
+Among the calls at a position, a bidder chooses the highest-priority one whose
+`when` the hand meets. [`bidreader`](reader) does this.
 
 Every seat's calls carry a `when`, the opponents' included: it is the record of
 what their call showed.
-
-### Exporting
-
-`bidc export --system <id> --to <dir>` writes one system's `bids.json`,
-`bids.db` and `graph.json` into a directory a consumer owns. It refuses to write
-a system that does not compile, so the consumer's data is never half-updated,
-and asks before overwriting unless given `--yes`.
-
-An export is skipped when it is already current. Beside the files it writes
-`.bidc-fingerprint`, a hash of everything they were made from: every source
-file the system reads (its own and those of the systems it extends), the compiler's
-own code, and the options that shape the output. When the destination holds
-the files and a matching fingerprint, `export` says so and compiles nothing;
-`--rebuild` exports anyway. The fingerprint is removed before a new export is
-written and written only after a clean one, so an interrupted export, or one
-forced through errors with `--force`, is never taken for current.
-
-`bidc export --all --to <dir>` writes every system, each into `<dir>/<id>/`,
-and beside them `systems.json`: one `{"id", "name", "summary"}` per system, so a
-consumer can list the systems without reading a graph. It is written only when
-every system exported, so it never names a system whose export failed.
-`--system` given more than once (`--system sayc --system two-over-one`) does
-the same for just those systems.
-
-`--web` writes the sharded format a website fetches instead of `bids.json`, `bids.db`
-and `graph.json`: `meanings.json`, each distinct row once; `nodes/<k>.json`, the
-tree in shards of 1,024 nodes (`--shard-size` sets another), each node
-`[meaning, ...children]`; and
-`index.json`, the roots, node count, shard size and a `version` hashed from the
-content, for the pages to fetch the other files with `?v=<version>` so a browser
-never mixes two exports. `Bid/Build/Web.lean` describes the layout.
-
-### The TypeScript runtime
-
-`python -m bidreader.runtime --out <dir>` (in `reader/`) writes `runtime.ts`,
-the rules a website needs to bid by an export: a hand's facts and valuations,
-whether it meets a `when`, the laws of the auction, the contract an auction
-reaches, and the result of a contract. Beside it, `conformance.json` holds the
-Python reader's answers on seeded hands, `when`s and auctions; `--check` checks
-both runtimes against them (the TypeScript under `node`, 22.18 or later). It
-is the reader's: nothing in it comes from the compiler.
-
-### Bidding a hand
-
-The `bidreader` package (`bid/reader/`) reads an export and bids dealt hands
-from it, without the compiler: it reads only the export's files and
-`bridgetypes`. `bidreader.db` reads `bids.db`:
-
-```python
-from bidreader.db import Bidder
-from bridgetypes.calls import PASS
-from bridgetypes.cards import Card
-
-hand = [Card(c) for c in "SA SK SQ S3 S2 HA HK H2 D4 D3 D2 C3 C2".split()]
-with Bidder("out/sayc") as sayc:  # the directory holding bids.db
-    c = sayc.choose(hand, [PASS])
-    c.call, c.why  # Bid(1, S), and the rule's reason
-```
-
-The hand is thirteen `Card`s, suit then rank (`SA`, `HT`, `C2`); the auction is
-the `Call`s so far, from the dealer. `choose` takes the highest-priority call at the position
-whose `when` the hand satisfies, the resolution described above. Leading passes
-are dropped before the lookup, since the export starts every auction at its
-first bid.
-
-The export holds only auctions the system produces, so an auction outside it,
-such as one where the opponents play another system, has no rule. `choose`
-passes there and returns `found` false, with the `path` it looked up. The
-bidder reads `bids.db` a position at a time and caches what it has read, so it
-loads nothing up front.
 
 ## The soundness invariant
 
 **Every rule must mean the same thing at compile time and at run time.**
 
-The constraint vocabulary is exactly the set of [`when`](#when) keys, and that
-is a hard ceiling, not a starting point. Anything that narrowed the compile-time
-hand set but could not be expressed in `when` would let the compiler prove
-coverage over a rule that ships as something much wider. A proof about a
-different rule than the one that runs is worse than no proof.
-
-That rules out arbitrary predicates on the hand: one would narrow the mask here
-but could not be exported, so the rule would match every hand at run time. The
-tests assert that no emitted `when` carries any other key.
+The constraint vocabulary is exactly the set of [`when`](#when) keys. A
+constraint that narrowed the hands at compile time but could not be written in
+`when` would make the proofs about a rule other than the one a bidder runs, so
+there are no arbitrary predicates on the hand. The tests assert that no emitted
+`when` carries any other key.
 
 ### Modelling limits
 
@@ -587,9 +516,8 @@ not checkable.
   to this: the rules are hand constraints, and a hand that could not open
   simply matches none of the 13+ ones.
 
-Widening what can be checked therefore means adding a `when` key that consumers
-evaluate **and** a metric here, together. That is the only sound way to grow the
-vocabulary.
+Checking more of the hand means adding a `when` key that bidders evaluate and
+a metric in the compiler, together.
 
 ## Conformance
 
@@ -623,16 +551,17 @@ case negative double over a one-heart overcall
 follow one another in a case; each check uses the one above it); `trump` sets
 the suit a `shows` constraint's `sp` reads; `ref` points at the source, in
 paraphrase. `known <reason>` records a deliberate deviation: reported, not
-failed — and when it starts passing the run fails until the mark is removed.
+failed. When a `known` case starts passing, the run fails until the mark is
+removed.
 
-A system built on another includes that system's cases rather than copying
-them, leaving out by title the agreements it plays differently. A title that
-names no case is an error, so a renamed case cannot slip back in:
+A system built on another includes that system's cases, leaving out by title
+the agreements it plays differently. A title that names no case is an error:
 
 ```
 include sayc
   except strong jump shifts
 ```
+
 A case also fails where the compiler reports an error on the way to a position
 it checks, or at it. Each case compiles only the path it needs, so a suite runs
 in seconds.
@@ -641,49 +570,15 @@ in seconds.
 
 ```
 bid/
-├── README.md              this file
-├── ARCHITECTURE.md        how the compiler is built: the pipeline, the modules, the words the code uses
-├── DESIGN.md              the decisions behind it
-├── Justfile               install / check / build / test (`just bid <recipe>` from the repo root)
-├── lakefile.toml          the Lean package: `bidc`, and `bidtest` for the tests
-├── Main.lean, Bid/        the compiler (ARCHITECTURE.md)
-├── prelude/               the call classes and conditions every system is read on top of
-├── tests/                 golden tests and the `mini` fixture system
-├── reader/                `bidreader`, reading an export to bid a hand (a member of the repo-root uv workspace)
-├── systems/               ← the bidding systems, one folder each
-│   ├── sayc-booklet/
-│   │   ├── 00-system.bid              SAYC as the booklet states it: its chapters and shorthands
-│   │   ├── 01-point-counts.bid        game and slam totals, `const`s: common figures, not the booklet's
-│   │   ├── 02-tuning.bid              judgment values the booklet leaves open, `const`s: ours, by name
-│   │   ├── 10-standard-openings.bid   the openings, with `cover` and `else`
-│   │   ├── 11-preempts.bid            weak twos and 3- and 4-level preempts, one ladder each
-│   │   ├── 20-major-responses.bid     and Jacoby 2NT's continuations
-│   │   ├── 21-minor-responses.bid
-│   │   ├── 30-notrump.bid             Stayman, Jacoby transfers, and their continuations
-│   │   ├── 40-strong-2c.bid           the strong artificial 2C, to the end of its auction
-│   │   ├── 41-weak-two-responses.bid  facing a weak two
-│   │   ├── 42-preempt-responses.bid   facing a three-level preempt
-│   │   ├── 50-opener-rebid.bid
-│   │   ├── 51-responder-rebid.bid
-│   │   ├── 60-overcalls.bid           coming in over their opening
-│   │   ├── 61-advancing.bid           partner overcalled or doubled
-│   │   ├── 62-competing-over-our-opening.bid  when the opponents come in over ours
-│   │   ├── 63-sos-redoubles.bid       SOS, and the redouble to play
-│   │   ├── 70-slam.bid                Blackwood, Gerber, the Grand Slam Force (by `aces` / `kings`)
-│   │   └── conformance/               the booklet's agreements, as cases (see Conformance)
-│   ├── sayc/
-│   │   ├── 00-system.bid              Standard American Yellow Card: extends sayc-booklet
-│   │   ├── 10-booklet-departures.bid  where it plays differently from the booklet
-│   │   ├── 20-where-the-booklet-is-silent.bid  what it adds where the booklet says nothing
-│   │   ├── 30-placing-the-contract.bid  game, invite or stop, at any seat (a `fallback`)
-│   │   ├── 31-competing-no-fit.bid    competing once neither side has a fit
-│   │   ├── 32-doubled-contracts.bid   stand or run when our contract is doubled
-│   │   └── conformance/               the booklet's agreements, as cases (see Conformance)
-│   ├── goren/
-│   └── two-over-one/
-│       ├── 00-system.bid              2/1 Game Force: extends sayc…
-│       ├── 10-two-over-one.bid        …and what it replaces
-│       └── conformance/               what 2/1 plays differently, and SAYC's cases included
-├── editors/vscode/        syntax highlighting for .bid (symlink into ~/.vscode/extensions)
-└── out/<id>/              ← compiled artifacts (gitignored)
+├── README.md          this file
+├── ARCHITECTURE.md    how the compiler is built: the pipeline, the modules, what is proved, the decisions, the words the code uses
+├── Justfile           install / check / build / test (`just bid <recipe>` from the repo root)
+├── lakefile.toml      the Lean package: `bidc`, and `bidtest` for the tests
+├── Main.lean, Bid/    the compiler (ARCHITECTURE.md)
+├── prelude/           the call classes and conditions every system is read on top of
+├── systems/           the bidding systems, one folder each, with their conformance cases
+├── tests/             golden tests and the `mini` fixture system
+├── reader/            `bidreader`: the `System` compiled systems extend
+├── editors/vscode/    syntax highlighting for .bid
+└── out/<id>/          compiled output (gitignored)
 ```

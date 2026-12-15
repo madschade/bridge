@@ -1,0 +1,12 @@
+--src
+{case}/systems
+--no-colour
+emit
+--system
+two
+--system
+one
+--python-out
+{out}/py
+--ts-out
+{out}/ts

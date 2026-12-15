@@ -1,5 +1,5 @@
-import Bid.Hands.Constraint
-import Bid.Hands.Universe
+import Bid.Spec.Hands.Constraint
+import Bid.Spec.Hands.Set
 
 /-!
 Masks: sets of hand classes, as a natural number with bit `i` set for
@@ -250,14 +250,8 @@ end Constraint
 
 namespace Mask
 
-/-- The mask with bits `0, …, n - 1`. -/
-def below (n : Nat) : Nat := 2 ^ n - 1
-
 theorem testBit_below (n i : Nat) : (below n).testBit i = decide (i < n) :=
   Nat.testBit_two_pow_sub_one n i
-
-/-- Every hand class. -/
-def full : Nat := below HandClass.all.size
 
 theorem testBit_full (i : Nat) : full.testBit i = decide (i < HandClass.all.size) :=
   testBit_below _ i

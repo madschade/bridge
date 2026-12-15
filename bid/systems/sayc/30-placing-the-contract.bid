@@ -26,7 +26,7 @@
 # a wide range simply makes the invitation the common answer. `undoubled`: once
 # they double, the question is whether to stand it, not whether there is a game.
 #
-# TODO: correcting to a long suit of our own when there is no fit.
+# sayc does not correct to a long suit of its own when there is no fit.
 
 # --- with a fit --------------------------------------------------------------
 

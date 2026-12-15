@@ -2,7 +2,7 @@
 
 # Export every bidding system and build every play strategy into out/, where the simulator reads them
 prepare:
-    uv run bidc export --all --to out/systems --create --yes
+    bidc emit --python-out out/systems
     uv run playc build --out out/strategies
 
 # Build the dds3 wheel (the double-dummy solver) from the DDS checkout beside this repo's owner directory, and install it. The two flags let it link with Xcode's linker: a deployment target with C++17 aligned allocation, and no LTO, whose bitcode from DDS's LLVM the system linker cannot read

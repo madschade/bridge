@@ -268,9 +268,10 @@ def tierStep : Int := 1000
 def catchAllPriority (x : Offer) (ts : List Situation) : Int :=
   x.rule.priority - tierStep * ((ts.length - 1 : Nat) : Int) * 2
 
-/-- For each match, the hands of the matches of higher priority. -/
+/-- For each match, the hands of the matches of higher priority
+(`has_takenAbove`). -/
 def takenAbove (ms : Array Match) : Array Hands := Id.run do
-  let order := (ms.toList.map (·.priority)).eraseDups.toArray.qsort (· > ·)
+  let order := (ms.toList.map (·.priority)).eraseDups.mergeSort (fun a b => a ≥ b)
   -- The union of each priority's matches, then of those above it.
   let mut above : List (Int × Hands) := []
   let mut acc : Hands := 0
@@ -279,8 +280,15 @@ def takenAbove (ms : Array Match) : Array Hands := Id.run do
     acc := ms.foldl (fun a m => if m.priority == p then a ||| m.hands else a) acc
   return ms.map fun m => (above.lookup m.priority).getD 0
 
+/-- Whether some hand of `holdable` fits match `m` and none of the hands
+`above` that matches of higher priority take (`chosen_iff`). -/
+def Match.chosen (m : Match) (above holdable : Hands) : Bool := m.hands.without above &&& holdable != 0
+
+/-- The order of pairs of matches: by the first, then the second. -/
+def pairOrder (x y : Nat × Nat × Hands) : Bool := x.1 < y.1 || (x.1 == y.1 && x.2.1 ≤ y.2.1)
+
 /-- Each pair of matches of equal priority that some hand fits both, in order:
-by the first, then the second. -/
+by the first, then the second (`mem_overlaps`, `overlaps_sorted`). -/
 def overlaps (ms : Array Match) : Array (Nat × Nat × Hands) := Id.run do
   let mut unions : List (Int × Hands) := []
   let mut out : Array (Nat × Nat × Hands) := #[]
@@ -290,7 +298,27 @@ def overlaps (ms : Array Match) : Array (Nat × Nat × Hands) := Id.run do
       for (a, i) in (ms.toList.take j).zipIdx do
         if a.priority == b.priority && a.hands &&& b.hands != 0 then out := out.push (i, j, a.hands &&& b.hands)
     unions := (b.priority, u ||| b.hands) :: unions.filter (·.1 != b.priority)
-  return out.qsort fun x y => x.1 < y.1 || (x.1 == y.1 && x.2.1 < y.2.1)
+  return out.mergeSort pairOrder
+
+/-- The hands of the matches of `tier` but the `k`th: those of priority not
+above `p`, then those above (`has_siblings`). -/
+def siblings (tier : Array Match) (k : Nat) (p : Int) : Hands × Hands := Id.run do
+  let mut peers : Hands := 0
+  let mut betters : Hands := 0
+  for (o, j) in tier.toList.zipIdx do
+    if j == k then continue
+    if o.priority > p then betters := betters ||| o.hands else peers := peers ||| o.hands
+  return (peers, betters)
+
+/-- The hands of `left` that neither `m` nor its siblings `sib` take
+(`has_elseUnclaimed`). -/
+def elseUnclaimed (left : Hands) (m : Match) (sib : Hands × Hands) : Hands :=
+  left.without (m.hands &&& left ||| sib.1 ||| sib.2)
+
+/-- The hands of `left` that `m` and a sibling of priority not above it both
+take (`has_elseAmbiguous`). -/
+def elseAmbiguous (left : Hands) (m : Match) (sib : Hands × Hands) : Hands :=
+  m.hands &&& left &&& sib.1
 
 /-- The `else` rules with needs of their own among one tier's matches, against
 the hands `left` the tiers above leave. -/
@@ -298,13 +326,8 @@ def checkElse (tier : Array Match) (left : Hands) (u : Universe) : Array Diagnos
   let mut out := #[]
   for (m, k) in tier.toList.zipIdx do
     if !m.offer.rule.isElse then continue
-    let mut peers : Hands := 0
-    let mut betters : Hands := 0
-    for (o, j) in tier.toList.zipIdx do
-      if j == k then continue
-      if o.priority > m.priority then betters := betters ||| o.hands else peers := peers ||| o.hands
-    let mine := m.hands &&& left
-    let unclaimed := left.without (mine ||| peers ||| betters)
+    let sib := siblings tier k m.priority
+    let unclaimed := elseUnclaimed left m sib
     let seg := m.offer.call.segment
     if unclaimed != 0 then
       out := out.push {
@@ -312,7 +335,7 @@ def checkElse (tier : Array Match) (left : Hands) (u : Universe) : Array Diagnos
         message := s!"`else` on {seg} is too narrow: {u.count unclaimed} hand class(es) match no call at all",
         hint := "unclaimed examples: " ++ ", ".intercalate (u.witnesses unclaimed) ++
           "\n         widen this rule, or add a sibling that claims them" }
-    let ambiguous := mine &&& peers
+    let ambiguous := elseAmbiguous left m sib
     if ambiguous != 0 then
       out := out.push {
         level := .error, loc := m.offer.rule.loc,
@@ -356,6 +379,37 @@ def gapOf (o : Offers) (reachable : Hands) (masks : List Hands) : Hands :=
 /-- The hands no call takes at a position (`coverGap_ne_zero`). -/
 def coverGap (dealable : Nat) (o : Offers) : Hands := gapOf o (reachableOf dealable o) (masksOf dealable o)
 
+/-- Each offer at a position as `check` reads it: its priority as the checks
+rank it, and its hands. -/
+def offerMatches (dealable : Nat) (o : Offers) : Array Match :=
+  (o.offers.zip (masksOf dealable o)).toArray.map fun (x, hands) =>
+    { offer := x, priority := x.rule.priority - tierStep * x.tier, hands }
+
+/-- The hands a bare `else` takes: those the deck allows that no offer does. -/
+def elseGap (dealable : Nat) (o : Offers) : Hands :=
+  (reachableOf dealable o).without ((masksOf dealable o).foldl (· ||| ·) 0)
+
+/-- The offers as `check` reads them, and the bare `else` where it takes some
+hand. -/
+def matchesOf (dealable : Nat) (ts : List Situation) (o : Offers) : Array Match :=
+  match o.catchAll with
+  | some x =>
+    if elseGap dealable o != 0 then
+      (offerMatches dealable o).push { offer := x, priority := catchAllPriority x ts, hands := elseGap dealable o }
+    else offerMatches dealable o
+  | none => offerMatches dealable o
+
+/-- Each match's use: whether some hand the seat can hold chooses it
+(`chosen_iff`), and if not, the calls above it that take its hands. -/
+def usesOf (ms : Array Match) (holdable : Hands) : Array Use :=
+  let above := takenAbove ms
+  (ms.toList.zipIdx.map fun (m, k) =>
+    let chosen := m.chosen (above.getD k 0) holdable
+    let takenBy := if chosen then [] else
+      (ms.toList.filter fun o => o.priority > m.priority && o.hands &&& m.hands &&& holdable != 0).map
+        (·.offer.call.segment)
+    { loc := m.offer.rule.loc, call := m.offer.call, chosen, takenBy }).toArray
+
 /-- The checks at a position whose seat to call can be dealt `dealable`
 (`State.dealable`), whose tiers are `ts` and offers `o`, with what working out
 the offers noticed. -/
@@ -367,15 +421,10 @@ def check (dealable : Nat) (ts : List Situation) (o : Offers) (notices : Array S
   let holdable := u.lift dealable
   let reachable := reachableOf dealable o
   let masks := masksOf dealable o
-  let mut ms : Array Match := (o.offers.zip masks).toArray.map fun (x, hands) =>
-    { offer := x, priority := x.rule.priority - tierStep * x.tier, hands }
-  let tiers := ms
-  let mut bareElse := none
-  if let some x := o.catchAll then
-    let gap := reachable.without (masks.foldl (· ||| ·) 0)
-    bareElse := some (x.rule.loc, x.call, gap != 0)
-    if gap != 0 then ms := ms.push { offer := x, priority := catchAllPriority x ts, hands := gap }
-  let mut out : Checked := { diagnostics := diags, bareElse }
+  let tiers := offerMatches dealable o
+  let ms := matchesOf dealable ts o
+  let bareElse := o.catchAll.map fun x => (x.rule.loc, x.call, elseGap dealable o != 0)
+  let mut out : Checked := { diagnostics := diags }
   -- `cover` (`coverGap_ne_zero`)
   let gap := gapOf o reachable masks
   if gap != 0 then
@@ -385,7 +434,7 @@ def check (dealable : Nat) (ts : List Situation) (o : Offers) (notices : Array S
     | some c =>
       out := { out with diagnostics := out.diagnostics.push {
         level := .error, loc := c.source,
-        message := s!"`cover` fails in {c.kind} {Surface.pyQuote c.name}: {u.count gap} of {u.count reachable} reachable hand classes match no call here",
+        message := s!"`cover` fails in {c.kind} {Surface.quoted c.name}: {u.count gap} of {u.count reachable} reachable hand classes match no call here",
         hint := "uncovered examples: " ++ ", ".intercalate (u.witnesses gap) ++
           "\n         add a branch for them, or widen a range" } }
   -- `else`, tier by tier, over what the tiers above leave
@@ -402,15 +451,7 @@ def check (dealable : Nat) (ts : List Situation) (o : Offers) (notices : Array S
       level := .warning, loc := b.offer.rule.loc,
       message := s!"{a.offer.call.segment} and {b.offer.call.segment} both match {u.count both} hand class(es) at equal priority",
       hint := s!"example: {(u.witnesses both 1).headD ""}\n         the matcher would break the tie by file order; set `priority`, or narrow a range" } }
-  -- which rules some hand chooses
-  let above := takenAbove ms
-  for (m, k) in ms.toList.zipIdx do
-    let chosen := m.hands.without (above.getD k 0) &&& holdable != 0
-    let takenBy := if chosen then [] else
-      (ms.toList.filter fun o => o.priority > m.priority && o.hands &&& m.hands &&& holdable != 0).map
-        (·.offer.call.segment)
-    out := { out with uses := out.uses.push { loc := m.offer.rule.loc, call := m.offer.call, chosen, takenBy } }
-  return out
+  return { out with bareElse, uses := usesOf ms holdable }
 
 /-- The role of the seat to call, from its own side: `dealer` before anyone
 opens; `opener` or `responder` on the side that opened; on the other side
@@ -476,23 +517,33 @@ structure Records where
 
 namespace Records
 
-/-- A position's checks, met at `path`. -/
-def note (r : Records) (c : Checked) (path : String) : Records := Id.run do
-  let mut r := r
-  if let some l := c.left then
+/-- A set without `cover` that left hands at a position met at `path`. -/
+def notePartial (r : Records) (path : String) : Option Left → Records
+  | some l =>
     match r.partials.findIdx? (·.1 == l.loc) with
-    | some i => r := { r with partials := r.partials.modify i fun (k, p) => (k, { p with positions := p.positions + 1 }) }
-    | none => r := { r with partials := r.partials.push (l.loc, { label := l.label, positions := 1, path, witnesses := l.witnesses }) }
-  if let some (loc, call, needed) := c.bareElse then
+    | some i => { r with partials := r.partials.modify i fun (k, p) => (k, { p with positions := p.positions + 1 }) }
+    | none => { r with partials := r.partials.push (l.loc, { label := l.label, positions := 1, path, witnesses := l.witnesses }) }
+  | none => r
+
+/-- A position's bare `else`, met at `path`: at `loc`, of `call`, and whether
+some hand needs it there. -/
+def noteElse (r : Records) (path : String) : Option (String × Call × Bool) → Records
+  | some (loc, call, needed) =>
     match r.elseAt[loc]? with
-    | some i => r := { r with elses := r.elses.modify i fun (l, c, p, n) => (l, c, p, n || needed) }
-    | none => r := { r with elseAt := r.elseAt.insert loc r.elses.size, elses := r.elses.push (loc, call, path, needed) }
-  for use in c.uses do
-    match r.ruleAt[use.loc]? with
-    | some i => if use.chosen then r := { r with rules := r.rules.modify i fun (l, u) => (l, { u with chosen := true }) }
-    | none => r := { r with ruleAt := r.ruleAt.insert use.loc r.rules.size,
-                            rules := r.rules.push (use.loc, { call := use.call, path, takenBy := use.takenBy, chosen := use.chosen }) }
-  return r
+    | some i => { r with elses := r.elses.modify i fun (l, c, p, n) => (l, c, p, n || needed) }
+    | none => { r with elseAt := r.elseAt.insert loc r.elses.size, elses := r.elses.push (loc, call, path, needed) }
+  | none => r
+
+/-- A rule's use at a position met at `path`. -/
+def noteUse (path : String) (r : Records) (use : Use) : Records :=
+  match r.ruleAt[use.loc]? with
+  | some i => if use.chosen then { r with rules := r.rules.modify i fun (l, u) => (l, { u with chosen := true }) } else r
+  | none => { r with ruleAt := r.ruleAt.insert use.loc r.rules.size,
+                     rules := r.rules.push (use.loc, { call := use.call, path, takenBy := use.takenBy, chosen := use.chosen }) }
+
+/-- A position's checks, met at `path`. -/
+def note (r : Records) (c : Checked) (path : String) : Records :=
+  c.uses.foldl (noteUse path) ((r.notePartial path c.left).noteElse path c.bareElse)
 
 /-- The report on the gaps: the situations still to write, those after a
 forcing call first, then by how many positions each covers. -/
@@ -522,23 +573,28 @@ def partialReport (ps : Array (String × Partial)) : String := Id.run do
     lines := lines.push s!"              e.g. {p.path}: {", ".intercalate p.witnesses.get}"
   return "\n".intercalate lines.toList
 
+/-- The rules some position offers and none chooses. -/
+def neverChosen (r : Records) : List (String × RuleUse) := r.rules.toList.filter (!·.2.chosen)
+
+/-- The bare `else`s some position has and none needs. -/
+def neverNeeded (r : Records) : List (String × Call × String) :=
+  (r.elses.toList.filter (!·.2.2.2)).map fun (l, c, p, _) => (l, c, p)
+
 /-- The end-of-run diagnostics. -/
 def report (r : Records) (maxDepth : Nat) : Array Diagnostic := Id.run do
   let mut out := #[]
   if !r.gaps.isEmpty then out := out.push { level := .warning, message := gapReport r.gaps }
   if !r.partials.isEmpty then out := out.push { level := .warning, message := partialReport r.partials }
-  for (loc, u) in r.rules do
-    if !u.chosen then
-      out := out.push {
-        level := .warning, loc, path := u.path,
-        message := s!"{u.call.segment} is never chosen anywhere it applies: a higher-priority call ({", ".intercalate u.takenBy}) takes every hand",
-        hint := "raise its priority, or narrow the sibling" }
-  for (loc, call, path, needed) in r.elses do
-    if !needed then
-      out := out.push {
-        level := .warning, loc, path,
-        message := s!"`else` on {call.segment} is unreachable everywhere it applies: the other rules always claim every hand",
-        hint := "remove it, or narrow a sibling" }
+  for (loc, u) in r.neverChosen do
+    out := out.push {
+      level := .warning, loc, path := u.path,
+      message := s!"{u.call.segment} is never chosen anywhere it applies: a higher-priority call ({", ".intercalate u.takenBy}) takes every hand",
+      hint := "raise its priority, or narrow the sibling" }
+  for (loc, call, path) in r.neverNeeded do
+    out := out.push {
+      level := .warning, loc, path,
+      message := s!"`else` on {call.segment} is unreachable everywhere it applies: the other rules always claim every hand",
+      hint := "remove it, or narrow a sibling" }
   if r.capped > 0 then
     out := out.push {
                       level := .info, message := s!"{r.capped} position(s) stopped at max-depth {maxDepth}",

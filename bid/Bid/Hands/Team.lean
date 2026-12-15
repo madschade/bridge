@@ -1,4 +1,5 @@
 import Bid.Hands.Bounds
+import Bid.Spec.Hands.Total
 
 /-!
 Partnership totals: a bound on what the two hands hold together, turned into a
@@ -15,27 +16,10 @@ can hold nothing never occurs; it goes whichever way keeps the bound simplest.
 
 namespace Bid
 
-/-- Which of partner's values a total counts on: the least, the most, or the
-median. -/
-inductive Reading where
-  | least | most | middle
-  deriving DecidableEq, Repr
-
 def Reading.of : Reading → Spread → Nat
   | .least, s => s.lo
   | .most, s => s.hi
   | .middle, s => s.mid
-
-inductive Total where
-  /-- `team S 8+`: our cards in the suit and partner's fewest. -/
-  | length (s : Suit)
-  /-- `team-hcp 25+`: our HCP and partner's. -/
-  | hcp (r : Reading)
-  /-- `team-sp 25+`: our support points in the trump and partner's strength. -/
-  | sp (trump : Suit) (r : Reading)
-  | aces
-  | kings
-  deriving DecidableEq, Repr
 
 namespace Range
 
@@ -111,71 +95,121 @@ def verdict (p : Bounds) (countsAces : Bool) (want : Range) (aces kings qj : Nat
     else none
   if totals.isEmpty then none else some (totals.all want.contains)
 
+/-- The honour `team-aces` (`ca`) or `team-kings` counts. -/
+def whichOf (ca : Bool) : Metric := if ca then .aces else .kings
+/-- The other honour. -/
+def otherOf (ca : Bool) : Metric := if ca then .kings else .aces
+/-- Aces and kings from counts of the honour counted and the other. -/
+def splitOf (ca : Bool) (own oth : Nat) : Nat × Nat := if ca then (own, oth) else (oth, own)
+/-- The HCP of a holding of these honours and `qj` in queens and jacks. -/
+def hcpAt (ca : Bool) (own oth qj : Nat) : Nat :=
+  let (a, k) := splitOf ca own oth
+  Rank.ace.hcp * a + Rank.king.hcp * k + qj
+/-- `m` exactly `n`. -/
+def exactly (m : Metric) (n : Nat) : Bound := ⟨m, ⟨some n, some n⟩⟩
+
+/-- For a count `own` of its honour, each holding of the other and of queens
+and jacks, with its verdict. -/
+def cellsAt (p : Bounds) (ca : Bool) (want : Range) (own : Nat) : List (Nat × Nat × Option Bool) :=
+  (List.range (perRank + 1)).flatMap fun oth => (List.range (qjHcp + 1)).map fun qj =>
+    let (a, k) := splitOf ca own oth
+    (oth, qj, verdict p ca want a k qj)
+
+/-- The HCP of the holdings with counts `own` and `oth` of the two honours that
+qualify. -/
+def yOf (p : Bounds) (ca : Bool) (want : Range) (own oth : Nat) : List Nat :=
+  (List.range (qjHcp + 1)).filterMap fun qj =>
+    if verdict p ca want (splitOf ca own oth).1 (splitOf ca own oth).2 qj == some true
+    then some (hcpAt ca own oth qj) else none
+
+/-- The HCP of those holdings that do not qualify. -/
+def nOf (p : Bounds) (ca : Bool) (want : Range) (own oth : Nat) : List Nat :=
+  (List.range (qjHcp + 1)).filterMap fun qj =>
+    if verdict p ca want (splitOf ca own oth).1 (splitOf ca own oth).2 qj == some false
+    then some (hcpAt ca own oth qj) else none
+
+/-- `oth` added to the group of HCP bound `key`, a new group at the end if none
+has it. -/
+def addTo (byHcp : List (Option Range × List Nat)) (key : Option Range) (oth : Nat) :
+    List (Option Range × List Nat) :=
+  if byHcp.any (·.1 == key) then
+    byHcp.map fun (k, os) => if k == key then (k, os ++ [oth]) else (k, os)
+  else byHcp ++ [(key, [oth])]
+
+/-- `count`'s pass over the counts of the other honour, for count `own` of its
+own: one HCP bound per count of the other honour, in order of first use. -/
+def othStep (p : Bounds) (ca : Bool) (want : Range) (own : Nat)
+    (acc : List (Option Range × List Nat) × List Term) (oth : Nat) : List (Option Range × List Nat) × List Term :=
+  match acc with
+  | (byHcp, extra) =>
+    let y := yOf p ca want own oth
+    let n := nOf p ca want own oth
+    if y.isEmpty then (byHcp, extra)
+    else if n.isEmpty then (addTo byHcp none oth, extra)
+    else
+      let ylo := y.foldl Min.min y.head!
+      let yhi := y.foldl Max.max y.head!
+      if !(n.any fun h => ylo ≤ h && h ≤ yhi) then (addTo byHcp (some (openRange ylo yhi)) oth, extra)
+      else (byHcp, extra ++ y.map fun h =>
+        { bounds := [⟨.hcp, ⟨some h, some h⟩⟩, exactly (whichOf ca) own, exactly (otherOf ca) oth] })
+
+/-- The holdings `count` finds qualify, for count `own` of its honour. -/
+def yesAt (p : Bounds) (ca : Bool) (want : Range) (own : Nat) : List (Nat × Nat) :=
+  (cellsAt p ca want own).filterMap fun (oth, qj, v) => if v == some true then some (oth, qj) else none
+
+/-- The holdings `count` finds do not qualify, for count `own` of its honour. -/
+def noAt (p : Bounds) (ca : Bool) (want : Range) (own : Nat) : List (Nat × Nat) :=
+  (cellsAt p ca want own).filterMap fun (oth, qj, v) => if v == some false then some (oth, qj) else none
+
+/-- The terms of a group of counts `g.2` of the other honour that share HCP
+bound `g.1`, for count `own` of the honour counted: one per run of counts. -/
+def groupTerms (ca : Bool) (own : Nat) (g : Option Range × List Nat) : List Term :=
+  (runs g.2).map fun run =>
+    match g.1 with
+    | none => { bounds := [exactly (whichOf ca) own, ⟨otherOf ca, run⟩] }
+    | some r => { bounds := [⟨.hcp, r⟩, exactly (whichOf ca) own, ⟨otherOf ca, run⟩] }
+
+/-- The terms that say which holdings with count `own` of its honour qualify,
+where some do and some do not. -/
+def termsAt (p : Bounds) (ca : Bool) (want : Range) (own : Nat) : List Term :=
+  let yes := yesAt p ca want own
+  let no := noAt p ca want own
+  if yes.isEmpty || no.isEmpty then [] else
+    let yh := yes.map fun (oth, qj) => hcpAt ca own oth qj
+    let lo := yh.foldl Min.min yh.head!
+    let hi := yh.foldl Max.max yh.head!
+    if !(no.any fun (oth, qj) => lo ≤ hcpAt ca own oth qj && hcpAt ca own oth qj ≤ hi) then
+      [{ bounds := [⟨.hcp, openRange lo hi⟩, exactly (whichOf ca) own] }]
+    else
+      let (byHcp, extra) := (List.range (perRank + 1)).foldl (othStep p ca want own) ([], [])
+      extra ++ byHcp.flatMap (groupTerms ca own)
+
+/-- `count`'s pass over the counts of its honour: each qualifies whatever else
+it holds (pure), is never dealt here (never), or adds the terms that say which
+of its holdings qualify. -/
+def countStep (p : Bounds) (ca : Bool) (want : Range) (acc : List Nat × List Nat × List Term) (own : Nat) :
+    List Nat × List Nat × List Term :=
+  match acc with
+  | (pure, never, terms) =>
+    let yes := yesAt p ca want own
+    let no := noAt p ca want own
+    if yes.isEmpty && no.isEmpty then (pure, never ++ [own], terms)
+    else if no.isEmpty then (pure ++ [own], never, terms)
+    else (pure, never, terms ++ termsAt p ca want own)
+
 /-- `team-aces` (`countsAces`) or `team-kings` as a constraint on this hand: for
 each count of its own, the count alone where that decides it, else the HCP
 range that does. -/
 def count (p : Bounds) (countsAces : Bool) (want : Range) : Constraint :=
-  let which : Metric := if countsAces then .aces else .kings
-  let other : Metric := if countsAces then .kings else .aces
-  let split (own oth : Nat) : Nat × Nat := if countsAces then (own, oth) else (oth, own)
-  let hcpOf (own oth qj : Nat) : Nat :=
-    let (a, k) := split own oth
-    Rank.ace.hcp * a + Rank.king.hcp * k + qj
-  let exactly (m : Metric) (n : Nat) : Bound := ⟨m, ⟨some n, some n⟩⟩
-  let counts := List.range (perRank + 1)
-  let qjs := List.range (qjHcp + 1)
-  -- For each count of its own: qualifies whatever else it holds (pure), never
-  -- dealt here (never), or the terms that say which of its holdings qualify.
-  let (pure, never, splitTerms) := counts.foldl (init := ([], [], ([] : List Term)))
-    fun (pure, never, terms) own =>
-      let cells := counts.flatMap fun oth => qjs.map fun qj =>
-        let (a, k) := split own oth
-        (oth, qj, verdict p countsAces want a k qj)
-      let yes := cells.filterMap fun (oth, qj, v) => if v == some true then some (oth, qj) else none
-      let no := cells.filterMap fun (oth, qj, v) => if v == some false then some (oth, qj) else none
-      if yes.isEmpty && no.isEmpty then (pure, never ++ [own], terms)
-      else if no.isEmpty then (pure ++ [own], never, terms)
-      else if yes.isEmpty then (pure, never, terms)
-      else
-        let yh := yes.map fun (oth, qj) => hcpOf own oth qj
-        let lo := yh.foldl Min.min yh.head!
-        let hi := yh.foldl Max.max yh.head!
-        if !(no.any fun (oth, qj) => lo ≤ hcpOf own oth qj && hcpOf own oth qj ≤ hi) then
-          (pure, never, terms ++ [{ bounds := [⟨.hcp, openRange lo hi⟩, exactly which own] }])
-        else
-          -- One HCP bound per count of the other honour, in order of first use.
-          let (byHcp, extra) := counts.foldl (init := (([] : List (Option Range × List Nat)), ([] : List Term)))
-            fun (byHcp, extra) oth =>
-              let y := qjs.filterMap fun qj =>
-                if verdict p countsAces want (split own oth).1 (split own oth).2 qj == some true
-                then some (hcpOf own oth qj) else none
-              let n := qjs.filterMap fun qj =>
-                if verdict p countsAces want (split own oth).1 (split own oth).2 qj == some false
-                then some (hcpOf own oth qj) else none
-              let add (key : Option Range) :=
-                if byHcp.any (·.1 == key) then
-                  byHcp.map fun (k, os) => if k == key then (k, os ++ [oth]) else (k, os)
-                else byHcp ++ [(key, [oth])]
-              if y.isEmpty then (byHcp, extra)
-              else if n.isEmpty then (add none, extra)
-              else
-                let ylo := y.foldl Min.min y.head!
-                let yhi := y.foldl Max.max y.head!
-                if !(n.any fun h => ylo ≤ h && h ≤ yhi) then (add (some (openRange ylo yhi)), extra)
-                else (byHcp, extra ++ y.map fun h =>
-                  { bounds := [⟨.hcp, ⟨some h, some h⟩⟩, exactly which own, exactly other oth] })
-          let grouped := byHcp.flatMap fun (rng, others) => (runs others).map fun run =>
-            match rng with
-            | none => ({ bounds := [exactly which own, ⟨other, run⟩] } : Term)
-            | some r => { bounds := [⟨.hcp, r⟩, exactly which own, ⟨other, run⟩] }
-          (pure, never, terms ++ extra ++ grouped)
+  let (pure, never, splitTerms) := (List.range (perRank + 1)).foldl (countStep p countsAces want) ([], [], [])
   -- A count never dealt here only joins a neighbouring run, where it shortens
   -- the bound; on its own it is left out.
   let up := never.foldl (init := pure) fun j n => if j.contains (n - 1) && n > 0 then j ++ [n] else j
   let joined := never.reverse.foldl (init := up) fun j n => if j.contains (n + 1) then j ++ [n] else j
-  let sorted := counts.filter joined.contains
-  let terms := (runs sorted).map (fun r => ({ bounds := [⟨which, r⟩] } : Term)) ++ splitTerms
+  let sorted := (List.range (perRank + 1)).filter joined.contains
+  let terms := (runs sorted).map (fun r => ({ bounds := [⟨whichOf countsAces, r⟩] } : Term)) ++ splitTerms
   if terms.isEmpty then .never else ⟨terms⟩
+
 
 def resolve (p : Bounds) (want : Range) : Total → Constraint
   | .length s => less (.length s) want (p.minLength.get s)
@@ -192,27 +226,20 @@ none when partner can hold nothing opposite it. -/
 def verdictOf (p : Bounds) (countsAces : Bool) (want : Range) (c : HandClass) : Option Bool :=
   verdict p countsAces want c.aces c.kings c.queensJacks
 
-/-- Does the resolved count agree with the partnership's count for every class
-partner can hold something opposite? -/
-def countAgrees (p : Bounds) (countsAces : Bool) (want : Range) : Bool :=
-  let k := count p countsAces want
-  HandClass.all.all fun c => (verdictOf p countsAces want c).all (k.holds c == ·)
-
-theorem countAgrees_spec {p : Bounds} {countsAces : Bool} {want : Range}
-    (h : countAgrees p countsAces want = true) {c : HandClass} (hc : c ∈ HandClass.all)
-    {b : Bool} (hv : verdictOf p countsAces want c = some b) :
-    (count p countsAces want).holds c = b := by
-  unfold countAgrees at h
-  have := (Array.all_eq_true_iff_forall_mem.mp h) c hc
-  rw [hv] at this
-  simpa using this
-
 theorem holds_resolve_length (p : Bounds) (want : Range) (s : Suit) (c : HandClass) :
     (resolve p want (.length s)).holds c = want.contains (c.length s + p.minLength.get s) :=
   holds_less _ _ _ c
 
 theorem holds_resolve_hcp (p : Bounds) (want : Range) (r : Reading) (c : HandClass) :
     (resolve p want (.hcp r)).holds c = want.contains (c.hcp + r.of p.hcp) :=
+  holds_less _ _ _ c
+
+/-- `team-sp`: support points in the trump suit, plus partner's strength read
+from whichever of partner's HCP and support points has the narrower spread. -/
+theorem holds_resolve_sp (p : Bounds) (want : Range) (t : Suit) (r : Reading) (c : HandClass) :
+    (resolve p want (.sp t r)).holds c =
+      want.contains (c.supportPoints t +
+        r.of (if p.hcp.hi - p.hcp.lo < (p.sp.get t).hi - (p.sp.get t).lo then p.hcp else p.sp.get t)) :=
   holds_less _ _ _ c
 
 end Team

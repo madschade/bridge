@@ -25,22 +25,18 @@ open
 """
 
 
-def export_systems(src: Path, out: Path) -> None:
-    """Every system under `src` exported into `out` by the compiler, run as a
-    program: `bidc`, or the one `BIDC` names."""
+def emit_systems(src: Path, out: Path) -> None:
+    """Every system under `src` compiled into `out` as Python modules, by
+    the compiler run as a program: `bidc`, or the one `BIDC` names."""
     bidc = os.environ.get("BIDC", "bidc")
     cmd = [
         bidc,
         "--src",
         str(src),
         "--no-colour",
-        "--jobs",
-        "1",
-        "export",
-        "--all",
-        "--to",
+        "emit",
+        "--python-out",
         str(out),
-        "--create",
     ]
     done = subprocess.run(cmd, capture_output=True, text=True)
     if done.returncode != 0:
@@ -63,9 +59,8 @@ def setup(tmp_path_factory) -> Iterator[Fixture]:
     root = tmp_path_factory.mktemp("model")
     (root / "src" / "tiny").mkdir(parents=True)
     (root / "src" / "tiny" / "tiny.bid").write_text(TINY)
-    export_systems(root / "src", root / "out" / "systems")
+    emit_systems(root / "src", root / "out" / "systems")
     build(BOARDS, path=root / "deals.db")
     lib = Library(root / "out")
     with Corpus(root / "deals.db") as corpus:
         yield Fixture(root, corpus, lib)
-    lib.close()

@@ -1,8 +1,11 @@
 # ===========================================================================
 # Where SAYC plays differently from the booklet
+#
+# sayc-booklet holds what the booklet states. Each note below says where sayc
+# departs from it: a call it plays otherwise, or a sequence it has no rules for.
 # ===========================================================================
 
-# TODO: some hands have no booklet response to a minor: a strong hand with no
+# some hands have no booklet response to a minor: a strong hand with no
 # four-card major and no suit to jump in, and over 1C an 11-12 count with no
 # four-card suit. sayc temporizes in a short suit and shows the strength next.
 replace on responder, partner-opened 1-minor as m, other-minor as o, our-first-turn, uncontested
@@ -51,7 +54,7 @@ replace block minor-two-over-one(m, o)
     forcing forcing
     sets two-over-one
 
-# TODO: responses to a minor follow the booklet's major raises, in support
+# responses to a minor follow the booklet's major raises, in support
 # points: the single raise 6-10 and the limit raise 10-11. This raises on
 # 6-9 and 10-12 HCP.
 replace block minor-raises(m, o)
@@ -75,7 +78,7 @@ replace block minor-raises(m, o)
     why   Invitational, with the five clubs a 1C raise needs.
     forcing invitational
 
-# TODO: the booklet's 3NT response to a minor is 16-18. This plays 16-17.
+# the booklet's 3NT response to a minor is 16-18. This plays 16-17.
 replace block minor-notrump-responses
   2NT  hcp 13-15   priority 1
     shows 13-15 HCP
@@ -94,21 +97,21 @@ replace block minor-notrump-responses
 # Agreements the booklet states that sayc has no rules for. The booklet layer
 # has them; sayc takes them out again so it plays as it did before.
 
-# TODO: the booklet's Stayman is non-forcing (responder may pass two of a
+# the booklet's Stayman is non-forcing (responder may pass two of a
 # major) and responder's three of a minor shows five and slam interest. sayc
 # has no rules for responder after opener's Stayman answer.
 remove on responder, our-calls 1, partner-opened 1NT, flag stayman, no-intervening-bid
 
-# TODO: after a transfer and responder's 2NT, the booklet's opener passes or
+# after a transfer and responder's 2NT, the booklet's opener passes or
 # bids three of the major with a minimum, 3NT or four with a maximum. sayc has
 # no rules here.
 remove on opener, our-calls 2, we-opened 1NT, flag transfer-h, partner-bid 2NT, no-intervening-bid
 remove on opener, our-calls 2, we-opened 1NT, flag transfer-s, partner-bid 2NT, no-intervening-bid
 
-# TODO: after 1NT 2S 3C 3D the booklet's opener passes. sayc has no rule here.
+# after 1NT 2S 3C 3D the booklet's opener passes. sayc has no rule here.
 remove on opener, our-calls 2, we-opened 1NT, flag minor-relay, no-intervening-bid
 
-# TODO: the booklet's 4C is Gerber over a 2NT rebid too. sayc has no Gerber
+# the booklet's 4C is Gerber over a 2NT rebid too. sayc has no Gerber
 # there.
 replace on responder, our-calls 1, partner-bid 2NT, invitational, no-intervening-bid
   cover
@@ -120,7 +123,7 @@ replace on responder, our-calls 1, partner-bid 2NT, invitational, no-intervening
     why   Twenty-three or twenty-four has no play for nine tricks, and 2NT is
           already higher than a hand this weak wants to be.
 
-# TODO: after 2C and a suit rebid, the booklet forces only to three of opener's
+# after 2C and a suit rebid, the booklet forces only to three of opener's
 # major, so responder may pass three of it. sayc never passes here.
 replace on responder, our-calls 2, partner-opened 2C, partner-bid suit as A, no-fit, not-forcing, below-game, level <=3, no-intervening-bid
   cover
@@ -134,7 +137,7 @@ replace on responder, our-calls 2, partner-opened 2C, partner-bid suit as A, no-
           four of, or denied one — and 22-plus opposite anything makes nine
           tricks the floor.
 
-# TODO: the booklet's responses to a weak two follow from its words: raise or
+# the booklet's responses to a weak two follow from its words: raise or
 # 3NT to play with game certain, a new suit or 2NT with game possible, and no
 # preemptive raises defined. This plays its own: 2NT 15+, a new suit 14+, 3NT
 # 16+ balanced, raises by the trumps, and a penalty double over an overcall.
@@ -208,11 +211,11 @@ replace on responder, partner-opened @weak-two as T, our-first-turn, they-overca
     shows nothing to add
     why   No fit to raise, no question to ask and nothing to double with.
 
-# TODO: over a double of a weak two, the booklet's calls are those without it.
+# over a double of a weak two, the booklet's calls are those without it.
 # sayc has no rules for responder there but the general ones.
 remove on responder, partner-opened @weak-two as T, our-first-turn, they-doubled, contested
 
-# TODO: over responder's forcing new suit, the booklet's opener raises a major
+# over responder's forcing new suit, the booklet's opener raises a major
 # with three. This raises a minor too.
 replace on opener, we-opened @weak-two as T, partner-bid suit as R, forcing, no-intervening-bid
   cover
@@ -226,7 +229,7 @@ replace on opener, we-opened @weak-two as T, partner-bid suit as R, forcing, no-
     shows a maximum weak two; no fit
     why   A maximum without support: notrump says so and leaves room.
 
-# TODO: over 1NT, the booklet's six-card major shows slam interest: slam
+# over 1NT, the booklet's six-card major shows slam interest: slam
 # possible if opener is maximum, 16+ opposite 15-17. This bids it with 15+.
 replace block nt1-slam-majors
   3H   hcp 15+, H 6+, H>=S   priority 6
@@ -239,7 +242,7 @@ replace block nt1-slam-majors
     why   As 3H, in spades.
     forcing game-forcing
 
-# TODO: the booklet's jump shift is a new suit, which promises four. This
+# the booklet's jump shift is a new suit, which promises four. This
 # promises five.
 replace ladder strong-jump-shift(V, O, prio)
   ^^{V}  hcp {strong-jump-shift}+, {V} 5+, {O} <=3   priority {prio}   if {V} != {O}
@@ -248,11 +251,11 @@ replace ladder strong-jump-shift(V, O, prio)
           anything else. Partner's rebid starts the slam investigation.
     forcing game-forcing
 
-# TODO: our strong jump shift is 18+ in sayc-booklet (02-tuning.bid). This
+# our strong jump shift is 18+ in sayc-booklet (02-tuning.bid). This
 # plays 19+.
 replace const strong-jump-shift  19
 
-# TODO: after 2C, 2D, a suit rebid and responder's suit, the booklet's opener
+# after 2C, 2D, a suit rebid and responder's suit, the booklet's opener
 # with game certain bids it, which limits three of the suit. This has no such
 # call.
 replace on opener, we-opened 2C, our-calls 2, we-bid suit as O, partner-bid suit as R, forcing, level <=3, no-intervening-bid
@@ -286,7 +289,7 @@ replace on opener, we-opened 2C, our-calls 2, we-bid suit as O, partner-bid suit
     why   Two suits that do not fit, opposite 22 or more. Notrump is the strain
           that does not need a fit.
 
-# TODO: the booklet's 5NT asks for kings when a grand slam is in reach. This
+# the booklet's 5NT asks for kings when a grand slam is in reach. This
 # asks with 35-36 support points between the hands.
 replace on anyone, fit as F, asking blackwood-answered, partner-bid suit as A
   cover
@@ -314,7 +317,7 @@ replace on anyone, fit as F, asking blackwood-answered, partner-bid suit as A
     why   Short of a slam: two aces missing with partner's answer already five
           of our suit, or the values not there.
 
-# TODO: the booklet's Gerber asks for kings with 5C. sayc has no king ask.
+# the booklet's Gerber asks for kings with 5C. sayc has no king ask.
 remove on anyone, asking gerber-kings
 remove on anyone, asking gerber-kings-answered
 replace on anyone, asking gerber-answered
@@ -332,7 +335,7 @@ replace on anyone, asking gerber-answered
     why   Two aces missing: 4NT is to play.
     asking slam-placed
 
-# TODO: the booklet's opener answers Jacoby 2NT with 4C or 4D to show a second
+# the booklet's opener answers Jacoby 2NT with 4C or 4D to show a second
 # suit, and responder then signs off or bids Blackwood. sayc has no second-suit
 # answer.
 replace on opener, our-calls 1, fit as M, game-forcing, no-intervening-bid
@@ -370,7 +373,7 @@ remove on responder, our-calls 1, fit as M, we-bid 2NT, level 4, below-game, und
 
 # --- defensive bidding ---------------------------------------------------------
 
-# TODO: the booklet's overcalls show 8-16 at every level. This plays a two-level
+# the booklet's overcalls show 8-16 at every level. This plays a two-level
 # overcall 10-16, three-level 12-16 and four-level 13-16 with six cards.
 replace ladder overcall(V, T, B, one, two, jump)
   domain {V} 5+
@@ -421,7 +424,7 @@ replace ladder overcall(V, T, B, one, two, jump)
     why   A natural overcall of their four-level preempt: a long suit and
           sound values.
 
-# TODO: the booklet's double of a hand too strong to overcall (17+) is shape
+# the booklet's double of a hand too strong to overcall (17+) is shape
 # free. This doubles only with shortness in their suits.
 replace block takeout-doubles(T, R)
   # SAYC: a double is for takeout over an opening up to 4D, for penalty over an
@@ -444,7 +447,7 @@ replace block takeout-doubles(T, R)
     shows defensive values against their game
     why   Over an opening game bid the double is for penalties.
 
-# TODO: the booklet gives the unusual notrump no strength. This plays it 6+.
+# the booklet gives the unusual notrump no strength. This plays it 6+.
 replace block two-suiters(T)
   # Two-suited calls, when they have shown one suit. A cuebid of their suit is
   # Michaels; a jump to 2NT is the unusual notrump. Both are 5-5 and force
@@ -484,7 +487,7 @@ replace block two-suiters(T)
     asking unusual-nt
     sets unusual-nt
 
-# TODO: the booklet's Stayman over a 1NT overcall looks for game opposite a
+# the booklet's Stayman over a 1NT overcall looks for game opposite a
 # maximum (7+), and it gives the natural advances no meaning. This plays
 # Stayman 8+, and suits, 2NT and 3NT by strength.
 ladder nt-advance-suit(V, O, prio)
@@ -514,7 +517,7 @@ replace on advancer, partner-bid 1NT, their-suit as O, our-calls-since-partner-e
 
 # --- competitive bidding -------------------------------------------------------
 
-# TODO: over an overcall, the booklet's calls mean what they meant uncontested:
+# over an overcall, the booklet's calls mean what they meant uncontested:
 # raises 6-9 and 10-11, a minor raise one card short at most, 1NT 6-9. This
 # raises 6-9 and 10-12 on three of any suit, limit-raises a three-card 13-14
 # with at most 9 HCP, and plays 1NT 8-11.
@@ -566,7 +569,7 @@ replace on responder, partner-opened 1-suit as O, they-overcalled as T, our-firs
           to double for and not enough for notrump, passing beats inventing a bid
           at a level the hand cannot support.
 
-# TODO: the booklet's negative double of 1S with five hearts is 5-10. This
+# the booklet's negative double of 1S with five hearts is 5-10. This
 # plays it 6-10.
 replace ladder negative-double(O, T)
   X  hcp 6+, H 4+, S 4+   priority 9   if {T} < H, level 1   @negative-double
@@ -623,7 +626,7 @@ replace ladder negative-double(O, T)
     why   No major is left unbid; the double shows the two suits that are.
     forcing forcing
 
-# TODO: the booklet's cuebid of their suit shows game values (13+), or a
+# the booklet's cuebid of their suit shows game values (13+), or a
 # game-forcing raise (13+ support points). This plays 12+, or 13+ support
 # points with 10+ HCP.
 replace ladder cuebid-their-suit(T, O)
@@ -640,7 +643,7 @@ replace ladder cuebid-their-suit(T, O)
     why   The same meaning one level higher, when the auction has outrun 2.
     forcing game-forcing
 
-# TODO: the booklet's jump shift over a takeout double is a weak two or a
+# the booklet's jump shift over a takeout double is a weak two or a
 # preemptive three-bid (5-11). This plays it 5-10.
 replace ladder after-double-suit(V, O, one, jump, two)
   # Jump shifts are weak: a weak two at the two level, a three-level preempt at
@@ -665,7 +668,7 @@ replace ladder after-double-suit(V, O, one, jump, two)
     why   Not forcing. With a good hand responder redoubles or bids at the one
           level; this is the long suit on a modest hand.
 
-# TODO: the booklet's overcall is 8-16 with five, over any opening. Over a
+# the booklet's overcall is 8-16 with five, over any opening. Over a
 # strong 2C this overcalls 8+ with six, and over a notrump opening 10-16 with
 # five at the one level and six at the two.
 replace ladder over-strong-2c(V, p)

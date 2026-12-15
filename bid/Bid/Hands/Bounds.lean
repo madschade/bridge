@@ -1,4 +1,5 @@
 import Bid.Hands.Table
+import Bid.Spec.Hands.Set
 
 /-!
 Bounds: what a set of hand classes is known to hold, read off its mask. The
@@ -11,28 +12,6 @@ counted by value, lie below.
 -/
 
 namespace Bid
-
-/-- The values a set of hands holds: the least, the most, and the median. -/
-structure Spread where
-  lo : Nat
-  hi : Nat
-  mid : Nat
-  deriving DecidableEq, Repr, Inhabited
-
-/-- Hands with `aces` aces and `kings` kings hold at least `qj` HCP in queens
-and jacks. -/
-structure QjFloor where
-  aces : Nat
-  kings : Nat
-  qj : Nat
-  deriving DecidableEq, Repr
-
-structure Bounds where
-  hcp : Spread
-  minLength : BySuit Nat
-  sp : BySuit Spread
-  qjFloors : List QjFloor
-  deriving Repr, Inhabited
 
 /-- HCP of the queens and jacks in the deck. -/
 def qjHcp : Nat := (Rank.queen.hcp + Rank.jack.hcp) * perRank

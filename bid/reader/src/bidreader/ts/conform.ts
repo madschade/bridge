@@ -115,4 +115,4 @@ for (const r of cases.results) {
 
 for (const p of problems.slice(0, 20)) console.log(`  ${p}`)
 console.log(`${problems.length ? 'FAIL' : 'PASS'}  bid runtime (ts): ${problems.length} mismatch(es)`)
-process.exit(problems.length ? 1 : 0)
+process.exitCode = problems.length ? 1 : 0

@@ -51,7 +51,7 @@ RUNTIME = TS / "runtime.ts"
 CONFORM = TS / "conform.ts"
 CASES = "conformance.json"
 
-#: The `when` the compiler exports for a constraint as a rule writes it, the
+#: The `when` the compiler writes for a constraint as a rule writes it, the
 #: constraint above each: one or more for every metric a `when` holds, with
 #: choices that factor into `anyOf` and `allOf`.
 CONSTRAINT_WHENS: tuple[When, ...] = (
@@ -113,11 +113,12 @@ CONSTRAINT_WHENS: tuple[When, ...] = (
     {"hcp": {"min": 6, "max": 9}, "notes": ["denies four spades"]},
 )  # fmt: skip
 
-#: `when`s as an export can write them that a single constraint's factoring
+#: `when`s as the compiler can write them that a single constraint's factoring
 #: does not: an `allOf` beside an `anyOf`, nested choices, every key at once.
 WHENS: tuple[When, ...] = (
     {},
     {"notes": ["any hand"]},
+    {"qj": {"min": 3, "max": 5}},
     {"allOf": [{"anyOf": [{"hcp": {"min": 12}}, {"length": {"S": {"min": 6}}}]},
                {"anyOf": [{"length": {"H": {"min": 4}}}, {"length": {"D": {"min": 4}}}]}]},
     {"hcp": {"min": 6}, "anyOf": [{"anyOf": [{"aces": {"max": 0}}, {"kings": {"min": 2}}]},
@@ -125,7 +126,7 @@ WHENS: tuple[When, ...] = (
     {"hcp": {"min": 4, "max": 30}, "totalPoints": {"min": 5}, "supportPoints": {"trump": "D", "max": 30},
      "ruleOf20": {"min": 12}, "length": {"C": {"max": 7}, "S": {"min": 1}},
      "shortness": {"max": 3}, "doubletons": {"max": 3}, "aces": {"max": 3}, "kings": {"max": 3},
-     "top": {"H": {"max": 2}}, "ak": {"S": {"max": 1}}, "sideAk": {"trump": "C", "max": 6},
+     "qj": {"max": 9}, "top": {"H": {"max": 2}}, "ak": {"S": {"max": 1}}, "sideAk": {"trump": "C", "max": 6},
      "longer": [{"longer": "S", "shorter": "C", "orEqual": True}]},
 )  # fmt: skip
 
@@ -305,7 +306,7 @@ def cases(
     seed: int = 1, extra: Iterable[When] = (), deals: int = 25, auctions: int = 60
 ) -> CasesJson:
     """The conformance cases: seeded hands and auctions, the built-in `when`s and
-    any `extra` ones (such as every `when` a system exports)."""
+    any `extra` ones (such as every `when` in a system's tree)."""
     rng = random.Random(seed)
     hands = [c.split() for c in EDGE_HANDS] + _random_hands(rng, deals)
     seen: set[str] = set()

@@ -1,12 +1,13 @@
 import Bid.Surface
 import Bid.Build
+import Bid.Lower
 
 /-!
 # What the commands share
 
 In: the global options and a source folder. Out: the systems in it, one system
 compiled, the report on a compile, and the forms errors and sizes are printed
-in, as the Python `bidc` prints them.
+in.
 -/
 
 namespace Bid.Cli
@@ -47,7 +48,7 @@ def discoverSystems (src : System.FilePath) : IO (List System.FilePath) := do
   if !(← src.pathExists) then sourceError s!"no source directory at {src}"
   if ← holdsBid src then return [src]
   let dirs := (← src.readDir).toList.map (·.path) |>.toArray.qsort (·.toString < ·.toString) |>.toList
-  let found ← dirs.filterM fun d => do return (← d.isDir) && (← holdsBid d)
+  let found ← dirs.filterM fun d => do if ← d.isDir then holdsBid d else pure false
   if found.isEmpty then sourceError s!"no .bid files under {src}" "expected systems/<id>/*.bid"
   return found
 
@@ -66,10 +67,12 @@ def oneSystem (g : Global) (system : Option String) : IO System.FilePath := do
     if systems.length > 1 then sourceError "several systems available" s!"pass --system <id>; have: {names}"
     return systems.head!
 
-/-- A system compiled: its program, every source file read, and its graph. -/
+/-- A system compiled: its program, every source file read, the system it
+translates to, and its graph. -/
 structure Compiled where
   program : Program
   files : List System.FilePath
+  system : Bid.System
   graph : Graph
 
 /-- A problem translation found, as a diagnostic. -/
@@ -87,7 +90,7 @@ def compile (dir : System.FilePath) : IO Compiled := do
     (fun (out, seen) d =>
       let k := (d.level.name, d.message, d.loc)
       if seen.contains k then (out, seen) else (out.push d, seen.insert k)) |>.1
-  return { program := p, files, graph := { g with diagnostics } }
+  return { program := p, files, system := sys, graph := { g with diagnostics } }
 
 def Compiled.header (c : Compiled) : Header :=
   { id := c.program.systemId, name := c.program.name, summary := c.program.summary }

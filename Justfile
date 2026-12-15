@@ -19,8 +19,8 @@ mod model
 # The deal corpus, data/deals.db: `just data <recipe>`, e.g. `just data build 100000`
 mod data
 
-# `lint` and `fmt`, the same in every Python repo
-import '../dotfiles/python.just'
+# `lint` and `fmt`: ruff, ast-grep and pyright, configured in .lint/
+import '.lint/python.just'
 
 # List every recipe, including each module's
 default:
@@ -41,6 +41,18 @@ uninstall which="all" editor="vscode":
     case "{{which}}" in all|bid|play) ;; *) echo "which is all, bid or play" >&2; exit 1 ;; esac
     if [ "{{which}}" != play ]; then just bid uninstall {{editor}}; fi
     if [ "{{which}}" != bid ]; then just play uninstall {{editor}}; fi
+
+# Set up a fresh clone, with Homebrew: uv, Lean, Node and Bazelisk; DDS beside the repo and its dds3 wheel; .venv; `bidc` and `playc` on your PATH; the simulator's systems and strategies. `just setup vscode` (or cursor, …) adds highlighting. Safe to run again
+setup editor="no":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    brew install uv bazelisk node
+    just bid tools
+    dds={{quote(justfile_directory() / ".." / ".." / "dds-bridge" / "dds")}}
+    if [ ! -d "$dds" ]; then git clone https://github.com/dds-bridge/dds "$dds"; fi
+    just sim dds
+    just install all {{editor}}
+    just sim prepare
 
 # Create or update the repo-wide .venv from uv.lock (every package, plus pytest and ruff)
 sync:

@@ -159,7 +159,7 @@ def bid_boards(
             elif caller.kind == "system":
                 bidder = models.library.bidder(caller.name)
                 auction = [parse_call(c) for c in state.calls]
-                add(i, bidder.choose(boards[i].deal[pos], auction))
+                add(i, bidder.choose(auction, boards[i].deal[pos]))
             else:
                 waiting.setdefault(caller, []).append(i)
         for caller, rows in waiting.items():

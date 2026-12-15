@@ -146,11 +146,11 @@ partial def loadCases (dir root : System.FilePath) (chain : List String := []) :
       if inc.system == name || chain.contains inc.system then
         failAt (some inc.loc) s!"{inc.system} includes itself"
       if !(← (other / "conformance").isDir) then
-        failAt (some inc.loc) s!"no system {pyQuote inc.system} with conformance cases"
+        failAt (some inc.loc) s!"no system {quoted inc.system} with conformance cases"
       let included ← loadCases other parent (chain ++ [name])
       for (title, loc) in inc.excepts do
         if !included.any (·.title == title) then
-          failAt (some loc) s!"{inc.system} has no case {pyQuote title}"
+          failAt (some loc) s!"{inc.system} has no case {quoted title}"
       out := out ++ included.filter fun c => !inc.excepts.any (·.1 == c.title)
   return out
 
@@ -348,7 +348,7 @@ def Runner.judge (r : Runner) (auction : List String) (trump : Option String) (p
     | .ok after =>
       let f := (after.state.sideFacts p.state.seat.side).force
       return if forceHolds what f then "" else s!"it leaves the force {f.word}"
-  return s!"unknown expectation {pyQuote what}"
+  return s!"unknown expectation {quoted what}"
 
 /-- The reasons `c` fails, empty if it passes. -/
 def Runner.run (r : Runner) (c : Case) : IO (Array String) := do

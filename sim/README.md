@@ -1,8 +1,8 @@
 # bridgesim — bots bidding and playing against each other
 
 A team is a bidding system and a way of playing. Two teams sit at a table as a
-`Lineup`, North-South and East-West. Each seat bids by its team's system,
-through `bidc`'s bidder, and the result is scored at duplicate. A team plays
+`Lineup`, North-South and East-West. Each seat bids by its team's compiled
+system, and the result is scored at duplicate. A team plays
 one of two ways:
 
 - **by a strategy**, `Team("sayc", "basic")`: each card chosen by a `.play`
@@ -19,7 +19,7 @@ scored from the solver without playing it. A team that only bids
 
 ```sh
 just dds         # build the double-dummy solver and install it
-just prepare     # export every system and build every strategy into out/
+just prepare     # compile every system and strategy into out/
 just test
 ```
 
@@ -31,7 +31,7 @@ name. The build needs [Bazelisk](https://github.com/bazelbuild/bazelisk); its
 first run downloads DDS's pinned compiler toolchain.
 
 From the repo root these are `just sim prepare`, and so on. The simulator reads
-`out/systems/<id>/` (as `bidc export --all` writes it) and
+`out/systems/`, the Python modules `bidc emit --python-out` writes, and
 `out/strategies/<id>/` (as `playc build` writes it), so run `prepare` again
 after changing a system or a strategy.
 
@@ -113,12 +113,11 @@ A `HandResult` holds the board, the deal, the lineup, the `Bidding`, the
 `Play` (none when passed out; no cards when both teams were double dummy) and
 `score`, North-South's duplicate score.
 
-Each call in a `Bidding` carries what the bidder said about it: the rule's
-`why`, what it `promises`, and `found`. `found` is false when the system had no
-rule for the auction, and the seat passed for want of one. A system's export
-holds the auctions it produces by itself, so this happens when the opponents,
-playing another system, make a call it never makes. `Bidding.unfound` counts
-them.
+Each call in a `Bidding` carries what the system said about it: the rule's
+`why`, what it `promises`, and `found`. A system bids on after calls it never
+makes itself, such as the opponents' in another system; `found` is false where
+it makes no call at all and the seat passed for want of one, and
+`Bidding.unfound` counts them.
 
 ### Matches
 
@@ -135,7 +134,7 @@ For each team, a `Report` gives:
 | `won`, `lost`, `tied`, `win_rate` | boards won and lost on IMPs; a tie counts as half a win |
 | `declared`, `made`, `make_rate` | contracts the team declared, and how many made |
 | `contracts` | how often it declared each contract, as `4S` or `3NX` |
-| `calls`, `unfound` | calls the team made, and how many had no rule |
+| `calls`, `unfound` | calls the team made, and how many passed where the system makes no call |
 
 `report.boards` counts the boards, and `report.summary()` is the text the
 command line prints.

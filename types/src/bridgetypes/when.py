@@ -49,6 +49,8 @@ class When(TypedDict, total=False):
     doubletons: Limits
     aces: Limits
     kings: Limits
+    #: The HCP of the queens and jacks.
+    qj: Limits
     #: How many of the ace, king and queen, by suit.
     top: dict[str, Limits]
     #: How many of the ace and king, by suit.

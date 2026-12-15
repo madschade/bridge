@@ -16,9 +16,6 @@ Out: a line for each case that fails, and a count; exit 1 if any fails.
     lake exe bidtest systems    the `systems` suite: whole systems, minutes
     lake exe bidtest --bless S  rewrite suite S's `expected` and `files/` from
                                 what `bidc` does now
-
-The expected outputs were `bidc`'s, the Python compiler's, when the Lean
-compiler took its place, but where `bid/DESIGN.md` records a difference.
 -/
 
 /-- The compiler's folder: the one above `.lake/build/bin/`. -/

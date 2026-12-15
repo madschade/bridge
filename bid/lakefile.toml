@@ -17,6 +17,7 @@ root = "Main"
 name = "bidtest"
 root = "tests.Run"
 
-# The bidder as a shared library for other languages (`BidLib.lean`, `lib/`).
-[[lean_lib]]
-name = "BidLib"
+# Test cases at every position of a system (`tests/Cases.lean`): `just runtimes`.
+[[lean_exe]]
+name = "bidcases"
+root = "tests.Cases"

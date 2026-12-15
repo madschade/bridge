@@ -101,8 +101,10 @@ instance : ToString SourceError where
     let hint := if e.hint.isEmpty then "" else s!"\n  hint: {e.hint}"
     s!"{at_}error: {e.message}{hint}"
 
-/-- A string as Python's `repr` writes it. -/
-def pyQuote (s : String) : String :=
+/-- A name or text in quotes, as a message prints it: in single quotes, or in
+double quotes when it holds a single quote and no double one, with a
+backslash before a backslash or the quote. -/
+def quoted (s : String) : String :=
   let q := if s.contains '\'' && !s.contains '"' then '"' else '\''
   let body := s.toList.flatMap fun c =>
     if c == '\\' then ['\\', '\\'] else if c == q then ['\\', c] else [c]
@@ -128,8 +130,8 @@ def longestMatch (a b : Array Char) (alo ahi blo bhi : Nat) : Nat × Nat × Nat 
 blocks: the longest block, then those to its left and to its right. -/
 def matched (a b : Array Char) (alo ahi blo bhi : Nat) : Nat :=
   let (i, j, k) := longestMatch a b alo ahi blo bhi
-  if hk : k = 0 then 0
-  else if h : alo ≤ i ∧ i + k ≤ ahi ∧ blo ≤ j ∧ j + k ≤ bhi then
+  if _hk : k = 0 then 0
+  else if _h : alo ≤ i ∧ i + k ≤ ahi ∧ blo ≤ j ∧ j + k ≤ bhi then
     k + matched a b alo i blo j + matched a b (i + k) ahi (j + k) bhi
   else k
 termination_by ahi - alo

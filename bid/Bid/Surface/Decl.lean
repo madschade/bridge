@@ -30,17 +30,12 @@ def isProse (word : String) : Bool := (attributeWords.lookup word).getD false
 def forceWords : List String :=
   ["none", "invitational", "invite", "forcing", "game-forcing", "gf", "signoff", "asking"]
 
-def trim (s : String) : String := s.trimAscii.toString
-
-/-- The words of `s`, split on spaces. -/
-def words (s : String) : List String := (s.splitOn " ").filter (· ≠ "")
-
 /-- Where the earliest attribute word starts in `text`, and which, matched as a
 whole word. -/
 def nextKeyword (text : String) : Option (Nat × String) :=
   let padded := " " ++ text ++ " "
   attributeWords.foldl (init := none) fun best (k, _) =>
-    let pieces := padded.splitOn (" " ++ k ++ " ")
+    let pieces := splitOnStr padded (" " ++ k ++ " ")
     match pieces with
     | first :: _ :: _ =>
       let i := first.length
@@ -50,22 +45,28 @@ def nextKeyword (text : String) : Option (Nat × String) :=
     | _ => best
 
 /-- `<constraint> [word value]…` split into the constraint and the attributes. -/
-partial def splitInline (text : String) : String × List (String × String) :=
+def splitInline (text : String) : String × List (String × String) :=
   match nextKeyword text with
   | none => (text, [])
   | some (cut, kw) =>
     let constraint := trim (String.ofList (text.toList.take cut))
     let rec go (kw : String) (buf : String) (acc : List (String × String)) :
         List (String × String) :=
-      if isProse kw then acc ++ [(kw, trim buf)]
+      if isProse kw || buf.isEmpty then acc ++ [(kw, trim buf)]
       else match nextKeyword buf with
         | none => acc ++ [(kw, trim buf)]
         | some (c, nxt) =>
           go nxt (String.ofList (buf.toList.drop (c + nxt.length + 1))) (acc ++ [(kw, trim (String.ofList (buf.toList.take c)))])
+    termination_by buf.length
+    decreasing_by
+      simp only [Bool.or_eq_true, not_or, String.isEmpty_iff] at *
+      have : buf.length ≠ 0 := fun h => by simp_all [String.length_eq_zero_iff]
+      simp only [String.length_ofList, List.length_drop, String.length_toList]
+      omega
     (constraint, go kw (String.ofList (text.toList.drop (cut + kw.length + 1))) [])
 
 /-- `a; b`: several things shown, or denied, on one line. -/
-def phrases (value : String) : List String := ((value.splitOn ";").map trim).filter (· ≠ "")
+def phrases (value : String) : List String := ((splitAt ';' value).map trim).filter (· ≠ "")
 
 def applyAttribute (r : CallRule) (word value : String) (loc : Loc) : Parse CallRule :=
   match word with
@@ -91,7 +92,7 @@ def applyAttribute (r : CallRule) (word value : String) (loc : Loc) : Parse Call
       s!"attributes: {" ".intercalate (attributeWords.map (·.1))}"
 
 def parseCallRule (n : Node) : Parse CallRule := do
-  let (pattern, tail) := match n.text.splitOn " " with
+  let (pattern, tail) := match splitAt ' ' n.text with
     | p :: more => (p, trim (" ".intercalate more))
     | [] => ("", "")
   let ws := words tail
@@ -118,14 +119,14 @@ def parseCallRule (n : Node) : Parse CallRule := do
 /-- `major-raise(M, step)`: the name, and the parameters. -/
 def parseSignature (text : String) (loc : Loc) : Parse (String × List String) := do
   let text := trim text
-  match text.splitOn "(" with
+  match splitAt '(' text with
   | [name] => pure (name, [])
   | name :: tail =>
     let inner := "(".intercalate tail
     if !inner.endsWith ")" then fail loc s!"missing ')' in signature '{text}'"
     else
       let inner := String.ofList (inner.toList.dropLast)
-      pure (trim name, ((inner.splitOn ",").map trim).filter (· ≠ ""))
+      pure (trim name, ((splitAt ',' inner).map trim).filter (· ≠ ""))
   | [] => pure ("", [])
 
 /-- `raise-structure(H, step=2)`: positional arguments first, then named. -/
@@ -134,7 +135,7 @@ def parseInvocation (text : String) (loc : Loc) : Parse Invocation := do
   let mut named : List (String × String) := []
   let mut positional : List String := []
   for g in given do
-    match g.splitOn "=" with
+    match splitAt '=' g with
     | k :: v :: more => named := named ++ [(trim k, trim ("=".intercalate (v :: more)))]
     | _ =>
       if !named.isEmpty then
@@ -171,11 +172,18 @@ def parseBody (nodes : List Node) : Parse Body :=
       pure { b with items := b.items ++ [.rule r] }
 
 /-- A guard as a key: its clauses, each trimmed, joined by `, `. -/
-def guardKey (guard : String) : String := ", ".intercalate ((guard.splitOn ",").map trim)
+def guardKey (guard : String) : String := ", ".intercalate ((splitAt ',' guard).map trim)
 
 /-- Every node beneath, depth first. -/
-partial def flatten (nodes : List Node) : List Node :=
+def flatten (nodes : List Node) : List Node :=
   nodes.flatMap fun n => n :: flatten n.children
+termination_by sizeOf nodes
+decreasing_by
+  have hn := List.sizeOf_lt_of_mem ‹n ∈ nodes›
+  rcases n with ⟨_, _, _, children⟩
+  simp only [Node.mk.sizeOf_spec] at hn ⊢
+  show sizeOf children < sizeOf nodes
+  omega
 
 def isLowerName (s : String) : Bool :=
   match s.toList with
@@ -187,7 +195,7 @@ up to the first run of two or more spaces; the body is the rest of the line,
 or else the lines indented beneath. -/
 def splitHeader (n : Node) : List String × String :=
   let rest := n.rest
-  let (header, body) := match rest.splitOn "  " with
+  let (header, body) := match splitOnStr rest "  " with
     | h :: more => (words h, trim ("  ".intercalate more))
     | [] => ([], "")
   let body := if body.isEmpty then " ".intercalate ((flatten n.children).map (·.text)) else body
@@ -203,14 +211,14 @@ def parseDecl (p : Program) (n : Node) : Parse Program := do
       | "summary" => p := { p with summary := c.rest }
       | "extends" => pure ()
       | "max-depth" =>
-        match c.rest.toNat? with
+        match natOf? c.rest with
         | some d => p := { p with maxDepth := d }
         | none => fail c.loc s!"max-depth is a number of calls, given '{c.rest}'"
       | other => fail c.loc s!"unknown system field '{other}'" "fields: name summary max-depth extends"
     return p
   | "import" => return p
   | "def" =>
-    let (name, body) := match n.rest.splitOn " " with
+    let (name, body) := match splitAt ' ' n.rest with
       | nm :: more => (nm, trim (" ".intercalate more))
       | [] => ("", "")
     let body := if body.isEmpty && !n.children.isEmpty then
@@ -220,10 +228,10 @@ def parseDecl (p : Program) (n : Node) : Parse Program := do
       fail n.loc s!"'{name}' is already defined" s!"to override an imported one, write `replace def {name} ...`"
     return { p with defs := p.defs ++ [(name, body, n.loc)] }
   | "const" =>
-    let (name, value) := match n.rest.splitOn " " with
+    let (name, value) := match splitAt ' ' n.rest with
       | nm :: more => (nm, trim (" ".intercalate more))
       | [] => ("", "")
-    match value.toNat? with
+    match natOf? value with
     | some v =>
       if !n.children.isEmpty || !isLowerName name then
         fail n.loc "const needs a lower-case name and a whole number"

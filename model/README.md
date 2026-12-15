@@ -1,7 +1,9 @@
-# model — bidding models on the deal corpus
+# model — neural networks that learn to bid
 
-Bidding models trained by playing deals from [`data/deals.db`](../data), the
-deals with their double-dummy tricks, and measured against par.
+Bidding policies, small neural networks, trained by bidding deals from
+[`data/deals.db`](../data) and scoring the contracts they reach from the deals'
+double-dummy tricks, then measured against par. Their partners and opponents
+can be other networks, compiled `bidc` systems, or players who always pass.
 
 ## Words
 
@@ -22,7 +24,7 @@ A **seat** is whatever calls for one of North, East, South and West:
 |---|---|
 | `learner:a` | model `a`, being trained; seats with the same name share one model |
 | `frozen:<run>/<learner>/<copy>` | saved weights, not trained: `frozen:selfplay/a/latest`, `frozen:selfplay/a/round-0500` |
-| `system:sayc` | a `bidc` system: `sayc`, `two-over-one`, or any other in `bid/` |
+| `system:sayc` | a compiled `bidc` system: `sayc`, `two-over-one`, or any other in `bid/systems/` (`just sim prepare`) |
 | `pass` | always passes |
 
 A **table** names all four seats. A model sees its own hand, the
@@ -39,14 +41,10 @@ just train configs/mixed.toml        # a against itself, SAYC, 2/1 and its own e
 just resume configs/selfplay.toml    # carry on from the latest weights
 ```
 
-The three configs are stages, each starting from the last one's weights.
-Trained from nothing against itself, a model finds that random auctions climb
-into contracts that go down heavily, learns to pass, and once nobody bids
-nothing teaches it otherwise. Against passers it learns first to reach good
-contracts. Its reward there is `best`: IMPs against the most its side can
+The three configs are stages, each starting from the last one's weights:
+first against passers, rewarded by `best` (IMPs against the most its side can
 score in a contract of its own, so passing out costs it whenever it could have
-made something. Against par, a side facing passers is credited with whatever
-the passers could have made, and passing out earns it IMPs on half the deals.
+made something), then against itself, then a mix.
 
 A run is set by a TOML config: the deals it trains on, the training settings,
 and its tables, each with a weight for how often it is played. The config's

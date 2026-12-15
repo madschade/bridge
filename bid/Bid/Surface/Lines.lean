@@ -1,3 +1,5 @@
+import Bid.Surface.Text
+
 /-!
 Reading `.bid` text into lines: comments stripped, blank lines dropped, and
 each line placed under the line above it that is indented less. A line deeper
@@ -36,14 +38,13 @@ def indent : Node → Nat | mk _ _ i _ => i
 def children : Node → List Node | mk _ _ _ c => c
 
 /-- The first word. -/
-def head (n : Node) : String := ((n.text.splitOn " ").filter (· ≠ "")).headD ""
+def head (n : Node) : String := (words n.text).headD ""
 
 /-- Everything after the first word. -/
 def rest (n : Node) : String :=
-  let t := n.text.trimAscii.toString
-  match t.splitOn " " with
+  match splitAt ' ' (trim n.text) with
   | [] | [_] => ""
-  | _ :: more => (" ".intercalate more).trimAscii.toString
+  | _ :: more => trim (" ".intercalate more)
 
 end Node
 
@@ -57,21 +58,21 @@ def stripComment (line : String) : String :=
       if done then (acc, quoted, done)
       else if ch == '#' && !quoted then (acc, quoted, true)
       else (ch :: acc, if ch == '"' then !quoted else quoted, done)
-  (String.ofList kept.1.reverse).trimAsciiEnd.toString
+  trimEnd (String.ofList kept.1.reverse)
 
 /-- A line being read: its text, place and indent, and its children so far,
 latest first. -/
-private structure Open where
+structure Open where
   text : String
   loc : Loc
   indent : Nat
   children : List Node
 
-private def Open.close (o : Open) : Node := .mk o.text o.loc o.indent o.children.reverse
+def Open.close (o : Open) : Node := .mk o.text o.loc o.indent o.children.reverse
 
 /-- Close the open lines from the innermost, down to (not including) the first
 indented less than `indent`, hanging each under the one outside it. -/
-private def closeTo (indent : Nat) : List Open → List Node → List Open × List Node
+def closeTo (indent : Nat) : List Open → List Node → List Open × List Node
   | [], roots => ([], roots)
   | o :: rest, roots =>
     if o.indent ≥ indent then
@@ -83,29 +84,37 @@ termination_by stack => stack.length
 
 /-- Is a line that begins with `head` one whose deeper lines continue it? -/
 def takesProse (text : String) : Bool :=
-  proseWords.contains (((text.splitOn " ").filter (· ≠ "")).headD "")
+  proseWords.contains ((words text).headD "")
 
-def readNodes (text : String) (file : String) : List Node := Id.run do
-  -- The open lines, innermost first, and the closed top-level nodes, latest first.
-  let mut stack : List Open := []
-  let mut roots : List Node := []
-  let mut n := 0
-  for raw in text.splitOn "\n" do
-    n := n + 1
-    let stripped := stripComment raw
-    if stripped.trimAscii.isEmpty then continue
+/-- What reading has made so far: the open lines, innermost first; the closed
+top-level nodes, latest first; and the lines read. -/
+structure ReadState where
+  stack : List Open
+  roots : List Node
+  line : Nat
+
+/-- Read one raw line of `file`: skip it if blank once its comment is gone;
+add it to the open line above if that takes prose and this is deeper; else
+close the open lines as deep as it or deeper and open it. -/
+def readLine (file : String) (st : ReadState) (raw : String) : ReadState :=
+  let n := st.line + 1
+  let stripped := stripComment raw
+  if (trim stripped).isEmpty then { st with line := n }
+  else
     let indent := (stripped.toList.takeWhile (· == ' ')).length
-    let content := stripped.trimAscii.toString
-    match stack with
+    let content := trim stripped
+    let place : ReadState :=
+      let (s, r) := closeTo indent st.stack st.roots
+      ⟨⟨content, ⟨file, n⟩, indent, []⟩ :: s, r, n⟩
+    match st.stack with
     | top :: rest =>
       if indent > top.indent && takesProse top.text then
-        stack := { top with text := top.text ++ " " ++ content } :: rest
-        continue
-    | [] => pure ()
-    let (s, r) := closeTo indent stack roots
-    stack := ⟨content, ⟨file, n⟩, indent, []⟩ :: s
-    roots := r
-  let (_, r) := closeTo 0 stack roots
-  return r.reverse
+        ⟨{ top with text := top.text ++ " " ++ content } :: rest, st.roots, n⟩
+      else place
+    | [] => place
+
+def readNodes (text : String) (file : String) : List Node :=
+  let st := (splitAt '\n' text).foldl (readLine file) ⟨[], [], 0⟩
+  (closeTo 0 st.stack st.roots).2.reverse
 
 end Bid.Surface

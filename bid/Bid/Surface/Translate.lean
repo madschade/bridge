@@ -32,7 +32,7 @@ def letterOf (t : Strain) : String :=
 /-- A guard with its constant parts worked out: a comparison of two values
 known already, and `and`, `or`, `not` of known parts. None when the guard
 can never hold. -/
-partial def simplify : Guard → Option Guard
+def simplify : Guard → Option Guard
   | .yes => some .yes
   | .not .yes => none
   | .not g => match simplify g with
@@ -75,43 +75,75 @@ def bindArgs (rs : RuleSet) (inv : Invocation) : Parse (List (String × String))
   let loc := rs.loc
   let kind := match rs.kind with | .ladder => "ladder" | _ => "block"
   if inv.positional.length > rs.params.length then
-    fail loc s!"{pyQuote inv.name} takes {rs.params.length} argument(s), given {inv.positional.length} positionally"
+    fail loc s!"{quoted inv.name} takes {rs.params.length} argument(s), given {inv.positional.length} positionally"
   let mut out := rs.params.zip inv.positional
   for (k, v) in inv.named do
-    if out.any (·.1 == k) then fail loc s!"{pyQuote inv.name} got {pyQuote k} twice"
+    if out.any (·.1 == k) then fail loc s!"{quoted inv.name} got {quoted k} twice"
     out := out ++ [(k, v)]
   let missing := rs.params.filter fun x => !out.any (·.1 == x)
-  if !missing.isEmpty then fail loc s!"{kind} {pyQuote rs.name} needs argument(s) {", ".intercalate missing}"
+  if !missing.isEmpty then fail loc s!"{kind} {quoted rs.name} needs argument(s) {", ".intercalate missing}"
   let extra := out.filter fun (k, _) => !rs.params.contains k
-  if !extra.isEmpty then fail loc s!"{kind} {pyQuote rs.name} has no parameter(s) {", ".intercalate (extra.map (·.1))}"
+  if !extra.isEmpty then fail loc s!"{kind} {quoted rs.name} has no parameter(s) {", ".intercalate (extra.map (·.1))}"
   return out
 
+/-- A key `lookup` finds is among the keys. -/
+theorem mem_keys_of_lookup {β : Type} {l : List (String × β)} {a : String} {b : β}
+    (h : l.lookup a = some b) : a ∈ l.map (·.1) := by
+  induction l with
+  | nil => simp [List.lookup] at h
+  | cons x xs ih =>
+    rcases x with ⟨k, v⟩
+    simp only [List.lookup] at h
+    split at h
+    · simp_all
+    · exact List.mem_cons_of_mem _ (ih h)
+
+/-- Seeing one more of `keys` leaves fewer unseen. -/
+theorem fewer_unseen (keys seen : List String) (name : String) (hk : name ∈ keys)
+    (hs : seen.contains name = false) :
+    (keys.filter fun k => !(seen ++ [name]).contains k).length <
+      (keys.filter fun k => !seen.contains k).length := by
+  have : (keys.filter fun k => !(seen ++ [name]).contains k) =
+      (keys.filter fun k => !seen.contains k).filter (fun k => !(seen ++ [name]).contains k) := by
+    rw [List.filter_filter]
+    congr 1
+    funext k
+    simp only [List.contains_append]
+    cases seen.contains k <;> simp
+  rw [this, List.length_filter_lt_length_iff_exists]
+  have hn : name ∉ seen := by simpa using hs
+  exact ⟨name, by simp [List.mem_filter, hk, hn], by simp⟩
+
 /-- The rules of `rs`, each `use` replaced by the used set's rules, which take
-its `domain` and `trump`. -/
-partial def splice (p : Program) (rs : RuleSet) (seen : List String := []) : Tr (List Placed') := do
+its `domain` and `trump`. A block already being spliced (`seen`) is a cycle,
+reported; so each `use` followed sees one more block, and the blocks not yet
+seen measure the work left. -/
+def splice (p : Program) (rs : RuleSet) (seen : List String := []) : Tr (List Placed') := do
   let mut out := []
   for item in rs.items do
     match item with
     | .rule r => out := out ++ [contextualise ⟨r, ""⟩ rs.trump ""]
     | .use inv loc =>
-      if seen.contains inv.name then
+      if hs : seen.contains inv.name then
         report ⟨some loc, s!"`use` cycle: {" -> ".intercalate (seen ++ [inv.name])}", ""⟩
-        continue
-      match p.blocks.lookup inv.name with
-      | none =>
-        let hint := match closeMatch inv.name (p.blocks.map (·.1)) with
-          | some near => s!"did you mean {pyQuote near}?"
-          | none => "declare it with `block` or `ladder`"
-        report ⟨some loc, s!"no block or ladder named {pyQuote inv.name}", hint⟩
-      | some sub =>
-        match bindArgs sub inv with
-        | .error e => report e
-        | .ok args =>
-          let sub := { sub.fill args (guard := false) with params := [] }
-          let trump := if sub.trump.isEmpty then rs.trump else sub.trump
-          for child in ← splice p sub (seen ++ [inv.name]) do
-            out := out ++ [contextualise child trump sub.domain]
+      else
+        match hb : p.blocks.lookup inv.name with
+        | none =>
+          let hint := match closeMatch inv.name (p.blocks.map (·.1)) with
+            | some near => s!"did you mean {quoted near}?"
+            | none => "declare it with `block` or `ladder`"
+          report ⟨some loc, s!"no block or ladder named {quoted inv.name}", hint⟩
+        | some sub =>
+          match bindArgs sub inv with
+          | .error e => report e
+          | .ok args =>
+            let sub := { sub.fill args (guard := false) with params := [] }
+            let trump := if sub.trump.isEmpty then rs.trump else sub.trump
+            for child in ← splice p sub (seen ++ [inv.name]) do
+              out := out ++ [contextualise child trump sub.domain]
   return out
+termination_by ((p.blocks.map (·.1)).filter fun k => !seen.contains k).length
+decreasing_by exact fewer_unseen _ _ _ (mem_keys_of_lookup hb) (by simpa using hs)
 
 def forceOf : Option String → Force
   | some "invitational" | some "invite" => .invitational
@@ -132,7 +164,7 @@ structure TEnv where
 def rule (env : TEnv) (placed : Placed') : Parse Rule := do
   let r := placed.rule
   let call ← parseCallPattern r.pattern r.loc
-  let priority := if r.priority.isEmpty then 0 else r.priority.toInt?.getD 0
+  let priority := if r.priority.isEmpty then 0 else (intOf? r.priority).getD 0
   let guard ← if r.guard.isEmpty then pure Guard.yes else do
     let g ← parseClauses env.guards r.guard r.loc (rule := true)
     pure (simplify (g.instantiate [] []).1 |>.getD (.not .yes))
@@ -170,7 +202,7 @@ def rules (p : Program) (env : TEnv) (rs : RuleSet) : Tr (List Rule) := do
   for placed in ← splice p rs do
     let r := placed.rule
     -- A priority that is not a number is reported, and the rule kept at 0.
-    if !r.priority.isEmpty && r.priority.toInt?.isNone then
+    if !r.priority.isEmpty && (intOf? r.priority).isNone then
       report ⟨some r.loc, s!"priority '{r.priority}' is not a number", "priority takes an integer, or a {param} bound to one"⟩
     match rule env placed with
     | .ok r => out := out ++ [r]
@@ -206,7 +238,7 @@ def situations (p : Program) (env : TEnv) (rs : RuleSet) : Tr (List Situation) :
 def tagsRead (p : Program) : List String :=
   let sets := p.blocks.map (·.2) ++ p.situations ++ p.root.toList
   let tagsIn (s : String) : List String :=
-    ((s.replace "," " ").splitOn " ").filterMap fun w =>
+    (splitAt ' ' (replaceStr s "," " ")).filterMap fun w =>
       if w.length > 1 && w.startsWith "@" then some (String.ofList (w.toList.drop 1)) else none
   sets.foldl (init := []) fun acc rs =>
     let own := if rs.kind == .on then tagsIn rs.guard else []
@@ -220,7 +252,7 @@ with the tag most like it that a rule does carry, if one is close. -/
 def unknownTags (p : Program) : List SourceError := Id.run do
   let sets := p.blocks.map (·.2) ++ p.situations ++ p.root.toList
   let tagsIn (s : String) : List String :=
-    ((s.replace "," " ").splitOn " ").filterMap fun w =>
+    (splitAt ' ' (replaceStr s "," " ")).filterMap fun w =>
       if w.length > 1 && w.startsWith "@" then some (String.ofList (w.toList.drop 1)) else none
   let mut declared : List String := []
   let mut named : List (String × Loc) := []

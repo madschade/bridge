@@ -1,5 +1,5 @@
 """The TypeScript bidding runtime against this reader, on the conformance cases
-`bidreader.runtime` writes, with every `when` the `mini` system exports."""
+`bidreader.runtime` writes, with every `when` in the `mini` system's tree."""
 
 from __future__ import annotations
 
@@ -14,15 +14,14 @@ from bidreader import runtime
 from bridgetypes.contract import Contract, result
 from bridgetypes.when import When
 
-from .conftest import MINI, export
+from .conftest import build
 
 
 @pytest.fixture(scope="module")
 def mini_whens(tmp_path_factory) -> list[When]:
-    """Every `when` the `mini` system exports, but the catch-alls' `{}`."""
+    """Every `when` in the `mini` system's tree, but the catch-alls' `{}`."""
     out = tmp_path_factory.mktemp("mini")
-    export(MINI.parent, out, "--system", "mini", errors_expected=True)
-    graph = json.loads((out / "graph.json").read_text())
+    graph = json.loads((build(out, "--no-flat") / "graph.json").read_text())
     return [w for n in graph["nodes"].values() if (w := n.get("when"))]
 
 

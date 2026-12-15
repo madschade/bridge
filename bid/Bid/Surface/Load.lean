@@ -22,9 +22,9 @@ def subst (text : String) (bindings : List (String × String)) : String :=
       | _ => none
     let out := match named with
       | some (word, sym) =>
-        ((out.replace ("{" ++ k ++ ":name}") word).replace ("{" ++ k ++ ":sym}") sym)
+        replaceStr (replaceStr out ("{" ++ k ++ ":name}") word) ("{" ++ k ++ ":sym}") sym
       | none => out
-    out.replace ("{" ++ k ++ "}") v
+    replaceStr out ("{" ++ k ++ "}") v
 
 namespace CallRule
 
@@ -62,9 +62,7 @@ def RuleSet.fill (rs : RuleSet) (b : List (String × String)) (guard : Bool := t
     guard := if guard then subst rs.guard b else rs.guard }
 
 /-- Every `{name}` a `const` names, filled in. Done once the whole system is
-read, so a `replace const` changes every rule that uses it.
-TODO: report a const that is also a set's parameter or captured variable, and a
-placeholder in a situation that names neither. -/
+read, so a `replace const` changes every rule that uses it. -/
 def Program.fillConsts (p : Program) : Program :=
   let values := p.consts.map fun (name, v, _) => (name, toString v)
   { p with
@@ -73,13 +71,21 @@ def Program.fillConsts (p : Program) : Program :=
     root := p.root.map (·.fill values)
     defs := p.defs.map fun (n, body, loc) => (n, subst body values, loc) }
 
-/-- The `.bid` files under `dir`, in path order. -/
-partial def bidFiles (dir : System.FilePath) : IO (List System.FilePath) := do
+/-- How deep directories, imports and `extends` may nest: deeper is taken to
+be a loop (a link to a directory above, say). -/
+def maxNesting : Nat := 64
+
+/-- The `.bid` files under `dir`, in path order, at most `depth` directories
+down. -/
+def bidFiles (dir : System.FilePath) (depth : Nat := maxNesting) : IO (List System.FilePath) := do
   let entries ← dir.readDir
   let sorted := entries.toList.map (·.path) |>.toArray.qsort (·.toString < ·.toString) |>.toList
   let mut out := []
   for path in sorted do
-    if ← path.isDir then out := out ++ (← bidFiles path)
+    if ← path.isDir then
+      match depth with
+      | 0 => throw (IO.userError s!"directories nest more than {maxNesting} deep under {path}")
+      | d + 1 => out := out ++ (← bidFiles path d)
     else if path.extension == some "bid" then out := out ++ [path]
   return out
 
@@ -95,15 +101,16 @@ def liftParse {α : Type} : Parse α → IO α
   | .ok a => pure a
   | .error e => throw (IO.userError (toString e))
 
-/-- The nearest `conventions/` directory above a system's. -/
-partial def conventionsDir (dir : System.FilePath) : IO (Option System.FilePath) := do
-  match dir.parent with
-  | none => return none
-  | some parent =>
+/-- The nearest `conventions/` directory above a system's, at most `depth`
+directories up. -/
+def conventionsDir (dir : System.FilePath) (depth : Nat := maxNesting) : IO (Option System.FilePath) := do
+  match dir.parent, depth with
+  | none, _ | _, 0 => return none
+  | some parent, d + 1 =>
     let c := parent / "conventions"
     if ← c.isDir then return some c
     else if parent == dir then return none
-    else conventionsDir parent
+    else conventionsDir parent d
 
 /-- A problem with what a system's files say, as an error to stop on. -/
 def failAt {α : Type} (loc : Option Loc) (message : String) (hint : String := "") : IO α :=
@@ -124,14 +131,17 @@ def cycleText (chain : List String) (name : String) : String :=
 /-- Every module the forests import, directly or through another, each read
 once, depth first, less those in `already`, which the system it extends read:
 `import stayman` reads `conventions/stayman.bid`. Each module's name, path and
-contents. -/
-partial def readImports (forests : List (List Node)) (root : Option System.FilePath) (already : List String) :
+contents. Imports nest at most `maxNesting` deep. -/
+def readImports (forests : List (List Node)) (root : Option System.FilePath) (already : List String) :
     IO (List (String × System.FilePath × List Node)) := do
   let found ← IO.mkRef ([] : List (String × System.FilePath × List Node))
-  let rec visit (forest : List Node) (chain : List String) : IO Unit := do
+  let rec visit (forest : List Node) (chain : List String) : IO Unit :=
+    if _h : chain.length ≥ maxNesting then
+      failAt none s!"imports nest more than {maxNesting} deep: {" -> ".intercalate chain}"
+    else do
     for n in forest do
       if n.head != "import" then continue
-      for name in (n.rest.splitOn ",").map trim do
+      for name in (splitAt ',' n.rest).map trim do
         if name.isEmpty then failAt n.loc "`import` needs a module name" "e.g. import stayman"
         if chain.contains name then failAt n.loc s!"import cycle: {cycleText chain name}"
         if (← found.get).any (·.1 == name) || already.contains name then continue
@@ -146,21 +156,27 @@ partial def readImports (forests : List (List Node)) (root : Option System.FileP
                 fun e => (e.path.fileStem.getD e.fileName)
               pure (names.toArray.qsort (· < ·)).toList
             | none => pure []
-          failAt n.loc s!"no module named {pyQuote name}"
+          failAt n.loc s!"no module named {quoted name}"
             s!"modules are conventions/<name>.bid; have: {if have_.isEmpty then "none" else ", ".intercalate have_}"
         let module ← readForest path ((root.getD ".").parent.getD ".")
         if let some decl := module.find? (·.head == "system") then
           failAt decl.loc "a module cannot declare a system" "the importing system's own files carry `system`"
         found.modify (· ++ [(name, path, module)])
         visit module (chain ++ [name])
+  termination_by maxNesting - chain.length
+  decreasing_by simp only [List.length_append, List.length_singleton]; omega
   for forest in forests do visit forest []
   found.get
 
 /-- One system on top of the one it extends, or on `bottom` (the prelude): its
 program, the modules read, and every file read. Locations are relative to
-`nameRoot`; `chain` is the systems extending this one, outermost first. -/
-partial def readLayer (dir nameRoot : System.FilePath) (chain : List String) (bottom : Program) :
-    IO (Program × List String × List System.FilePath) := do
+`nameRoot`; `chain` is the systems extending this one, outermost first.
+Systems extend at most `maxNesting` deep. -/
+def readLayer (dir nameRoot : System.FilePath) (chain : List String) (bottom : Program) :
+    IO (Program × List String × List System.FilePath) :=
+  if _h : chain.length ≥ maxNesting then
+    failAt none s!"systems extend more than {maxNesting} deep: {" -> ".intercalate chain}"
+  else do
   let files ← bidFiles dir
   if files.isEmpty then failAt none s!"no .bid files under {dir}"
   let forests ← files.mapM (readForest · nameRoot)
@@ -172,7 +188,7 @@ partial def readLayer (dir nameRoot : System.FilePath) (chain : List String) (bo
     | [] => pure (bottom, ([] : List String), ([] : List System.FilePath))
     | e :: more => do
       if let some again := more.head? then
-        failAt again.loc s!"the system already extends {pyQuote e.rest}"
+        failAt again.loc s!"the system already extends {quoted e.rest}"
       let parent := e.rest
       if parent.isEmpty || parent.contains ' ' then
         failAt e.loc "`extends` takes one system id" "e.g. extends sayc-booklet"
@@ -180,14 +196,16 @@ partial def readLayer (dir nameRoot : System.FilePath) (chain : List String) (bo
       let siblings := dir.parent.getD "."
       let have_ ← systemsIn siblings
       if !have_.contains parent then
-        failAt e.loc s!"no system named {pyQuote parent}"
+        failAt e.loc s!"no system named {quoted parent}"
           s!"systems are directories beside this one; have: {if have_.isEmpty then "none" else ", ".intercalate have_}"
       readLayer (siblings / parent) siblings chain bottom
   let found ← readImports forests (← conventionsDir dir) modules
   let p ← liftParse (parseProgram (forests ++ found.map (·.2.2)) base)
   if p.systemId != id then
-    failAt none s!"{dir}/ declares `system {p.systemId}` but sits in a directory named {pyQuote id}"
+    failAt none s!"{dir}/ declares `system {p.systemId}` but sits in a directory named {quoted id}"
   return (p, modules ++ found.map (·.1), read ++ files ++ found.map (·.2.1))
+termination_by maxNesting - chain.length
+decreasing_by simp only [List.length_append, List.length_singleton]; omega
 
 /-- The standard library: the conditions and call classes every system reads
 first, from the compiler's `prelude/` (`Bid.Surface.preludeDir`). -/

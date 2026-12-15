@@ -1,2 +1,2 @@
 ruleDirs:
-  - ../dotfiles/ast-grep/rules
+  - .lint/ast-grep/rules

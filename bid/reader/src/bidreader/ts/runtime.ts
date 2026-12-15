@@ -1,5 +1,5 @@
 // The TypeScript runtime for bidding: the rules of bridge a website needs to
-// bid by an exported system, the twin of the Python reader and held to it by
+// bid by a compiled system, the twin of the Python reader and held to it by
 // the conformance cases `python -m bidreader.runtime` writes:
 //
 //   bidreader/when.py              a hand's facts and valuations (length,
@@ -291,6 +291,11 @@ export function ruleOf20(hand: Hand): number {
   return hand.hcp + a + b
 }
 
+/** The HCP of the queens and jacks. */
+export function queensJacks(hand: Hand): number {
+  return hand.hcp - HCP.A * hand.aces - HCP.K * hand.kings
+}
+
 /** Aces and kings outside `trump`. */
 export function sideAk(hand: Hand, trump: Suit): number {
   return SUITS.reduce((n, s) => n + (s === trump ? 0 : hand.ak[s]), 0)
@@ -303,7 +308,7 @@ export type Limits = { min?: number; max?: number }
 export type TrumpLimits = Limits & { trump: Suit }
 
 /**
- * The hands a call needs, as bidc exports it (bridgetypes/when.py). Every key
+ * The hands a call needs, as bidc writes it (bridgetypes/when.py). Every key
  * present must hold: the top-level bounds, one case of `anyOf`, and each group
  * of `allOf`. `notes` are never evaluated; `{}` holds for every hand.
  */
@@ -323,6 +328,8 @@ export type When = {
   doubletons?: Limits
   aces?: Limits
   kings?: Limits
+  /** The HCP of the queens and jacks. */
+  qj?: Limits
   /** How many of the ace, king and queen, by suit. */
   top?: Partial<Record<Suit, Limits>>
   /** How many of the ace and king, by suit. */
@@ -356,6 +363,7 @@ export function matches(hand: Hand, when: When): boolean {
     within(doubletons(hand), when.doubletons) &&
     within(hand.aces, when.aces) &&
     within(hand.kings, when.kings) &&
+    within(queensJacks(hand), when.qj) &&
     withinBySuit(hand.top, when.top) &&
     withinBySuit(hand.ak, when.ak) &&
     (!when.sideAk || within(sideAk(hand, when.sideAk.trump), when.sideAk)) &&

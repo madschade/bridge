@@ -1,0 +1,28 @@
+line-length = 100
+
+[lint]
+select = [
+  "E",   # pycodestyle errors
+  "W",   # pycodestyle warnings
+  "F",   # pyflakes
+  "I",   # isort
+  "UP",  # pyupgrade
+  "B",   # flake8-bugbear
+  "RUF", # ruff-specific
+  "PLC0415", # imports only at the top of a file
+  "TID251", # banned APIs, listed below
+  "TID252", # relative imports only of siblings: `..` is written absolute
+]
+ignore = [
+  "E501", # line too long (handled by formatter)
+]
+
+[lint.flake8-tidy-imports]
+ban-relative-imports = "parents"
+
+[lint.flake8-tidy-imports.banned-api]
+"typing.TYPE_CHECKING".msg = "no TYPE_CHECKING; import at the top of the file"
+
+[format]
+quote-style = "double"
+indent-style = "space"

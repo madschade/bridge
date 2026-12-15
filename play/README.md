@@ -342,6 +342,20 @@ not the opening lead: 18 possible combinations. Each is checked.
   imagines.
 - **closed** — every strategy a look-ahead names exists and compiles.
 
+## What it does not do yet
+
+- **Bidding in imagined deals.** `imagining` deals the unseen cards knowing
+  only the play; the auction does not narrow the hidden hands.
+- **Signals in imagined deals.** What partner's signals show about where the
+  honours lie is ignored there too.
+- **Declarer facts.** Rules can say little about declarer play: entries, the
+  opponents' trumps still out, the losers in a suit.
+- **Conventions.** Fourth-best leads, and attitude signals, standard or
+  upside-down: no count or suit-preference signals. A strategy's conventions
+  are fixed when it is compiled, not chosen at the seat.
+- **Scoring.** `playc play` reports tricks, not the score.
+- **Speed.** `double-dummy` takes about two seconds a deal.
+
 ## Output
 
 `playc build` writes `out/<id>/`:

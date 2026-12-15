@@ -1,6 +1,6 @@
 # --- install -----------------------------------------------------------------
 
-# Install the CLIs bid needs beyond dotfiles' (Brewfile): elan, which installs Lean
+# Install elan, which installs Lean (Brewfile)
 tools:
     brew bundle --file {{quote(source_directory() / "Brewfile")}}
 
@@ -9,8 +9,6 @@ install editor="vscode":
     #!/usr/bin/env bash
     set -euo pipefail
     lake build bidc
-    # The Python `bidc` was a uv tool; the link takes its place.
-    if uv tool list 2>/dev/null | grep -q '^bidc '; then uv tool uninstall bidc; fi
     mkdir -p "$HOME/.local/bin"
     ln -sfn {{quote(source_directory() / ".lake/build/bin/bidc")}} "$HOME/.local/bin/bidc"
     echo "installed: $HOME/.local/bin/bidc -> $(readlink "$HOME/.local/bin/bidc")"
@@ -73,6 +71,33 @@ test:
 test-systems:
     lake build bidc bidtest
     .lake/build/bin/bidtest systems
+
+# Check the Python and TypeScript bidders against bidc bid at every position of a system (tests/Cases.lean); slow on sayc and two-over-one
+runtimes system:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    lake build bidc bidcases
+    bidc={{quote(source_directory() / ".lake/build/bin/bidc")}}
+    dir=$(mktemp -d)
+    "$bidc" --no-colour emit --system {{system}} --python-out "$dir/py" --ts-out "$dir/ts"
+    .lake/build/bin/bidcases systems/{{system}} "$dir/cases.tsv"
+    cut -f1,2 "$dir/cases.tsv" > "$dir/in.tsv"
+    cut -f3 "$dir/cases.tsv" > "$dir/want"
+    (cd reader && uv run python -m bidreader.bid "$dir/py" {{system}} < "$dir/in.tsv") | cut -d' ' -f1 > "$dir/python"
+    node reader/src/bidreader/ts/bid.ts "$dir/ts" {{system}} < "$dir/in.tsv" | cut -d' ' -f1 > "$dir/typescript"
+    failed=0
+    for runtime in python typescript; do
+      bad=$(paste "$dir/cases.tsv" "$dir/$runtime" | awk -F'\t' '$3 != $4')
+      if [ -n "$bad" ]; then
+        echo "$runtime: $(echo "$bad" | wc -l | tr -d ' ') of $(wc -l < "$dir/want" | tr -d ' ') differ from bidc bid (auction, hand, bidc, $runtime):"
+        echo "$bad" | head -20 || true
+        failed=1
+      else
+        echo "$runtime: all $(wc -l < "$dir/want" | tr -d ' ') agree with bidc bid"
+      fi
+    done
+    rm -rf "$dir"
+    exit $failed
 
 # Check every system against its specification (systems/<id>/conformance/*.conf), with the Lean compiler
 conform:

@@ -7,13 +7,13 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import NotRequired, TypedDict
 
-from bidreader.db import Bidder
+from bidreader.bidder import System, SystemEntry, load_emitted
 from bridgetypes.seats import Seat, Side
 from playc.runtime.bot import Bot
 
 ROOT = Path(__file__).resolve().parents[3]
-#: `systems/<id>/` as `bidc export --all` writes them, and `strategies/<id>/`
-#: as `playc build` writes them.
+#: `systems/`, the modules `bidc emit --python-out` writes, and
+#: `strategies/<id>/` as `playc build` writes them.
 DEFAULT_OUT = ROOT / "out"
 
 
@@ -81,12 +81,18 @@ class Library:
 
     def __init__(self, root: Path | str = DEFAULT_OUT) -> None:
         self.root = Path(root)
-        self._bidders: dict[str, Bidder] = {}
+        self._systems: dict[str, SystemEntry] | None = None
+        self._bidders: dict[str, System] = {}
         self._bots: dict[str, Bot] = {}
 
-    def bidder(self, system: str) -> Bidder:
+    def bidder(self, system: str) -> System:
         if system not in self._bidders:
-            self._bidders[system] = Bidder(self.root / "systems" / system)
+            if self._systems is None:
+                self._systems = load_emitted(self.root / "systems")
+            if system not in self._systems:
+                known = ", ".join(self._systems)
+                raise KeyError(f"no system {system!r} in {self.root / 'systems'}; it has {known}")
+            self._bidders[system] = self._systems[system].load()
         return self._bidders[system]
 
     def bot(self, strategy: str) -> Bot:
@@ -96,11 +102,6 @@ class Library:
                 raise FileNotFoundError(f"no {path}; run `just sim prepare`")
             self._bots[strategy] = Bot(json.loads(path.read_text()))
         return self._bots[strategy]
-
-    def close(self) -> None:
-        for b in self._bidders.values():
-            b.close()
-        self._bidders.clear()
 
 
 _default: Library | None = None

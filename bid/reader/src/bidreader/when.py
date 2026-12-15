@@ -1,7 +1,7 @@
 """Does a hand meet a `when`: the facts and valuations a `when` reads from
 thirteen cards, and the check itself.
 
-In: a `Facts` (`Facts.of` thirteen cards) and a `When` as an export writes it
+In: a `Facts` (`Facts.of` thirteen cards) and a `When` as `bidc` writes it
 (`bridgetypes.when`), checked by `read`. Out: whether the hand meets it
 (`matches`).
 
@@ -100,6 +100,11 @@ class Facts:
         a, b, *_ = sorted(self.length, reverse=True)
         return self.hcp + a + b
 
+    @property
+    def queens_jacks(self) -> int:
+        """The HCP of the queens and jacks."""
+        return self.hcp - Rank.ACE.hcp * self.aces - Rank.KING.hcp * self.kings
+
     def side_ak(self, trump: Suit) -> int:
         """Aces and kings outside `trump`."""
         return sum(n for s, n in self.ak.items() if s is not trump)
@@ -148,6 +153,7 @@ def matches(f: Facts, when: When) -> bool:
         and _within(f.doubletons, when.get("doubletons"))
         and _within(f.aces, when.get("aces"))
         and _within(f.kings, when.get("kings"))
+        and _within(f.queens_jacks, when.get("qj"))
         and _within_by_suit(f.top, when.get("top"))
         and _within_by_suit(f.ak, when.get("ak"))
         and (side is None or _within(f.side_ak(_trump(side)), side))

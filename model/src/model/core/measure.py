@@ -163,7 +163,7 @@ class Summary:
             f"North-South against par: {ns:+.2f} IMPs a board; East-West {-ns:+.2f}",
         ]
         if self.unfound:
-            lines.append(f"{self.unfound} calls had no rule and passed")
+            lines.append(f"{self.unfound} calls passed where the system makes none")
         lines += ["", "IMPs from par   boards"]
         for lo, hi in BANDS:
             label = str(lo) if lo == hi else f"{lo}-{hi}"

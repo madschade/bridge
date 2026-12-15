@@ -1,0 +1,7 @@
+id: no-dunder-all
+language: python
+severity: error
+message: __all__ is not allowed; import names from the module that defines them
+rule:
+  kind: identifier
+  regex: ^__all__$

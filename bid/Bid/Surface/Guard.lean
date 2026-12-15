@@ -1,5 +1,5 @@
 import Bid.Surface.Constraint
-import Bid.Core.Guard
+import Bid.Spec.Language.Guard
 
 /-!
 Reading guards: an `on` set's situation and a rule's `if`, written as clauses
@@ -73,7 +73,7 @@ def guardTokens (text : String) (loc : Loc) : Parse (List GTok) := do
       else if c.isDigit then
         let w := c :: rest.takeWhile isGuardWordChar
         let s := String.ofList w
-        match s.toNat? with
+        match natOf? s with
         | some n => go (rest.dropWhile isGuardWordChar) (.num n :: acc) f
         | none => go (rest.dropWhile isGuardWordChar) (.word s :: acc) f
       else if isGuardWordChar c then
@@ -165,9 +165,9 @@ def classOf (classes : List (String × CallClass)) (w : String) : Option CallCla
 def parseClassBody (body : String) (loc : Loc) : Parse CallClass := do
   let mut levels : List Nat := []
   let mut strains : List Strain := []
-  for part in (body.splitOn ",").map trim do
+  for part in (splitAt ',' body).map trim do
     match words part with
-    | "level" :: ns => levels := levels ++ ns.filterMap String.toNat?
+    | "level" :: ns => levels := levels ++ ns.filterMap natOf?
     | "strain" :: ss =>
       for x in ss do
         match literalOf x with
@@ -198,58 +198,29 @@ def matchCondition (conds : List Condition) (clause : List String) :
         some (c, pairs.filter (isSlot ·.1))
       else none
 
-abbrev GP := StateT (List GTok) Parse
+/-- A parser over a guard's tokens. -/
+abbrev GP := Eat GTok
 
-def gpeek : GP (Option GTok) := do return (← get).head?
-def gtake (loc : Loc) : GP GTok := do
-  match ← get with
-  | t :: rest => set rest; return t
-  | [] => fail loc "guard ended unexpectedly"
-def geat (t : GTok) : GP Bool := do
-  match ← get with
-  | u :: rest => if u == t then set rest; return true else return false
-  | [] => return false
+def gpeek : GP (Option GTok) := Eat.peek
+def gtake (loc : Loc) : GP GTok := Eat.take loc "guard ended unexpectedly"
+def geat (t : GTok) : GP Bool := Eat.eat t
 
 def cmpOf : String → Option Cmp
   | "=" | "==" => some .eq | "!=" => some .ne | "<" => some .lt | "<=" => some .le
   | ">" => some .gt | ">=" => some .ge
   | _ => none
 
-/-- The words up to the next `,`, `|` or `)`. -/
-def clauseWords : GP (List String) := do
-  let mut out := []
-  repeat
-    match ← gpeek with
-    | some (.word w) => let _ ← gtake ⟨"", 0⟩; out := out ++ [w]
-    | some (.num n) => let _ ← gtake ⟨"", 0⟩; out := out ++ [toString n]
-    | some (.op o) =>
-      if o == "," || o == "|" || o == ")" then break
-      let _ ← gtake ⟨"", 0⟩; out := out ++ [o]
-    | none => break
-  return out
-
-mutual
-
-partial def gDisj (env : GEnv) (loc : Loc) : GP SGuard := do
-  let mut out ← gConj env loc
-  while ← geat (.op "|") do out := .or out (← gConj env loc)
-  return out
-
-partial def gConj (env : GEnv) (loc : Loc) : GP SGuard := do
-  let mut out ← gUnary env loc
-  while ← geat (.op ",") do out := .and out (← gUnary env loc)
-  return out
-
-partial def gUnary (env : GEnv) (loc : Loc) : GP SGuard := do
-  if ← geat (.word "not") then return .not (← gUnary env loc)
-  if ← geat (.op "(") then
-    let g ← gDisj env loc
-    if !(← geat (.op ")")) then fail loc "missing ')' in guard"
-    return g
-  gAtom env loc
+/-- The words up to the next `,`, `|` or `)`, and the tokens after them. -/
+def clauseWords : (ts : List GTok) → List String × Rest ts
+  | .word w :: rest => let (ws, ⟨r, h⟩) := clauseWords rest; (w :: ws, ⟨r, by simp; omega⟩)
+  | .num n :: rest => let (ws, ⟨r, h⟩) := clauseWords rest; (toString n :: ws, ⟨r, by simp; omega⟩)
+  | .op o :: rest =>
+    if o == "," || o == "|" || o == ")" then ([], ⟨.op o :: rest, Nat.le_refl _⟩)
+    else let (ws, ⟨r, h⟩) := clauseWords rest; (o :: ws, ⟨r, by simp; omega⟩)
+  | [] => ([], ⟨[], Nat.le_refl _⟩)
 
 /-- A value: a field, `other <class>`, or a literal word or number. -/
-partial def gExpr (env : GEnv) (loc : Loc) : GP SExpr := do
+def gExpr (env : GEnv) (loc : Loc) : GP SExpr := do
   match ← gtake loc with
   | .num n => return .core (.lit (.nat n))
   | .word "other" =>
@@ -259,25 +230,16 @@ partial def gExpr (env : GEnv) (loc : Loc) : GP SExpr := do
       | _ => fail loc s!"`other` takes a class of strains, not '{w}'"
     | t => fail loc s!"`other` takes a class, not '{t.text}'"
   | .word w =>
-    let parts := w.splitOn "."
+    let parts := splitAt '.' w
     if fieldRoots.contains parts.head! then return .core (← liftM (fieldOf parts loc))
     if isSlot w && w != "C" && w != "D" && w != "H" && w != "S" && w != "N" && w != "X" then
       return .var w
     return .core (.lit (literalOf w))
   | t => fail loc s!"expected a value, got '{t.text}'"
 
-partial def gAtom (env : GEnv) (loc : Loc) : GP SGuard := do
-  -- A clause that names a condition stands for that condition's body.
-  match ← gpeek with
-  | some (.word w) =>
-    let root := (w.splitOn ".").head!
-    if !fieldRoots.contains root && w != "other" && !isSlot w then
-      let saved ← get
-      let ws ← clauseWords
-      match matchCondition env.conditions ws with
-      | some (c, slots) => return ← liftM (expandCondition env c slots loc)
-      | none => set saved
-  | _ => pure ()
+/-- A clause that names no condition: a value, alone or compared, or `in` a
+class, or bound `as` a name. -/
+def gValue (env : GEnv) (loc : Loc) : GP SGuard := do
   let e ← gExpr env loc
   match ← gpeek with
   | some (.op o) =>
@@ -295,10 +257,10 @@ partial def gAtom (env : GEnv) (loc : Loc) : GP SGuard := do
       | none => match classOf env.classes w with
         | some c => return .mem e (.cls c)
         | none =>
-          let parts := w.splitOn "."
+          let parts := splitAt '.' w
           if fieldRoots.contains parts.head! then return .mem e (.expr (← liftM (fieldOf parts loc)))
           let names := (("any" :: env.classes.map (·.1)).toArray.qsort (· < ·)).toList.eraseDups
-          fail loc s!"unknown call class {pyQuote w}" s!"one of: {", ".intercalate names}, or a rule's tag: @weak-two"
+          fail loc s!"unknown call class {quoted w}" s!"one of: {", ".intercalate names}, or a rule's tag: @weak-two"
     | t => fail loc s!"`in` takes a class, a tag, a side or a field, not '{t.text}'"
   | some (.word "as") =>
     let _ ← gtake loc
@@ -307,24 +269,96 @@ partial def gAtom (env : GEnv) (loc : Loc) : GP SGuard := do
     | t => fail loc s!"`as` takes a variable, not '{t.text}'"
   | _ => return .holds e
 
+/-! Each parser below is measured by how deep in conditions it is (`17 -
+depth`; a condition deeper than 16 is an error), then by `8 * tokens + rank`:
+one that calls another on the same tokens has the higher rank, and every other
+call is on fewer tokens. A condition's body is parsed one level deeper. -/
+
+mutual
+
+/-- Guards joined by `|`. -/
+def gDisj (env : GEnv) (loc : Loc) (ts : List GTok) : Parse (SGuard × Rest ts) := do
+  let (a, ⟨r, h⟩) ← gConj env loc ts
+  let (b, ⟨r', h'⟩) ← gDisjMore env loc a r
+  return (b, ⟨r', Nat.le_trans h' h⟩)
+termination_by (17 - env.depth, 8 * ts.length + 6)
+
+/-- `| g` as many times as written, each joined to `out`. -/
+def gDisjMore (env : GEnv) (loc : Loc) (out : SGuard) (ts : List GTok) : Parse (SGuard × Rest ts) :=
+  match ts with
+  | .op "|" :: rest => do
+    let (b, ⟨r, h⟩) ← gConj env loc rest
+    let (c, ⟨r', h'⟩) ← gDisjMore env loc (.or out b) r
+    return (c, ⟨r', by simp; omega⟩)
+  | other => pure (out, ⟨other, Nat.le_refl _⟩)
+termination_by (17 - env.depth, 8 * ts.length + 5)
+
+/-- Guards joined by `,`. -/
+def gConj (env : GEnv) (loc : Loc) (ts : List GTok) : Parse (SGuard × Rest ts) := do
+  let (a, ⟨r, h⟩) ← gUnary env loc ts
+  let (b, ⟨r', h'⟩) ← gConjMore env loc a r
+  return (b, ⟨r', Nat.le_trans h' h⟩)
+termination_by (17 - env.depth, 8 * ts.length + 4)
+
+/-- `, g` as many times as written, each joined to `out`. -/
+def gConjMore (env : GEnv) (loc : Loc) (out : SGuard) (ts : List GTok) : Parse (SGuard × Rest ts) :=
+  match ts with
+  | .op "," :: rest => do
+    let (b, ⟨r, h⟩) ← gUnary env loc rest
+    let (c, ⟨r', h'⟩) ← gConjMore env loc (.and out b) r
+    return (c, ⟨r', by simp; omega⟩)
+  | other => pure (out, ⟨other, Nat.le_refl _⟩)
+termination_by (17 - env.depth, 8 * ts.length + 3)
+
+/-- `not g`, a parenthesised guard, or an atom. -/
+def gUnary (env : GEnv) (loc : Loc) (ts : List GTok) : Parse (SGuard × Rest ts) :=
+  match ts with
+  | .word "not" :: rest => do
+    let (g, ⟨r, h⟩) ← gUnary env loc rest
+    return (.not g, ⟨r, by simp; omega⟩)
+  | .op "(" :: rest => do
+    let (g, ⟨r, h⟩) ← gDisj env loc rest
+    match r, h with
+    | .op ")" :: r', h => return (g, ⟨r', by simp at h ⊢; omega⟩)
+    | _, _ => fail loc "missing ')' in guard"
+  | other => gAtom env loc other
+termination_by (17 - env.depth, 8 * ts.length + 2)
+
+/-- A clause naming a condition, standing for that condition's body; else a
+`gValue`. -/
+def gAtom (env : GEnv) (loc : Loc) (ts : List GTok) : Parse (SGuard × Rest ts) :=
+  match ts with
+  | .word w :: rest =>
+    let root := (splitAt '.' w).head!
+    if !fieldRoots.contains root && w != "other" && !isSlot w then
+      let (ws, after) := clauseWords (.word w :: rest)
+      match matchCondition env.conditions ws with
+      | some (c, slots) => do return (← expandCondition env c slots loc, after)
+      | none => gValue env loc (.word w :: rest)
+    else gValue env loc (.word w :: rest)
+  | other => gValue env loc other
+termination_by (17 - env.depth, 8 * ts.length + 1)
+
 /-- The guard a condition is, with its slots filled in: each slot word in its
 body replaced by the clause's word. -/
-partial def expandCondition (env : GEnv) (c : Condition) (slots : List (String × String)) (loc : Loc) :
-    Parse SGuard := do
-  if env.depth > 16 then fail loc s!"condition '{" ".intercalate c.header}' refers to itself"
-  if (trim c.body).isEmpty then return .yes
-  let toks ← guardTokens c.body c.loc
-  let mut filled : List GTok := []
-  for t in toks do
-    match t with
-    | .word w => match slots.lookup w with
-      | some v => filled := filled ++ (← guardTokens v loc)
-      | none => filled := filled ++ [t]
-    | _ => filled := filled ++ [t]
-  let (g, rest) ← (gDisj { env with depth := env.depth + 1 } c.loc).run filled
-  match rest with
-  | [] => return g
-  | t :: _ => fail c.loc s!"trailing '{t.text}' in condition '{" ".intercalate c.header}'"
+def expandCondition (env : GEnv) (c : Condition) (slots : List (String × String)) (loc : Loc) :
+    Parse SGuard :=
+  if _h : env.depth > 16 then fail loc s!"condition '{" ".intercalate c.header}' refers to itself"
+  else do
+    if (trim c.body).isEmpty then return .yes
+    let toks ← guardTokens c.body c.loc
+    let mut filled : List GTok := []
+    for t in toks do
+      match t with
+      | .word w => match slots.lookup w with
+        | some v => filled := filled ++ (← guardTokens v loc)
+        | none => filled := filled ++ [t]
+      | _ => filled := filled ++ [t]
+    let (g, ⟨rest, _⟩) ← gDisj { env with depth := env.depth + 1 } c.loc filled
+    match rest with
+    | [] => return g
+    | t :: _ => fail c.loc s!"trailing '{t.text}' in condition '{" ".intercalate c.header}'"
+termination_by (17 - env.depth, 0)
 
 end
 
@@ -338,7 +372,7 @@ comma-separated clauses, each a condition, optionally after `not`, or a
 comparison of two words (`S != H`, `H > D`, by suit rank). A problem inside a
 condition's body is reported where the clause names it. -/
 def parseClauses (env : GEnv) (text : String) (loc : Loc) (rule : Bool := false) : Parse SGuard := do
-  let clauses := ((text.splitOn ",").map trim).filter (· ≠ "")
+  let clauses := ((splitAt ',' text).map trim).filter (· ≠ "")
   clauses.foldlM (init := SGuard.yes) fun acc clause => do
     let (negated, ws) := match words clause with
       | "not" :: more => (true, more)
@@ -362,13 +396,13 @@ where
       | .error e => .error { e with loc := some loc }
     | none =>
       if rule then
-        fail loc s!"unknown `if` condition {pyQuote (" ".intercalate ws)}"
+        fail loc s!"unknown `if` condition {quoted (" ".intercalate ws)}"
           s!"known conditions: {", ".intercalate (vocabulary env)}, or the forms A == B, A != B and, comparing suit rank, A < B / A > B / A <= B / A >= B"
-      else fail loc s!"unknown situation condition {pyQuote clause}" s!"known conditions: {", ".intercalate (vocabulary env)}"
+      else fail loc s!"unknown situation condition {quoted clause}" s!"known conditions: {", ".intercalate (vocabulary env)}"
 
 /-- A guard's clause count: where two situations hold, the one with more
 clauses applies. -/
-def specificity (text : String) : Nat := (((text.splitOn ",").map trim).filter (· ≠ "")).length
+def specificity (text : String) : Nat := (((splitAt ',' text).map trim).filter (· ≠ "")).length
 
 /-- The core guard `g` is when each variable takes its value in `σ`. A binding
 becomes a comparison with the variable's value; `other` is the one of its pair
@@ -423,9 +457,9 @@ def parseCallPattern (text : String) (loc : Loc) : Parse CallPattern := do
   | "x" | "double" => return .fixed .double
   | "xx" | "redouble" => return .fixed .redouble
   | _ => pure ()
-  if t.contains '{' then fail loc s!"unbound parameter in call pattern {pyQuote t}" "every {name} must be supplied by the block's arguments"
+  if t.contains '{' then fail loc s!"unbound parameter in call pattern {quoted t}" "every {name} must be supplied by the block's arguments"
   let strainOf (s : String) : Option Strain :=
-    match (s.toUpper.replace "NT" "N") with
+    match (replaceStr s.toUpper "NT" "N") with
     | "C" => some (.suit .clubs) | "D" => some (.suit .diamonds) | "H" => some (.suit .hearts)
     | "S" => some (.suit .spades) | "N" => some .notrump
     | _ => none
@@ -433,14 +467,14 @@ def parseCallPattern (text : String) (loc : Loc) : Parse CallPattern := do
     let carets := (t.toList.takeWhile (· == '^')).length
     match strainOf (trim (String.ofList (t.toList.drop carets))) with
     | some s => return .cheapest s (carets - 1)
-    | none => fail loc s!"not a strain in call pattern {pyQuote t}" "write ^ followed by one of: C, D, H, S, N"
+    | none => fail loc s!"not a strain in call pattern {quoted t}" "write ^ followed by one of: C, D, H, S, N"
   match t.toList with
   | d :: rest =>
-    match d.toString.toNat?, strainOf (String.ofList rest) with
+    match natOf? d.toString, strainOf (String.ofList rest) with
     | some l, some s =>
       if h : 1 ≤ l ∧ l ≤ maxLevel then return .fixed (.bid ⟨l, s, h⟩)
-      else fail loc s!"not a call pattern: {pyQuote t}"
-    | _, _ => fail loc s!"not a call pattern: {pyQuote t}" "write a level and strain (2H, 3NT), or pass / X / XX"
+      else fail loc s!"not a call pattern: {quoted t}"
+    | _, _ => fail loc s!"not a call pattern: {quoted t}" "write a level and strain (2H, 3NT), or pass / X / XX"
   | [] => fail loc "a rule needs a call"
 
 end Bid.Surface

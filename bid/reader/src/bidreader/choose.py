@@ -1,10 +1,8 @@
-"""Choosing a call: a hand, the options at a position, and the one that fits.
-
-Every bidder decides through `pick`, whatever it reads its options from, so two
-bidders over the same system cannot disagree. Pure Python: no SQLite, no I/O.
+"""A hand, a position, and the call made there with what the system said
+about it (`Choice`): what `bidder.System.choose` gives. Pure Python: no I/O.
 
 A hand is thirteen `Card`s, and an auction the `Call`s made so far, from the
-dealer. A position is the exported path the auction reaches: `1S/P`.
+dealer. A position is the auction from its first bid: `1S/P`.
 """
 
 from __future__ import annotations
@@ -13,9 +11,8 @@ from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from typing import Required, TypedDict
 
-from bridgetypes.auction import Auction
 from bridgetypes.by_suit import BySuit
-from bridgetypes.calls import PASS, Call
+from bridgetypes.calls import Call
 from bridgetypes.cards import Card
 from bridgetypes.deck import HAND_SIZE
 from bridgetypes.ranks import Rank
@@ -58,26 +55,13 @@ class Hand:
 
 
 def position(auction: Sequence[Call]) -> str:
-    """The exported path that describes the position after `auction`.
+    """The position after `auction`, as the auction from its first bid.
 
-    Opening does not depend on how many players passed first, so the export
-    starts every auction at its first bid: leading passes are dropped.
+    Opening does not depend on how many players passed first, so leading
+    passes are dropped.
     """
     first = next((i for i, c in enumerate(auction) if c.acts), len(auction))
     return "/".join(c.segment for c in auction[first:])
-
-
-@dataclass(frozen=True, slots=True)
-class Option:
-    """One call the system makes at a position."""
-
-    call: Call
-    priority: int
-    #: The hands it is made with: its exported `when`.
-    when: When
-    why: str
-    promises: tuple[str, ...]
-    convention: str | None
 
 
 class _Said(TypedDict, total=False):
@@ -99,10 +83,10 @@ class Choice:
     """The call made, and what the system said about it."""
 
     call: Call
-    #: The exported path the call was looked up at.
+    #: The position the call was made at.
     path: str
-    #: False when the system has no rule for this position and hand, and the
-    #: bidder passed for want of one.
+    #: False when the system makes no call at this position, and the bidder
+    #: passed for want of one.
     found: bool
     why: str = ""
     promises: tuple[str, ...] = ()
@@ -117,26 +101,3 @@ class Choice:
         if self.convention:
             said.update(_Said(convention=self.convention))
         return ChoiceJson(call=self.call.segment, path=self.path, found=self.found, **said)
-
-
-def open_position(auction: Sequence[Call]) -> str:
-    """`position(auction)`, refusing an auction that is already over."""
-    if Auction(tuple(auction)).finished:
-        raise ValueError(f"the auction {'-'.join(c.segment for c in auction)} is over")
-    return position(auction)
-
-
-def pick(
-    system_id: str, options: Sequence[Option] | None, hand: Hand, auction: Sequence[Call]
-) -> Choice:
-    """The first of `options` (highest priority first) that `hand` holds; a
-    pass, not found, when none does. Every bidder decides through this."""
-    state = Auction(tuple(auction))
-    path = position(auction)
-    facts = hand.facts
-    for opt in options or ():
-        if matches(facts, opt.when):
-            if not state.is_legal(opt.call):
-                raise ValueError(f"{system_id}: {opt.call} is not legal after {path!r}")
-            return Choice(opt.call, path, True, opt.why, opt.promises, opt.convention)
-    return Choice(PASS, path, False)

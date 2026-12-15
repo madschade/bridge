@@ -1,3 +1,3 @@
 use of an unknown block, reached
 
-Lean's output: source errors are found eagerly (DESIGN.md, Decisions)
+Source errors are found eagerly (ARCHITECTURE.md, Decisions).

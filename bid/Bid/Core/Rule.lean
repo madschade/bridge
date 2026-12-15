@@ -1,137 +1,23 @@
-import Bid.Core.Guard
+import Bid.Spec.Language.Rule
 import Bid.Hands.Team
-import Bid.Core.Best
-import Bid.Core.Lists
+import Bid.Spec.Language.Best
+import Bid.Spec.Language.Lists
 import Bid.Hands.Honours
 
 /-!
-Rules and systems, and what a system does at a state: which calls it offers,
-which call each hand chooses (`choose`), and which hands each call shows
-(`shown`). `System.advance` is the state after a call, with what it shows.
+What a system does at a state, computed: which calls it offers, which call each
+hand chooses (`choose`), and which hands each call shows (`shown`).
+`System.advance` is the state after a call, with what it shows. Rules and
+systems are `Bid/Spec/Language/Rule.lean`'s; what these compute is proved to be
+`Bid/Spec/System.lean`'s in `Bid/Core/SystemLemmas.lean`.
 
-A system is its openings and its situations. At each position the situations
-whose guards hold give the rules, in tiers (`System.tiers`): the most specific
-situation that is not a fallback, and after it, if it is `partial` or there is
-none, the most specific fallback. A rule of an earlier tier that fits a hand
-beats any rule of a later one; within a tier, higher priority wins. Each call
-is offered by the first rule that makes it: a rule applies when its guard
-holds, its call is legal, and some hand the seat can hold fits it. A catch-all
-(a bare `else`) takes the hands within the first situation's domain that the
-deck allows and no offered rule fits.
+Each call is offered by the first rule that makes it: a rule applies when its
+guard holds, its call is legal, and some hand the seat can hold fits it. A
+catch-all (a bare `else`) takes the hands within the first situation's domain
+that the deck allows and no offered rule fits.
 -/
 
 namespace Bid
-
-/-- The call a rule makes: a fixed call, or the `n`th cheapest bid in a strain
-above the standing bid (`^H` is the 0th). -/
-inductive CallPattern where
-  | fixed (c : Call)
-  | cheapest (strain : Strain) (n : Nat)
-  deriving Repr
-
-def CallPattern.at (s : State) : CallPattern → Option Call
-  | .fixed c => some c
-  | .cheapest t n =>
-    let above := Bid.all.filter fun b =>
-      b.strain == t && s.standing.all fun (sb, _) => b.rank > sb.rank
-    above[n]?.map .bid
-
-/-- The hands a rule needs, with partnership totals left to resolve at a
-state: `team-hcp-max 25+, (H 4+ | S 4+)`. -/
-inductive Needs where
-  | plain (c : Constraint)
-  | total (t : Total) (want : Range)
-  | and (a b : Needs)
-  | or (a b : Needs)
-  deriving Repr, Inhabited
-
-/-- The constraint `n` is, with each total resolved against partner's bounds,
-which are read only if `n` has a total. -/
-def Needs.resolve (partner : Thunk Bounds) : Needs → Constraint
-  | .plain c => c
-  | .total t want => Team.resolve partner.get want t
-  | .and a b => (a.resolve partner).conjoin (b.resolve partner)
-  | .or a b => (a.resolve partner).disjoin (b.resolve partner)
-
-/-- What a rule says to people. It has no effect on which call is chosen. -/
-structure Meaning where
-  shows : List String := []
-  denies : List String := []
-  why : String := ""
-  instruction : String := ""
-  alias : String := ""
-  /-- The rule's `@` tag as written, whether or not a guard reads it. -/
-  convention : String := ""
-  deriving Repr
-
-structure Rule where
-  guard : Guard := .yes
-  call : CallPattern
-  /-- The hands it needs, by the suit the side has agreed, which `sp` reads
-  when the rule names no trump of its own; none where it cannot be read. -/
-  needs : Option Suit → Option Needs := fun _ => some (.plain .any)
-  /-- Why the needs cannot be read where they cannot: a message and a hint. -/
-  needsProblem : Option Suit → Option (String × String) := fun _ => none
-  /-- A bare `else`: it takes the hands within `needs` no offered rule fits. -/
-  catchAll : Bool := false
-  /-- An `else` with needs of its own, which must be the hands its siblings leave. -/
-  isElse : Bool := false
-  priority : Int := 0
-  force : Force := .none
-  asking : Option String := none
-  agree : Option Suit := none
-  sets : List String := []
-  /-- The tag the state records for the call: the rule's `@` tag where some
-  guard reads it, else empty. -/
-  tag : Tag := ""
-  meaning : Meaning := {}
-  /-- Where it is written, `file:line`, and its needs as written: for
-  diagnostics. -/
-  loc : String := ""
-  needsText : String := ""
-
-/-- An `on` set: where it applies, how specific it is, whether it is a fallback
-or partial, the hands its catch-all is confined to, and its rules. -/
-structure Situation where
-  /-- Where it is written, for people. -/
-  source : String := ""
-  /-- What kind of set it is (`on`, `root`) and its guard as written: for
-  diagnostics. -/
-  kind : String := "on"
-  guardText : String := ""
-  /-- Its name, and its `domain` and `trump` as written with its variables
-  filled in: what tells two situations apart where positions are shared. -/
-  name : String := ""
-  domainText : String := ""
-  trumpText : String := ""
-  guard : Guard := .yes
-  specificity : Nat := 0
-  fallback : Bool := false
-  isPartial : Bool := false
-  /-- Every hand that can reach a position it applies at must get a call. -/
-  cover : Bool := false
-  domain : Constraint := .any
-  rules : List Rule := []
-
-structure System where
-  /-- The openings: the rules at the start of the auction. -/
-  root : Situation
-  /-- Most specific first; among equals, in the order written. -/
-  situations : List Situation
-  /-- How many calls deep the system describes the auction. -/
-  maxDepth : Nat := 24
-
-/-- A call the system offers at a state, the rule that makes it, its tier, and
-the hands the rule needs there. -/
-structure Offer where
-  rule : Rule
-  call : Call
-  tier : Nat
-  needs : Constraint
-
-/-- The offer of `call` by `rule` in tier `tier`, with what it needs there. -/
-def Offer.make (rule : Rule) (call : Call) (tier : Nat) (needs : Constraint) : Offer :=
-  ⟨rule, call, tier, needs⟩
 
 /-- Bit `i`: does class `i` meet the needs of `x`, leaving out any bound on
 where honours are? -/
@@ -145,55 +31,38 @@ theorem Offer.getD_bits (x : Offer) (i : Nat) :
   | none => simp
   | some c => simp [(Array.getElem?_eq_some_iff.mp h).1]
 
-/-- The calls offered at a state, the catch-all, if there is one, and the hands
-the catch-all is confined to. -/
-structure Offers where
-  offers : List Offer := []
-  catchAll : Option Offer := none
-  domain : Constraint := .any
-
-/-- Does `a` beat `b` for a hand both fit: an earlier tier, or the same tier
-and a higher priority? -/
-def Offer.beats (a b : Offer) : Bool :=
-  a.tier < b.tier || (a.tier == b.tier && a.rule.priority > b.rule.priority)
-
-theorem Offer.beats_irrefl (a : Offer) : a.beats a = false := by
-  simp [Offer.beats]
-
-theorem Offer.beats_trans (a b c : Offer) (hab : a.beats b = true) (hbc : b.beats c = true) :
-    a.beats c = true := by
-  simp only [Offer.beats, Bool.or_eq_true, Bool.and_eq_true, decide_eq_true_eq, beq_iff_eq] at *
-  omega
-
 namespace State
 
+/-- The least the seats `others` have shown of `metric`, summed. -/
+def shownFloor (s : State) (others : List Seat) (metric : Metric) : Nat :=
+  (others.map fun o => ((Mask.spread (s.facts o).shown metric).map (·.1)).getD 0).sum
+
+/-- The seats other than the one to call. -/
+def others (s : State) : List Seat := [s.seat.lho, s.seat.partner, s.seat.rho]
+
+/-- At most the HCP, aces and kings the other three seats' shown hands do not
+already hold (and never below none). -/
+def dealCeiling (s : State) : Constraint := .ofTerm { bounds :=
+  [ ⟨.hcp, { max := some (((Strength.deckHcp - s.shownFloor s.others .hcp : Nat)) : Int) }⟩,
+    ⟨.aces, { max := some (((perRank - s.shownFloor s.others .aces : Nat)) : Int) }⟩,
+    ⟨.kings, { max := some (((perRank - s.shownFloor s.others .kings : Nat)) : Int) }⟩ ] }
+
 /-- The hands the seat to call can be dealt: what its calls have shown, within
-what the deck leaves it, which is at most the HCP, aces and kings the other
-three seats' shown hands do not already hold (and never below none). -/
-def dealable (s : State) : Nat :=
-  let others := [s.seat.lho, s.seat.partner, s.seat.rho]
-  let floor (m : Metric) : Nat :=
-    (others.map fun o => ((Mask.spread (s.facts o).shown m).map (·.1)).getD 0).sum
-  let ceiling : Constraint := .ofTerm { bounds :=
-    [ ⟨.hcp, { max := some (((Strength.deckHcp - floor .hcp : Nat)) : Int) }⟩,
-      ⟨.aces, { max := some (((perRank - floor .aces : Nat)) : Int) }⟩,
-      ⟨.kings, { max := some (((perRank - floor .kings : Nat)) : Int) }⟩ ] }
-  (s.facts s.seat).shown &&& ceiling.fastMask
+what the deck leaves it (`dealCeiling`). -/
+def dealable (s : State) : Nat := (s.facts s.seat).shown &&& s.dealCeiling.fastMask
 
 /-- The hands the seat to call can hold: what it can be dealt. -/
 def holdable (s : State) : Nat := s.dealable
 
+/-- At most the HCP the three seats other than partner's shown hands leave. -/
+def partnerCap (s : State) : Constraint := .ofTerm { bounds :=
+  [⟨.hcp, { max := some ((Strength.deckHcp : Int) - s.shownFloor [s.seat, s.seat.lho, s.seat.rho] .hcp) }⟩] }
+
 /-- The hands partner of the seat to call can hold: what partner has shown,
-within the HCP the other three seats' shown hands leave; all partner has shown
-if that leaves none. -/
+within `partnerCap`; all partner has shown if that leaves none. -/
 def partnerMask (s : State) : Nat :=
-  let partner := s.seat.partner
-  let others := [s.seat, s.seat.lho, s.seat.rho]
-  let floor := (others.map fun o => ((Mask.spread (s.facts o).shown .hcp).map (·.1)).getD 0).sum
-  let ceiling : Constraint := .ofTerm { bounds :=
-    [⟨.hcp, { max := some ((Strength.deckHcp : Int) - floor) }⟩] }
-  let shown := (s.facts partner).shown
-  let capped := shown &&& ceiling.fastMask
+  let shown := (s.facts s.seat.partner).shown
+  let capped := shown &&& s.partnerCap.fastMask
   if capped == 0 then shown else capped
 
 /-- What partner of the seat to call is known to hold: the bounds of
@@ -215,24 +84,24 @@ def makes (s : State) (partner : Thunk Bounds) (holdable : Nat) (r : Rule) : Opt
   | _, _ => none
 
 /-- What working out a tier's offers noticed: a rule whose call an earlier
-rule of the tier already offers, which is discarded; a rule no hand meets; or
-a rule whose needs cannot be read with the suit the side has agreed. -/
+rule of the tier already offers, or the tier's bare `else` makes, which is
+discarded; a rule no hand meets; or a rule whose needs cannot be read with the
+suit the side has agreed. -/
 inductive Notice where
   | duplicate (rule : Rule) (call : Call) (survivor : Rule)
   | unmeetable (rule : Rule) (call : Call) (needs : Constraint)
   | unreadable (rule : Rule) (call : Call) (problem : String × String)
 
-/-- One tier's offers, given the calls earlier tiers took, and what working
-them out noticed. A call this tier's earlier rules make is not offered again;
-the first catch-all is kept. -/
-def offerTierNoting (s : State) (partner : Thunk Bounds) (holdable : Nat) (tier : Nat) (taken : List Call)
-    (rules : List Rule) : Offers × Array Notice :=
-  rules.foldl (init := ({}, #[])) fun (acc, seen) r =>
+/-- One rule's part in its tier's offers (`offerTierNoting`): `acc` and what
+was noticed so far, with `r`'s call added where it applies. -/
+def offerStep (s : State) (partner : Thunk Bounds) (holdable : Nat) (tier : Nat) (taken : List Call) :
+    Offers × Array Notice → Rule → Offers × Array Notice
+  | (acc, seen), r =>
     let fit := (s.sideFacts s.seat.side).fit
     match r.call.at s with
     | some c =>
       if !(r.guard.eval s && s.legal c) || taken.contains c then (acc, seen)
-      else match acc.offers.find? (·.call == c) with
+      else match (acc.offers ++ acc.catchAll.toList).find? (·.call == c) with
       | some x => (acc, seen.push (.duplicate r c x.rule))
       | none =>
         match r.needs fit with
@@ -254,31 +123,27 @@ def offerTierNoting (s : State) (partner : Thunk Bounds) (holdable : Nat) (tier 
           else ({ acc with offers := acc.offers ++ [Offer.make r c tier needs] }, seen)
     | none => (acc, seen)
 
+/-- One tier's offers, given the calls earlier tiers took, and what working
+them out noticed. A call this tier's earlier rules make is not offered again;
+the first catch-all is kept. -/
+def offerTierNoting (s : State) (partner : Thunk Bounds) (holdable : Nat) (tier : Nat) (taken : List Call)
+    (rules : List Rule) : Offers × Array Notice :=
+  rules.foldl (offerStep s partner holdable tier taken) ({}, #[])
+
 /-- One tier's offers (`offerTierNoting`). -/
 def offerTier (s : State) (partner : Thunk Bounds) (holdable : Nat) (tier : Nat) (taken : List Call)
     (rules : List Rule) : Offers :=
   (offerTierNoting s partner holdable tier taken rules).1
 
-/-- The most specific situation of one kind (fallback or not) whose guard holds
-at `s`: the first written among equals. -/
-def mostSpecific (sys : System) (s : State) (fallback : Bool) : Option Situation :=
-  sys.situations.find? fun x => x.fallback == fallback && x.guard.eval s
-
-/-- The situations whose rules apply at `s`, in tiers, given the most
-specific situation of each kind there: the openings at the start; else the
-most specific situation, and after it, if it is partial or there is none, the
-most specific fallback. Nothing once the auction is over or past the system's
-depth. -/
-def tiersBy (sys : System) (s : State) (mostSpecific : Bool → Option Situation) : List Situation :=
-  if s.finished || s.depth ≥ sys.maxDepth then []
-  else if s.depth == 0 then [sys.root]
-  else
-    match mostSpecific false with
-    | some x => if x.isPartial then x :: (mostSpecific true).toList else [x]
-    | none => (mostSpecific true).toList
-
-/-- The situations whose rules apply at `s`, in tiers (`tiersBy`). -/
-def tiers (sys : System) (s : State) : List Situation := sys.tiersBy s (sys.mostSpecific s)
+/-- One tier's part in the offers (`offersNoting`): the offers so far, the
+calls taken, the tier's number and what was noticed, with tier `x`'s added. -/
+def offersStep (s : State) (holdable : Nat) (partner : Thunk Bounds) :
+    Offers × List Call × Nat × Array Notice → Situation → Offers × List Call × Nat × Array Notice
+  | (acc, taken, tier, seen), x =>
+    let (o, more) := offerTierNoting s partner holdable tier taken x.rules
+    let catchAll := acc.catchAll.or o.catchAll
+    let taken := taken ++ o.offers.map (·.call) ++ (catchAll.map (·.call)).toList
+    ({ offers := acc.offers ++ o.offers, catchAll, domain := acc.domain }, taken, tier + 1, seen ++ more)
 
 /-- The offers of tiers `ts` at `s`, given the hands the seat can hold and
 partner's bounds, worked out only if a rule reads a partnership total, and
@@ -286,12 +151,7 @@ what working them out noticed. Each tier sees the calls the tiers before it
 took, the first catch-all's included; only the first catch-all is kept. -/
 def offersNoting (s : State) (ts : List Situation) (holdable : Nat) (partner : Thunk Bounds) :
     Offers × Array Notice :=
-  let (out, _, _, seen) := ts.foldl (init := (({} : Offers), ([] : List Call), 0, (#[] : Array Notice)))
-    fun (acc, taken, tier, seen) x =>
-      let (o, more) := offerTierNoting s partner holdable tier taken x.rules
-      let catchAll := acc.catchAll.or o.catchAll
-      let taken := taken ++ o.offers.map (·.call) ++ (catchAll.map (·.call)).toList
-      ({ offers := acc.offers ++ o.offers, catchAll, domain := acc.domain }, taken, tier + 1, seen ++ more)
+  let (out, _, _, seen) := ts.foldl (offersStep s holdable partner) ({}, [], 0, #[])
   ({ out with domain := (ts.head?.map (·.domain)).getD .any }, seen)
 
 /-- The offers of tiers `ts` at `s` (`offersNoting`). -/
@@ -305,35 +165,155 @@ def offersWith (sys : System) (s : State) (holdable : Nat) : Offers :=
 /-- Every tier's offers at `s`. -/
 def offersAt (sys : System) (s : State) : Offers := sys.offersWith s s.holdable
 
-/-- The offer a hand of class `c`, at index `i`, with its honours at `p`, takes
-from `o`: the best that fits it, the first written among equals; failing that,
-the catch-all, if the hand is within its needs and in `dealable`. -/
-def pickClass (o : Offers) (dealable : Bool) (c : HandClass) (p : Placement) : Option Offer :=
-  (best (·.needs.holdsAt c p) Offer.beats o.offers).or
-    (o.catchAll.filter fun x => x.needs.holdsAt c p && o.domain.holdsAt c p && dealable)
+/-- The calls a position's offers and its bare `else` make. -/
+def _root_.Bid.Offers.calls (o : Offers) : List Call := (o.offers ++ o.catchAll.toList).map (·.call)
 
-/-- The offer the hand of class `i`, with its honours at `p`, takes from `o`;
-`dealable` says whether the deck allows the class. -/
-def pick (o : Offers) (dealable : Bool) (i : Nat) (p : Placement) : Option Offer :=
-  HandClass.all[i]?.bind (pickClass o dealable · p)
+theorem calls_cons_perm (o : Offers) (x : Offer) :
+    (({ o with offers := o.offers ++ [x] } : Offers).calls).Perm (x.call :: o.calls) := by
+  simp only [Offers.calls, List.map_append, List.map_cons, List.append_assoc, List.singleton_append]
+  exact List.perm_middle
+
+theorem calls_catchAll_perm (o : Offers) (x : Offer) (h : o.catchAll = none) :
+    (({ o with catchAll := some x } : Offers).calls).Perm (x.call :: o.calls) := by
+  simp only [Offers.calls, h, Option.toList_some, Option.toList_none, List.append_nil, List.map_append,
+    List.map_cons, List.map_nil]
+  exact List.perm_append_singleton _ _
+
+/-- A tier's offers and its bare `else` make distinct calls, none of them
+taken. -/
+theorem offerTier_nodup (s : State) (partner : Thunk Bounds) (holdable tier : Nat) (taken : List Call)
+    (rules : List Rule) :
+    let o := (offerTierNoting s partner holdable tier taken rules).1
+    o.calls.Nodup ∧ ∀ c ∈ o.calls, c ∉ taken := by
+  unfold offerTierNoting
+  generalize hi : ((({} : Offers), (#[] : Array Notice))) = init
+  have h0 : init.1.calls.Nodup ∧ ∀ c ∈ init.1.calls, c ∉ taken := by
+    subst hi; simp [Offers.calls]
+  clear hi
+  induction rules generalizing init with
+  | nil => exact h0
+  | cons r rs ih =>
+    simp only [List.foldl_cons]
+    apply ih
+    obtain ⟨a, seen⟩ := init
+    obtain ⟨h1, h2⟩ := h0
+    simp only at h1 h2
+    have add : ∀ (a' : Offers) (x : Offer), a'.calls.Perm (x.call :: a.calls) → x.call ∉ a.calls →
+        x.call ∉ taken → a'.calls.Nodup ∧ ∀ c ∈ a'.calls, c ∉ taken := by
+      intro a' x hp hna hnt
+      refine ⟨hp.nodup_iff.mpr (List.nodup_cons.mpr ⟨hna, h1⟩), fun c hc => ?_⟩
+      rcases List.mem_cons.mp (hp.subset hc) with rfl | hc
+      · exact hnt
+      · exact h2 c hc
+    rw [offerStep]
+    dsimp only
+    split
+    · rename_i c _
+      split
+      · exact ⟨h1, h2⟩
+      · rename_i hcond
+        have hnt : c ∉ taken := by
+          intro hm
+          simp only [Bool.or_eq_true, not_or] at hcond
+          exact hcond.2 (List.contains_iff_mem.mpr hm)
+        split
+        · exact ⟨h1, h2⟩
+        · rename_i hf
+          have hna : c ∉ a.calls := by
+            intro hm
+            obtain ⟨y, hy, rfl⟩ := List.mem_map.mp hm
+            have := List.find?_eq_none.mp hf y hy
+            simp at this
+          split
+          · exact ⟨h1, h2⟩
+          · split
+            · split
+              · rename_i hca
+                exact add _ (Offer.make r c tier _) (calls_catchAll_perm a _ (Option.isNone_iff_eq_none.mp hca))
+                  (by simpa [Offer.make] using hna) (by simpa [Offer.make] using hnt)
+              · exact ⟨h1, h2⟩
+            · split
+              · exact ⟨h1, h2⟩
+              · split
+                · exact ⟨h1, h2⟩
+                · exact add _ (Offer.make r c tier _) (calls_cons_perm a _)
+                    (by simpa [Offer.make] using hna) (by simpa [Offer.make] using hnt)
+    · exact ⟨h1, h2⟩
+
+/-- One meaning: the offers at a position and its bare `else` make distinct
+calls, so each call made there is made by one rule. -/
+theorem offersNoting_nodup (s : State) (ts : List Situation) (holdable : Nat) (partner : Thunk Bounds) :
+    (offersNoting s ts holdable partner).1.calls.Nodup := by
+  unfold offersNoting
+  simp only
+  suffices ∀ init : Offers × List Call × Nat × Array Notice,
+      init.1.calls.Nodup ∧ (∀ c ∈ init.1.calls, c ∈ init.2.1) →
+      (ts.foldl (offersStep s holdable partner) init).1.calls.Nodup by
+    have := this (({} : Offers), [], 0, #[]) (by simp [Offers.calls])
+    simpa [Offers.calls] using this
+  intro init hinv
+  induction ts generalizing init with
+  | nil => exact hinv.1
+  | cons t ts ih =>
+    simp only [List.foldl_cons]
+    apply ih
+    obtain ⟨a, taken, tier, seen⟩ := init
+    obtain ⟨h1, h2⟩ := hinv
+    rw [offersStep]
+    have ht := offerTier_nodup s partner holdable tier taken t.rules
+    generalize offerTierNoting s partner holdable tier taken t.rules = r at ht
+    obtain ⟨o, more⟩ := r
+    obtain ⟨h3, h4⟩ := ht
+    simp only at h1 h2 h3 h4 ⊢
+    have hoff : (o.offers.map (·.call)).Sublist o.calls := by
+      simp only [Offers.calls, List.map_append]; exact List.sublist_append_left _ _
+    have key : ∀ L : List Call, L.Sublist o.calls →
+        (a.calls ++ L).Nodup ∧ ∀ c ∈ a.calls ++ L, c ∈ taken ∨ c ∈ o.calls := by
+      intro L hL
+      refine ⟨List.nodup_append.mpr ⟨h1, hL.nodup h3, fun x hx y hy he => ?_⟩, fun c hc => ?_⟩
+      · subst he; exact h4 x (hL.subset hy) (h2 x hx)
+      · rcases List.mem_append.mp hc with hc | hc
+        · exact .inl (h2 c hc)
+        · exact .inr (hL.subset hc)
+    cases hca : a.catchAll with
+    | some y =>
+      have hp : ({ offers := a.offers ++ o.offers, catchAll := (some y).or o.catchAll, domain := a.domain } : Offers).calls.Perm
+          (a.calls ++ o.offers.map (·.call)) := by
+        simp only [Offers.calls, hca, Option.some_or, Option.toList_some, List.map_append, List.map_cons, List.map_nil,
+          List.append_assoc]
+        exact List.Perm.append_left _ (List.perm_append_comm)
+      obtain ⟨k1, k2⟩ := key _ hoff
+      refine ⟨hp.nodup_iff.mpr k1, fun c hc => ?_⟩
+      have hc' := hp.subset hc
+      rcases List.mem_append.mp hc' with hc' | hc'
+      · have := h2 c hc'
+        exact List.mem_append_left _ (List.mem_append_left _ this)
+      · exact List.mem_append_left _ (List.mem_append_right _ hc')
+    | none =>
+      have he : ({ offers := a.offers ++ o.offers, catchAll := none.or o.catchAll, domain := a.domain } : Offers).calls =
+          a.calls ++ o.calls := by
+        simp only [Offers.calls, hca, Option.none_or, Option.toList_none, List.append_nil, List.map_append,
+          List.append_assoc]
+      obtain ⟨k1, k2⟩ := key _ (List.Sublist.refl _)
+      rw [he]
+      refine ⟨k1, fun c hc => ?_⟩
+      rcases k2 c hc with hc | hc
+      · exact List.mem_append_left _ (List.mem_append_left _ hc)
+      · simp only [Offers.calls, List.map_append, List.mem_append] at hc
+        simp only [Option.none_or, List.mem_append]
+        rcases hc with hc | hc
+        · exact .inl (.inr hc)
+        · right; cases hoc : o.catchAll <;> simp_all
+
+/-- One meaning at a position: each call `choose` can make there is made by
+one rule. -/
+theorem offersAt_nodup (sys : System) (s : State) : (sys.offersAt s).calls.Nodup :=
+  offersNoting_nodup s _ _ _
 
 /-- The offer a hand of class `i`, with its honours at `p`, chooses at `s`. -/
 def choose (sys : System) (s : State) (i : Nat) (p : Placement) : Option Offer :=
   pick (sys.offersAt s) (s.dealable.testBit i) i p
 
-/-- Does some offer ask where honours are? Then which call a hand chooses can
-depend on its placement, not only its class. -/
-def _root_.Bid.Offers.refined (o : Offers) : Bool := o.offers.any (·.needs.hasPlaced)
-
-/-- Does class `i` show `call` at a position with offers `o`? Where offers ask
-where honours are, when some placement of a class the seat can hold chooses it;
-elsewhere, when the class chooses it, at any placement. -/
-def showsAt (o : Offers) (dealable holdable : Bool) (call : Call) (i : Nat) : Bool :=
-  if o.refined then
-    holdable && match HandClass.all[i]? with
-      | some c => (placements c).any fun p => (pick o dealable i p).any (·.call == call)
-      | none => false
-  else (pick o dealable i default).any (·.call == call)
 
 /-- The hands that show `call` given the offers `o` and the masks of the hands
 the deck allows and the seat can hold. Each mask is read into an array once. -/
@@ -965,35 +945,10 @@ theorem shown_disjoint (sys : System) (s : State) {a b : Call} (hab : a ≠ b)
     · subst h1; simp [hab]
     · simp [h1]
 
-/-- The offer of `call` in `o`, if there is one. -/
-def _root_.Bid.Offers.find (o : Offers) (call : Call) : Option Offer :=
-  (o.offers.find? (·.call == call)).or (o.catchAll.filter (·.call == call))
 
 /-- The offer of `call` at `s`, if the system makes it. -/
 def offerFor (sys : System) (s : State) (call : Call) : Option Offer :=
   (sys.offersAt s).find call
-
-/-- The suit a bid shows naturally: its own, when some term of what it needs
-asks four or more cards there. -/
-def showsSuitOf (call : Call) (needs : Constraint) : Option Suit :=
-  match call with
-  | .bid ⟨_, .suit t, _⟩ =>
-    if needs.terms.any fun term => term.bounds.any fun b =>
-        b.metric == .length t && b.range.min.any (· ≥ 4) then some t
-    else none
-  | _ => none
-
-/-- The state after `call`, given the offers at `s` and the hands each call
-shows there (`shownBy`): what the hands that choose it show, and what its rule
-does. A call the system does not offer shows every hand and does nothing. -/
-def advanceIn (offers : Offers) (shows : Call → Nat) (s : State) (call : Call) : State :=
-  match offers.find call with
-  | none => s.step call { shows := Mask.full }
-  | some o =>
-    let r := o.rule
-    s.step call
-      { shows := shows call, force := r.force, asking := r.asking,
-        agree := r.agree, showsSuit := showsSuitOf call o.needs, sets := r.sets, tag := r.tag }
 
 /-- The state after `call`: `advanceIn` with the offers at `s` and the hands
 each call shows there, which give the offer and the hands it shows (`offerFor`
@@ -1007,27 +962,6 @@ def advance (sys : System) (s : State) (call : Call) : State :=
     let holdable := s.holdable
     let offers := sys.offersWith s holdable
     advanceIn offers (shownBy offers holdable holdable) s call
-
-/-- The offer a hand of class `c`, with its honours at `p`, takes from `o`,
-whether or not the seat could hold it: the best that fits it, the first
-written among equals; failing that, the catch-all, if there is one. -/
-def pickAny (o : Offers) (c : HandClass) (p : Placement) : Option Offer :=
-  (best (·.needs.holdsAt c p) Offer.beats o.offers).or o.catchAll
-
-/-- Where `pickClass` takes an offer, `pickAny` takes the same one. -/
-theorem pickAny_of_pickClass {o : Offers} {dealable : Bool} {c : HandClass} {p : Placement} {x : Offer}
-    (h : pickClass o dealable c p = some x) : pickAny o c p = some x := by
-  unfold pickClass at h
-  unfold pickAny
-  cases hb : best (·.needs.holdsAt c p) Offer.beats o.offers with
-  | some a =>
-    rw [hb, Option.some_or] at h
-    rw [Option.some_or]
-    exact h
-  | none =>
-    rw [hb, Option.none_or, Option.filter_eq_some_iff] at h
-    rw [Option.none_or]
-    exact h.1
 
 /-- The state after `calls`, North dealing. Passes before the first bid are
 left out: the opening position is the same after them. Every call is made by

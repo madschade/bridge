@@ -4,18 +4,20 @@ import Bid.Build.Json
 /-!
 # `when`
 
-In: a constraint. Out: its `when`, the JSON an export writes for the hands a
-call needs.
+In: a constraint. Out: its `when` (`whenOf`), the hands a call needs as the
+runtimes read them (`When`, `When.admits`), and the JSON an export writes of it
+(`whenJson`).
 
 The terms are first put in normal form: in each term, the ranges on one
 quantity are intersected and repeated comparisons dropped; a term whose ranges
 do not meet is dropped; repeated terms are dropped, the first kept. Then
 what every term has in common is written at the top level, and the rest as
 choices that vary independently: one choice as `anyOf`, several as `allOf` of
-`anyOf`s. A case a broader case covers is left out. The hands admitted are the
-same.
+`anyOf`s, where every way to take one case of each choice covers a term
+(`factors`); otherwise the rest as one `anyOf`. A case a broader case covers
+is left out. A second bound on a key goes in `allOf`. The hands admitted are
+the same (`Build/WhenLemmas.lean`).
 -/
-
 namespace Bid.Build
 
 open Bid
@@ -79,13 +81,13 @@ def name : Quantity → List String
 
 end Quantity
 
+def placeLt (a b : Nat × Int) : Bool := a.1 < b.1 || (a.1 == b.1 && a.2 < b.2)
+
 def lexLt : List String → List String → Bool
   | [], [] => false
   | [], _ :: _ => true
   | _ :: _, [] => false
   | a :: as, b :: bs => if a == b then lexLt as bs else a < b
-
-def placeLt (a b : Nat × Int) : Bool := a.1 < b.1 || (a.1 == b.1 && a.2 < b.2)
 
 /-- A comparison as text, `H>S` or `H>=S`: the order comparisons are written in. -/
 def longerText (l : Longer) : String :=
@@ -94,7 +96,7 @@ def longerText (l : Longer) : String :=
 /-- A set of atoms, in one fixed order so equal sets are equal lists: by
 quantity, each held once. -/
 def canon (xs : List Atom) : List Atom :=
-  (xs.toArray.qsort fun a b => lexLt a.1.name b.1.name).toList
+  xs.mergeSort fun a b => !lexLt b.1.name a.1.name
 
 def dedupe {α} [BEq α] (xs : List α) : List α :=
   xs.foldl (init := []) fun acc x => if acc.contains x then acc else acc ++ [x]
@@ -108,71 +110,168 @@ def Range.meet (a b : Range) : Option Range :=
   | some l, some h => if l > h then none else some ⟨lo, hi⟩
   | _, _ => some ⟨lo, hi⟩
 
+/-- `x` with range `m` if it is on `q`. -/
+def setRange (q : Quantity) (m : Range) (x : Quantity × Range) : Quantity × Range :=
+  if x.1 == q then (x.1, m) else x
+
+/-- `merged` with the range `x.2` on `x.1` intersected in, or added if
+`merged` has none on it. None if the ranges do not meet. -/
+def mergeRange (merged : List (Quantity × Range)) (x : Quantity × Range) : Option (List (Quantity × Range)) :=
+  match merged.lookup x.1 with
+  | none => some (merged ++ [x])
+  | some held => (Range.meet held x.2).map fun m => merged.map (setRange x.1 m)
+
+/-- A term's ranges, each on its quantity. -/
+def ranged (t : Term) : List (Quantity × Range) :=
+  t.bounds.map (fun b => (.metric b.metric, b.range)) ++ t.placed.map fun x => (.placed x.1, x.2)
+
 /-- A term's atoms in normal form: each quantity's ranges intersected, each
 comparison and note once. None if two ranges on one quantity do not meet. -/
 def normalTerm (t : Term) : Option (List Atom) := do
-  let ranged : List (Quantity × Range) :=
-    t.bounds.map (fun b => (.metric b.metric, b.range)) ++ t.placed.map fun (p, r) => (.placed p, r)
-  let mut merged : List (Quantity × Range) := []
-  for (q, r) in ranged do
-    match merged.lookup q with
-    | none => merged := merged ++ [(q, r)]
-    | some held =>
-      let m ← Range.meet held r
-      merged := merged.map fun (q', r') => if q' == q then (q', m) else (q', r')
-  let longer := dedupe t.longer
-  return canon (merged.map (fun (q, r) => (q, some r)) ++ longer.map (fun l => (.longer l, none)) ++
+  let merged ← (ranged t).foldlM mergeRange []
+  return canon (merged.map (fun x => (x.1, some x.2)) ++ (dedupe t.longer).map (fun l => (.longer l, none)) ++
     (dedupe t.notes).map fun n => (.note n, none))
 
 /-- A constraint's terms in normal form. -/
 def normalTerms (k : Constraint) : List (List Atom) := dedupe (k.terms.filterMap normalTerm)
 
+/-- A `when` as the runtimes read it (`bridgetypes/when.py`): a range for
+each key, per suit for those by suit, the trump with those counted for one,
+the comparisons, the notes, the cases of `anyOf` and the groups of `allOf`.
+A key left out holds for every hand. -/
+structure When where
+  hcp : Option Range := none
+  totalPoints : Option Range := none
+  supportPoints : Option (Suit × Range) := none
+  ruleOf20 : Option Range := none
+  length : Suit → Option Range := fun _ => none
+  shortness : Option Range := none
+  doubletons : Option Range := none
+  aces : Option Range := none
+  kings : Option Range := none
+  qj : Option Range := none
+  top : Suit → Option Range := fun _ => none
+  ak : Suit → Option Range := fun _ => none
+  sideAk : Option (Suit × Range) := none
+  longer : List Longer := []
+  notes : List String := []
+  anyOf : Option (List When) := none
+  allOf : List When := []
+
+theorem anyOf_lt {w : When} {vs : List When} {v : When} (h : w.anyOf = some vs) (hv : v ∈ vs) :
+    sizeOf v < sizeOf w := by
+  have := List.sizeOf_lt_of_mem hv
+  cases w; simp only at h; subst h; simp only [When.mk.sizeOf_spec, Option.some.sizeOf_spec]; omega
+
+theorem allOf_lt {w : When} {v : When} (hv : v ∈ w.allOf) : sizeOf v < sizeOf w := by
+  have := List.sizeOf_lt_of_mem hv
+  cases w; simp only [When.mk.sizeOf_spec]; simp only at this; omega
+
+/-- Is `v` in the range, if there is one? -/
+def inRange (v : Nat) : Option Range → Bool
+  | none => true
+  | some r => r.contains v
+
+/-- Is each suit's count in its range, if it has one? -/
+def inRanges (v : Suit → Nat) (rs : Suit → Option Range) : Bool := Suit.all.all fun s => inRange (v s) (rs s)
+
+/-- Is the count for the trump in its range, if there is one? -/
+def inTrumpRange (v : Suit → Nat) : Option (Suit × Range) → Bool
+  | none => true
+  | some (t, r) => r.contains (v t)
+
+/-- Does a hand of class `c` with its honours at `p` meet each key of `w`
+but `anyOf` and `allOf`? Notes hold for every hand. -/
+def When.keysHold (w : When) (c : HandClass) (p : Placement) : Bool :=
+  inRange c.hcp w.hcp && inRange c.totalPoints w.totalPoints && inTrumpRange c.supportPoints w.supportPoints &&
+    inRange c.ruleOf20 w.ruleOf20 && inRanges c.length w.length && inRange c.shortest w.shortness &&
+    inRange c.doubletons w.doubletons && inRange c.aces w.aces && inRange c.kings w.kings &&
+    inRange c.queensJacks w.qj && inRanges (fun s => (Placed.top s).count p) w.top &&
+    inRanges (fun s => (Placed.ak s).count p) w.ak && inTrumpRange (fun t => (Placed.sideAk t).count p) w.sideAk &&
+    w.longer.all (·.holds c)
+
+/-- Does a hand of class `c` with its honours at `p` meet `w`: every key it
+has, one case of `anyOf`, and every group of `allOf`? As `matches` in
+`bidreader/when.py` and `ts/runtime.ts`. -/
+def When.admits (w : When) (c : HandClass) (p : Placement) : Bool :=
+  w.keysHold c p && (match h : w.anyOf with
+      | none => true
+      | some vs => vs.attach.any fun ⟨v, hv⟩ =>
+        have : sizeOf v < sizeOf w := anyOf_lt h hv
+        v.admits c p) &&
+    w.allOf.attach.all fun ⟨v, hv⟩ =>
+      have : sizeOf v < sizeOf w := allOf_lt hv
+      v.admits c p
+termination_by w
+
 def limitsJson (r : Range) : List (String × Json) :=
   (r.min.map fun v => ("min", Json.int v)).toList ++ (r.max.map fun v => ("max", Json.int v)).toList
 
-/-- A term's `when`: its bounds in metric order, each kind of metric under its
-key, then its comparisons, then its notes. -/
-def termJson (atoms : List Atom) : Json := Id.run do
-  let ranged := (atoms.filterMap fun (q, r) => r.map (q, ·)).toArray.qsort
-    (fun a b => placeLt a.1.place b.1.place) |>.toList
-  let mut out : List (String × Json) := []
-  let mut perSuit : List (String × List (String × Json)) := []
-  let flush (out : List (String × Json)) (perSuit : List (String × List (String × Json))) :=
-    out ++ perSuit.map fun (k, kvs) => (k, Json.obj kvs)
-  let mut lastKind : Nat := 99
-  for (q, r) in ranged do
-    let kind := q.place.1
-    if kind != lastKind then
-      out := flush out perSuit
-      perSuit := []
-      lastKind := kind
-    let lim := Json.obj (limitsJson r)
-    let trumped (t : Suit) := Json.obj (("trump", Json.str (suitLetter t)) :: limitsJson r)
-    match q with
-    | .metric .hcp => out := out ++ [("hcp", lim)]
-    | .metric .totalPoints => out := out ++ [("totalPoints", lim)]
-    | .metric (.supportPoints t) => out := out ++ [("supportPoints", trumped t)]
-    | .metric .ruleOf20 => out := out ++ [("ruleOf20", lim)]
-    | .metric (.length s) => perSuit := [("length", ((perSuit.lookup "length").getD []) ++ [(suitLetter s, lim)])]
-    | .metric .shortness => out := out ++ [("shortness", lim)]
-    | .metric .doubletons => out := out ++ [("doubletons", lim)]
-    | .metric .aces => out := out ++ [("aces", lim)]
-    | .metric .kings => out := out ++ [("kings", lim)]
-    | .metric .queensJacks => out := out ++ [("qj", lim)]
-    | .placed (.top s) => perSuit := [("top", ((perSuit.lookup "top").getD []) ++ [(suitLetter s, lim)])]
-    | .placed (.ak s) => perSuit := [("ak", ((perSuit.lookup "ak").getD []) ++ [(suitLetter s, lim)])]
-    | .placed (.sideAk t) => out := out ++ [("sideAk", trumped t)]
-    | .longer _ | .note _ => pure ()
-  out := flush out perSuit
-  let longer := (atoms.filterMap fun (q, _) => match q with | .longer l => some l | _ => none).toArray.qsort
-    (fun a b => longerText a < longerText b) |>.toList
-  if !longer.isEmpty then
-    out := out ++ [("longer", Json.arr (longer.map fun l =>
+/-- The key `k` with its range, if there is one. -/
+def rangeKey (k : String) (r : Option Range) : List (String × Json) :=
+  (r.map fun r => (k, Json.obj (limitsJson r))).toList
+
+/-- The key `k` with the range of each suit that has one, if any does. -/
+def suitsKey (k : String) (rs : Suit → Option Range) : List (String × Json) :=
+  let es := Suit.all.filterMap fun s => (rs s).map fun r => (suitLetter s, Json.obj (limitsJson r))
+  if es.isEmpty then [] else [(k, Json.obj es)]
+
+/-- The key `k` with its trump and range, if there is one. -/
+def trumpKey (k : String) (r : Option (Suit × Range)) : List (String × Json) :=
+  (r.map fun (t, r) => (k, Json.obj (("trump", Json.str (suitLetter t)) :: limitsJson r))).toList
+
+/-- `w` as JSON: each key it has, in a fixed order. -/
+def When.toJson (w : When) : Json :=
+  .obj (rangeKey "hcp" w.hcp ++ rangeKey "totalPoints" w.totalPoints ++ trumpKey "supportPoints" w.supportPoints ++
+    rangeKey "ruleOf20" w.ruleOf20 ++ suitsKey "length" w.length ++ rangeKey "shortness" w.shortness ++
+    rangeKey "doubletons" w.doubletons ++ rangeKey "aces" w.aces ++ rangeKey "kings" w.kings ++
+    rangeKey "qj" w.qj ++ suitsKey "top" w.top ++ suitsKey "ak" w.ak ++ trumpKey "sideAk" w.sideAk ++
+    (if w.longer.isEmpty then [] else [("longer", Json.arr (w.longer.map fun l =>
       Json.obj ([("longer", Json.str (suitLetter l.longer)), ("shorter", Json.str (suitLetter l.shorter))] ++
-        if l.orEqual then [("orEqual", Json.bool true)] else [])))]
-  let notes := atoms.filterMap fun (q, _) => match q with | .note n => some n | _ => none
-  if !notes.isEmpty then out := out ++ [("notes", Json.strs notes)]
-  return Json.obj out
+        if l.orEqual then [("orEqual", Json.bool true)] else [])))]) ++
+    (if w.notes.isEmpty then [] else [("notes", Json.strs w.notes)]) ++
+    (match h : w.anyOf with
+      | none => []
+      | some vs => [("anyOf", Json.arr (vs.attach.map fun ⟨v, hv⟩ =>
+        have : sizeOf v < sizeOf w := anyOf_lt h hv
+        v.toJson))]) ++
+    (if w.allOf.isEmpty then [] else [("allOf", Json.arr (w.allOf.attach.map fun ⟨v, hv⟩ =>
+      have : sizeOf v < sizeOf w := allOf_lt hv
+      v.toJson))]))
+termination_by w
+
+/-- `w` with a range set by `set` if `free` says its key is free, else with
+one more group of `allOf` that has only that range. -/
+def When.put (w : When) (free : When → Bool) (set : When → When) : When :=
+  if free w then set w else { w with allOf := w.allOf ++ [set {}] }
+
+/-- `rs` with `r` for suit `s`. -/
+def setSuit (rs : Suit → Option Range) (s : Suit) (r : Range) : Suit → Option Range :=
+  fun s' => if s' = s then some r else rs s'
+
+/-- `w` with one more atom. -/
+def When.add (w : When) : Atom → When
+  | (.metric .hcp, some r) => w.put (·.hcp.isNone) ({ · with hcp := some r })
+  | (.metric .totalPoints, some r) => w.put (·.totalPoints.isNone) ({ · with totalPoints := some r })
+  | (.metric (.supportPoints t), some r) => w.put (·.supportPoints.isNone) ({ · with supportPoints := some (t, r) })
+  | (.metric .ruleOf20, some r) => w.put (·.ruleOf20.isNone) ({ · with ruleOf20 := some r })
+  | (.metric (.length s), some r) => w.put (·.length s |>.isNone) fun w => { w with length := setSuit w.length s r }
+  | (.metric .shortness, some r) => w.put (·.shortness.isNone) ({ · with shortness := some r })
+  | (.metric .doubletons, some r) => w.put (·.doubletons.isNone) ({ · with doubletons := some r })
+  | (.metric .aces, some r) => w.put (·.aces.isNone) ({ · with aces := some r })
+  | (.metric .kings, some r) => w.put (·.kings.isNone) ({ · with kings := some r })
+  | (.metric .queensJacks, some r) => w.put (·.qj.isNone) ({ · with qj := some r })
+  | (.placed (.top s), some r) => w.put (·.top s |>.isNone) fun w => { w with top := setSuit w.top s r }
+  | (.placed (.ak s), some r) => w.put (·.ak s |>.isNone) fun w => { w with ak := setSuit w.ak s r }
+  | (.placed (.sideAk t), some r) => w.put (·.sideAk.isNone) ({ · with sideAk := some (t, r) })
+  | (.longer l, _) => { w with longer := w.longer ++ [l] }
+  | (.note n, _) => { w with notes := w.notes ++ [n] }
+  | (_, none) => w
+
+/-- A term's `when`: its atoms, the comparisons in the order of their text. -/
+def termWhen (atoms : List Atom) : When :=
+  let w := atoms.foldl When.add {}
+  { w with longer := w.longer.mergeSort fun a b => decide (longerText a ≤ longerText b) }
 
 def project (t : List Atom) (keys : List Quantity) : List Atom := t.filter fun a => keys.contains a.1
 
@@ -213,41 +312,79 @@ def groups (terms : List (List Atom)) : List (List Quantity) := Id.run do
   let gs := byRoot.map (·.2)
   return if isProduct terms gs then gs else [keys]
 
+/-- Is a lower bound `held` at least `bound`, if there is one? -/
+def atLeast : Option Int → Option Int → Bool
+  | _, none => true
+  | some h, some b => h ≥ b
+  | none, some _ => false
+
+/-- Is an upper bound `held` at most `bound`, if there is one? -/
+def atMost : Option Int → Option Int → Bool
+  | _, none => true
+  | some h, some b => h ≤ b
+  | none, some _ => false
+
+/-- Is every value in `held` in `bound`? -/
+def tighter (held bound : Range) : Bool := atLeast held.min bound.min && atMost held.max bound.max
+
+/-- Does a bound `held` on a quantity meet `bound` at least as tightly? A
+quantity without a range meets any bound without one. -/
+def fits : Option Range → Option Range → Bool
+  | none, _ => true
+  | some b, some h => tighter h b
+  | some _, none => false
+
 /-- Does every hand `narrow` admits meet `broad`: is each of `broad`'s bounds
 one `narrow` meets at least as tightly? -/
 def within (narrow broad : List Atom) : Bool :=
-  broad.all fun (q, bound) =>
-    match narrow.lookup q with
+  broad.all fun x =>
+    match narrow.lookup x.1 with
     | none => false
-    | some held =>
-      match bound, held with
-      | some b, some h =>
-        (b.min.isNone || (h.min.isSome && h.min.get! ≥ b.min.get!)) &&
-          (b.max.isNone || (h.max.isSome && h.max.get! ≤ b.max.get!))
-      | _, _ => true
+    | some held => fits x.2 held
+
+/-- Does term `u` cover term `t`, each with its place: is every hand `t`
+admits one `u` does, `u` strictly broader or the earlier? -/
+def beats (u t : List Atom × Nat) : Bool :=
+  u.2 != t.2 && within t.1 u.1 && (!within u.1 t.1 || u.2 < t.2)
 
 /-- The terms less any a broader one admits. -/
 def dropCovered (terms : List (List Atom)) : List (List Atom) :=
   let indexed := terms.zipIdx
-  indexed.filterMap fun (t, i) =>
-    let covered := indexed.any fun (u, j) => j != i && within t u && (!within u t || j < i)
-    if covered then none else some t
+  indexed.filterMap fun x => if indexed.any (beats · x) then none else some x.1
 
-/-- The `when` of a constraint. One with no term admits no hand, and is
-written as a range no hand meets. -/
-def whenJson (k : Constraint) : Json :=
-  let terms := dropCovered (normalTerms k)
-  match terms with
-  | [] => Json.obj [("hcp", Json.obj [("min", Json.int 99)]), ("notes", Json.strs ["unsatisfiable"])]
-  | first :: _ =>
+/-- Every way to take one of each list. -/
+def combos {α : Type} : List (List α) → List (List α)
+  | [] => [[]]
+  | l :: ls => l.flatMap fun x => (combos ls).map (x :: ·)
+
+/-- Does every way to take one case of each choice cover a term of `rest`:
+are all of some term's atoms in the cases taken? -/
+def factors (rest : List (List Atom)) (choices : List (List (List Atom))) : Bool :=
+  (combos choices).all fun cs => rest.any fun t => t.all fun a => cs.any (·.contains a)
+
+/-- The HCP no hand has: an unsatisfiable `when` asks for at least this. -/
+def unsatisfiableHcp : Int := 99
+
+/-- The `when` of a constraint. One with no term admits no hand, and asks for
+more HCP than any hand has. -/
+def whenOf (k : Constraint) : When :=
+  match dropCovered (normalTerms k) with
+  | [] => { hcp := some { min := some unsatisfiableHcp }, notes := ["unsatisfiable"] }
+  | first :: more =>
+    let terms := first :: more
     let shared := first.filter fun a => terms.all (·.contains a)
     let rest := dedupe (terms.map fun t => t.filter fun a => !shared.contains a)
-    let choices := if rest.length > 1 then
-        (groups rest).map fun g => (dedupe (rest.map (project · g))).map termJson
-      else []
-    match termJson shared, choices with
-    | .obj kvs, [one] => .obj (kvs ++ [("anyOf", .arr one)])
-    | .obj kvs, _ :: _ :: _ => .obj (kvs ++ [("allOf", .arr (choices.map fun cs => .obj [("anyOf", .arr cs)]))])
-    | j, _ => j
+    let w := termWhen shared
+    if rest.length > 1 then
+      let choices := (groups rest).map fun g => dedupe (rest.map (project · g))
+      if factors rest choices then
+        match choices with
+        | [one] => { w with anyOf := some (one.map termWhen) }
+        | _ => { w with allOf := w.allOf ++ choices.map fun cs => { anyOf := some (cs.map termWhen) } }
+      else { w with anyOf := some (rest.map termWhen) }
+    else w
+
+/-- The `when` of a constraint as JSON. -/
+def whenJson (k : Constraint) : Json := (whenOf k).toJson
 
 end Bid.Build

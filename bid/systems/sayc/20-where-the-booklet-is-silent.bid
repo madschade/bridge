@@ -177,7 +177,7 @@ extend on responder, our-calls 1, partner-opened 2C, partner-calls >=2, partner-
 
 # Responder facing a forcing call at the third turn: opener cannot be left to
 # play a partscore with 22, so we have to speak.
-# TODO: responder's slam tries below game in a 2C auction.
+# sayc has no slam tries below game for responder in a 2C auction.
 on responder, our-calls 2, partner-opened 2C, fit as F, forcing, no-intervening-bid
   cover
   trump {F}
@@ -724,7 +724,6 @@ extend on anyone, asking sos, we-bid suit as W
     why   Six or more of the doubled suit: this is still the best contract.
 
 # --- opener's rebid after their overcall -----------------------------------------
-# TODO: over an overcall of partner's forcing response (1C P 1H 1S), the pass
-# and the penalty double the overcall makes available.
-# TODO: when partner passed their overcall (1C 1S P P), the rebids for the
-# remaining hands, then `cover`.
+# Not yet in sayc: opener's pass and penalty double over an overcall of
+# partner's forcing response (1C P 1H 1S), and, when partner passed their
+# overcall (1C 1S P P), a rebid for every hand.

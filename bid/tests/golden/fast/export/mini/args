@@ -1,8 +1,0 @@
---src
-{bid}/tests/fixtures/mini
---no-colour
-export
---to
-{out}
---create
---force

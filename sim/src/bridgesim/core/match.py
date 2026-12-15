@@ -197,7 +197,7 @@ class Report:
                 f"  won {s.won}  lost {s.lost}  tied {s.tied}  win rate {s.win_rate:.1%}",
                 f"  declared {s.declared}, made {s.made} ({s.make_rate:.1%})",
                 f"  contracts: {contracts or '-'}",
-                f"  calls with no rule: {s.unfound} of {s.calls} ({unfound:.1%})",
+                f"  calls the system does not make: {s.unfound} of {s.calls} ({unfound:.1%})",
             ]
         return "\n".join(lines)
 
