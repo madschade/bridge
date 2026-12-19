@@ -126,8 +126,10 @@ def offers (sys : System) (s : State) : Offers :=
 
 /-! ## The state after each call -/
 
-/-- The classes that show `call` at `s`: those that take it (`showsAt`), a
-class the seat can be dealt among them only. -/
+/-- The classes that show `call` at `s`: those that take it (`showsAt`). Where
+an offer asks where honours are, only classes the seat can be dealt; elsewhere
+every class whose best offer is the call, and the catch-all's classes only
+where the seat can be dealt them. -/
 def shows (sys : System) (s : State) (call : Call) : Nat :=
   setMask fun i => showsAt (offers sys s) (dealable s i) call i
 

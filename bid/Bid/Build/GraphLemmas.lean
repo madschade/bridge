@@ -10,6 +10,9 @@ whose guards have no literal list of names (`System.noNames`):
   to from the root (`Walked`) has its slot worked out.
 - `walkWith_checks`: the checks of every position the walk can go to are
   reported.
+- `walkWith_reports`: so the checks of the root and of every position the
+  walk can go to are in the graph's diagnostics, by level, message and place:
+  every key the walk reports is of a diagnostic in its graph (`DiagOk`).
 - `walkWith_neverChosen`, `walkWith_neverNeeded`: the end-of-run report names
   a rule as never chosen exactly when the root or some position the walk goes
   to offers it and none chooses it, and a bare `else` as never needed exactly
@@ -1031,6 +1034,133 @@ theorem walkWith_checks (hn : sys.noNames = true) (hf : FetchOk f sys) {q : Pos}
   obtain ⟨r, hr, hrs, -, hd⟩ := hgood _ (hdone q hq)
   rw [← expansion_of_slot sys hn (hq.proper sys) hr hrs]
   exact hd
+
+/-! ## Reported diagnostics are in the graph -/
+
+/-- Every key `st` reported is of a diagnostic in its graph. -/
+def DiagOk (st : Walk) : Prop := ∀ k, st.reported.contains k = true → ∃ d ∈ st.graph.diagnostics, dkey d = k
+
+theorem DiagOk.of_same {st st' : Walk} (h : DiagOk st) (hr : st'.reported = st.reported)
+    (hd : st'.graph.diagnostics = st.graph.diagnostics) : DiagOk st' := by
+  intro k hk
+  rw [hr] at hk
+  rw [hd]
+  exact h k hk
+
+theorem report_diagOk {st : Walk} (h : DiagOk st) (d : Diagnostic) : DiagOk (st.report d) := by
+  unfold Walk.report
+  dsimp only
+  split
+  · exact h
+  · intro k hk
+    simp only [Std.HashSet.contains_insert, Bool.or_eq_true, beq_iff_eq] at hk
+    rcases hk with hk | hk
+    · exact ⟨d, Array.mem_push_self, hk⟩
+    · obtain ⟨d', hd', hk'⟩ := h k hk
+      exact ⟨d', Array.mem_push_of_mem _ hd', hk'⟩
+
+theorem foldl_report_diagOk {α : Type} (l : List α) (g : α → Diagnostic) {st : Walk} (h : DiagOk st) :
+    DiagOk (l.foldl (fun st t => st.report (g t)) st) := by
+  induction l generalizing st with
+  | nil => exact h
+  | cons a l ih => exact ih (report_diagOk h (g a))
+
+theorem note_diagOk {st : Walk} (h : DiagOk st) (c : Checked) (path : String) : DiagOk (st.note c path) := by
+  unfold Walk.note
+  have := foldl_report_diagOk c.diagnostics.toList (fun d => { d with path }) h
+  rw [Array.foldl_toList] at this
+  exact this
+
+theorem gap_same (st : Walk) (p : Pos) (path : String) (dealt : Unit → Bool) :
+    (st.gap p path dealt).reported = st.reported ∧ (st.gap p path dealt).graph.diagnostics = st.graph.diagnostics := by
+  unfold Walk.gap
+  split
+  · exact ⟨rfl, rfl⟩
+  · dsimp only; split <;> exact ⟨rfl, rfl⟩
+
+theorem revisit_diagOk {st : Walk} (h : DiagOk st) (p : Pos) (path : String) (ids : Array Nat) :
+    DiagOk (st.revisit p path ids) := by
+  unfold Walk.revisit
+  dsimp only
+  split
+  · exact h.of_same (gap_same _ _ _ _).1 (gap_same _ _ _ _).2
+  · exact h
+
+theorem finish_diagOk {st : Walk} (h : DiagOk st) (p : Pos) (path : String) (ids : Array Nat) (dealt : Bool) :
+    DiagOk (st.finish p path ids dealt) := by
+  unfold Walk.finish
+  dsimp only
+  split
+  · exact h.of_same (gap_same _ _ _ _).1 (gap_same _ _ _ _).2
+  · exact h
+
+theorem addNode_diagOk {st : Walk} (h : DiagOk st) (k : Key) (node : Node) : DiagOk (st.addNode k node).2 := by
+  unfold Walk.addNode
+  split <;> exact h
+
+/-- What `nodesFrom` keeps of `DiagOk`, given that `walkFrom` one call deeper
+keeps it. -/
+theorem nodes_diagOk {fuel : Nat} (hw : ∀ p path st, DiagOk st → DiagOk ((walkFrom f fuel p path).run st).2)
+    (k : Key) (path : String) :
+    ∀ (calls : List (Item × Next × List Diagnostic)) (ids : Array Nat) (st : Walk), DiagOk st →
+    DiagOk ((nodesFrom f fuel k path calls ids).run st).2 := by
+  intro calls
+  induction calls with
+  | nil => intro ids st hs; rw [nodesFrom_nil]; exact hs
+  | cons c rest ih =>
+    intro ids st hs
+    obtain ⟨it, nx, tie⟩ := c
+    rw [nodesFrom_cons]
+    dsimp only
+    have h1 := addNode_diagOk hs k (Node.mk it.offer.call it.offer.rule it.offer.needs it.catchAll it.priority
+      (k.side == .northSouth) #[])
+    generalize st.addNode k _ = a at h1 ⊢
+    obtain ⟨i, st1⟩ := a
+    dsimp only at h1 ⊢
+    have h2 := foldl_report_diagOk tie (fun t => { t with path := extend path it.offer.call }) h1
+    generalize tie.foldl _ st1 = st2 at h2 ⊢
+    have h3 : DiagOk (stepTo f fuel nx (extend path it.offer.call) st2).2 := by
+      cases nx with
+      | pos q => exact hw q _ st2 h2
+      | capped => exact h2
+      | ends => exact h2
+    generalize stepTo f fuel nx (extend path it.offer.call) st2 = r at h3 ⊢
+    obtain ⟨children, st3⟩ := r
+    exact ih _ _ h3
+
+theorem walk_diagOk : ∀ fuel p path st, DiagOk st → DiagOk ((walkFrom f fuel p path).run st).2 := by
+  intro fuel
+  induction fuel with
+  | zero => intro p path st hs; rw [walkFrom_zero]; exact hs
+  | succ fuel ih =>
+    intro p path st hs
+    rw [walkFrom_run]
+    rcases st.done[p.slot]? with _ | ids
+    · dsimp only
+      have h1 := note_diagOk (st := { st with done := st.done.insert p.slot #[] }) hs (f p).run.checked path
+      have h2 := nodes_diagOk f ih p.slot.1 path (f p).run.calls #[] _ h1
+      generalize (nodesFrom f fuel p.slot.1 path _ #[]).run _ = res at h2 ⊢
+      exact finish_diagOk h2 _ _ _ _
+    · exact revisit_diagOk hs _ _ _
+
+/-- Every key the walk from the root reported is of a diagnostic in its graph. -/
+theorem walkWith_diagOk : DiagOk (walkWith f sys) := by
+  apply nodes_diagOk f (walk_diagOk f _)
+  exact note_diagOk (fun k hk => by simp at hk) _ _
+
+/-- The checks of the root and of every position the walk can go to are in
+the walk's graph, by level, message and place. -/
+theorem walkWith_reports (hn : sys.noNames = true) (hf : FetchOk f sys) {q : Pos}
+    (hq : q = rootPos sys ∨ Walked sys q) :
+    ∀ dg ∈ (expansion q.state q.tiers).checked.diagnostics,
+      ∃ d ∈ (walkWith f sys).graph.diagnostics, dkey d = dkey dg := by
+  intro dg hdg
+  apply walkWith_diagOk f sys
+  rcases hq with rfl | hq
+  · obtain ⟨-, -, -, r, hr, hrs, hd⟩ := walkWith_spec f sys hn hf
+    rw [← expansion_of_slot sys hn (proper_root sys) hr hrs] at hdg
+    exact hd dg hdg
+  · exact walkWith_checks f sys hn hf hq dg hdg
 
 /-- A slot whose checks the walk noted is one of the root or of a position it
 goes to, and the other way round. -/

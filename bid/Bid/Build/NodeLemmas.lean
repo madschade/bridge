@@ -11,6 +11,8 @@ write of it are its rule's, and its `when` is written from its needs.
   any `f` meeting `FetchOk`.
 - `walkWith_offered`: so every node is an offer `Spec.offers` makes at a
   position the walk reaches (`item_offered`, `mem_items`).
+- `item_of_expansion`: and the other way, an offer or catch-all whose call
+  some hand the seat can be dealt shows is an item (`item_of`).
 - `walkWith_children`: each node's children are made at the position after
   its call there (`Placed`, kept by every step of the walk).
 -/
@@ -51,6 +53,54 @@ theorem mem_items {dealable : Nat} {ts : List Situation} {o : Offers} {n : Optio
     rcases hx with ⟨y, hy, rfl, rfl⟩ | ⟨y, hy, rfl, rfl⟩
     · exact ⟨.inl ⟨hy, rfl⟩, rfl, hk⟩
     · exact ⟨.inr ⟨hy, rfl⟩, rfl, hk⟩
+
+theorem mem_forIn_push_of {α β : Type} (l : List α) (acc : Array β) (skip : α → Bool) (g : α → β) {b : β}
+    (h : b ∈ acc ∨ ∃ x ∈ l, skip x = false ∧ b = g x) :
+    b ∈ Id.run (forIn l acc fun x s => if skip x = true then pure (ForInStep.yield s)
+      else pure (ForInStep.yield (s.push (g x)))) := by
+  induction l generalizing acc with
+  | nil =>
+    rcases h with h | ⟨x, hx, -⟩
+    · simpa using h
+    · cases hx
+  | cons x l ih =>
+    simp only [List.forIn_cons]
+    by_cases hs : skip x = true
+    · simp only [hs, ↓reduceIte]
+      apply ih
+      rcases h with h | ⟨y, hy, hk, rfl⟩
+      · exact .inl h
+      · rcases List.mem_cons.mp hy with rfl | hy
+        · rw [hs] at hk; cases hk
+        · exact .inr ⟨y, hy, hk, rfl⟩
+    · simp only [hs, Bool.false_eq_true, ↓reduceIte]
+      apply ih
+      rcases h with h | ⟨y, hy, hk, rfl⟩
+      · exact .inl (Array.mem_push_of_mem _ h)
+      · rcases List.mem_cons.mp hy with rfl | hy
+        · exact .inl Array.mem_push_self
+        · exact .inr ⟨y, hy, hk, rfl⟩
+
+/-- An offer, or the catch-all, whose call some hand the seat can be dealt
+shows is an item. -/
+theorem item_of {dealable : Nat} {ts : List Situation} {o : Offers} {n : Option (Array System.Notice)} {x : Offer}
+    (hx : x ∈ o.offers ∨ o.catchAll = some x) (hs : (System.shownBy o dealable x.call &&& dealable == 0) = false) :
+    ∃ it ∈ (expansionOf dealable ts o n).items, it.offer = x := by
+  unfold expansionOf
+  rcases hx with hx | hx
+  · exact ⟨_, mem_forIn_push_of _ #[] _ _ (.inr ⟨(x, false), by simp [hx], hs, rfl⟩), rfl⟩
+  · exact ⟨_, mem_forIn_push_of _ #[] _ _ (.inr ⟨(x, true), by simp [hx], hs, rfl⟩), rfl⟩
+
+/-- `item_of`, at a position: an offer there, or its catch-all, whose call some
+hand the seat can be dealt shows is an item. -/
+theorem item_of_expansion {s : State} {ts : List Situation} {x : Offer}
+    (hx : x ∈ (expansion s ts).offers.offers ∨ (expansion s ts).offers.catchAll = some x)
+    (hs : (System.shownBy (expansion s ts).offers s.dealable x.call &&& s.dealable == 0) = false) :
+    ∃ it ∈ (expansion s ts).items, it.offer = x := by
+  unfold expansion at hx hs ⊢
+  generalize System.offersNoting s ts s.dealable (Thunk.mk fun _ => s.partnerBounds) = pr at hx hs ⊢
+  obtain ⟨o, n⟩ := pr
+  exact item_of hx hs
 
 /-- Node `n` is a call the system makes at a position the walk can make. -/
 def Made (n : Node) : Prop :=

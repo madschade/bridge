@@ -23,6 +23,8 @@ exactly what they say.
   exactly when some hand the tiers above leave fits no match of its tier, and
   overlaps a sibling exactly when such a hand fits it and another match of its
   tier of priority not above its own.
+- Errors (`check_error`): `check` reports an error where `cover` fails at a
+  situation marked so, and where `overlaps` gives a pair.
 
 `placements_nonempty`, that every class has a placement, is checked with
 `native_decide`, which trusts Lean's compiled code.
@@ -1006,5 +1008,164 @@ theorem mem_usesOf {ms : Array Match} {dealable : Hands} {u : Use} :
   · rintro ⟨k, m, hk, h1, h2, h3, h4⟩
     refine ⟨m, k, by simpa using hk, ?_⟩
     cases u; simp_all
+
+theorem offerMatches_getElem? (d : Nat) (o : Offers) {k : Nat} {x : Offer} (hk : o.offers[k]? = some x) :
+    (offerMatches d o)[k]? =
+      some { offer := x, priority := x.rule.priority - tierStep * x.tier, hands := (universeOf d o).mask x.needs } := by
+  simp [offerMatches, masksOf, List.getElem?_zip_eq_some, hk]
+  exact ⟨x, _, ⟨rfl, rfl⟩, rfl, rfl, rfl⟩
+
+/-- The match of the offer at index `k`: the offer, its priority as the checks
+rank it, and its hands. -/
+theorem matchesOf_getElem? (d : Nat) (ts : List Situation) (o : Offers) {k : Nat} {x : Offer}
+    (hk : o.offers[k]? = some x) :
+    (matchesOf d ts o)[k]? =
+      some { offer := x, priority := x.rule.priority - tierStep * x.tier, hands := (universeOf d o).mask x.needs } := by
+  have h := offerMatches_getElem? d o hk
+  have hlt : k < (offerMatches d o).size := by
+    rcases Array.getElem?_eq_some_iff.mp h with ⟨hlt, -⟩; exact hlt
+  unfold matchesOf
+  split
+  · split
+    · rw [Array.getElem?_push_lt hlt, ← Array.getElem?_eq_getElem]; exact h
+    · exact h
+  · exact h
+/-- A hand of class `i`, at placement `p`, has one place in a position's
+universe: every offer's hands hold it exactly when its needs hold of the hand. -/
+theorem hand_slot (d : Nat) (o : Offers) {i : Nat} {c : HandClass} (hc : HandClass.all[i]? = some c)
+    {p : Placement} (hp : p ∈ placements c) (hd : d.testBit i = true) :
+    ∃ sb j, ∀ y ∈ o.offers, ((universeOf d o).mask y.needs).has sb j = y.needs.holdsAt c p := by
+  have hi : i < HandClass.all.size := (Array.getElem?_eq_some_iff.mp hc).1
+  cases hr : o.refined
+  · have hu : universeOf d o = {} := by simp [universeOf, hr]
+    refine ⟨false, i, fun y hy => ?_⟩
+    have hpl : y.needs.hasPlaced = false := by simpa using List.any_eq_false.mp hr y hy
+    rw [hu, Constraint.holdsAt_of_hasPlaced hpl]
+    exact testBit_fastMask_some _ hc
+  · have hu : universeOf d o = Universe.refined d o := by simp [universeOf, hr]
+    rw [hu]
+    cases hsm : (Universe.refined d o).splitMask.testBit i
+    · refine ⟨false, i, fun y hy => ?_⟩
+      have un := unasked_of_splitMask hsm hd
+      show (without (y.needs.fastMask &&& d) (Universe.refined d o).splitMask).testBit i = _
+      rw [testBit_without, Nat.testBit_and, testBit_fastMask_some _ hc, hd, hsm,
+        holdsAt_of_unasked _ hc (un y hy) p]
+      simp
+    · have hmem : (i, p) ∈ (Universe.refined d o).pairs :=
+        (mem_refined_pairs d o i p).mpr ⟨⟨hi, hsm⟩, by rw [getElem!_of_some hc]; exact hp⟩
+      obtain ⟨n, hn⟩ := List.mem_iff_getElem?.mp hmem
+      refine ⟨true, n, fun y _ => ?_⟩
+      show ((Universe.refined d o).mask y.needs).split.testBit n = _
+      rw [mask_split _ y.needs d rfl (refined_split_lt d o), testBit_ofArray_map, hn]
+      simp [getElem!_of_some hc]
+
+/-- What each step of a loop keeps holds after it. -/
+theorem forIn_inv {α β : Type} (l : List α) (f : α → β → Id (ForInStep β)) (P : β → Prop)
+    (hf : ∀ x ∈ l, ∀ b, P b → P (f x b).run.value) (b : β) (hb : P b) : P (forIn l b f).run := by
+  induction l generalizing b with
+  | nil => exact hb
+  | cons y l ih =>
+    rw [List.forIn_cons]
+    have hy := hf y (List.mem_cons_self ..) b hb
+    simp only [Id.run, bind] at hy ⊢
+    generalize f y b = r at hy ⊢
+    cases r with
+    | done b' => exact hy
+    | yield b' => exact ih (fun x hx => hf x (List.mem_cons_of_mem _ hx)) b' hy
+
+/-- What one step of a loop that never stops early makes, and every step
+keeps, holds after it. -/
+theorem forIn_hit {α β : Type} (l : List α) (f : α → β → Id (ForInStep β)) (Q : β → Prop)
+    (hy : ∀ x b, ∃ b', f x b = .yield b') (hq : ∀ x ∈ l, ∀ b, Q b → Q (f x b).run.value)
+    {x : α} (hx : x ∈ l) (hx' : ∀ b, Q (f x b).run.value) (b : β) : Q (forIn l b f).run := by
+  induction l generalizing b with
+  | nil => cases hx
+  | cons y l ih =>
+    rw [List.forIn_cons]
+    obtain ⟨b', hb'⟩ := hy y b
+    simp only [Id.run, bind] at hx' ⊢
+    rw [hb']
+    rcases List.mem_cons.mp hx with rfl | hx
+    · have := hx' b
+      rw [hb'] at this
+      exact forIn_inv l f Q (fun z hz => hq z (List.mem_cons_of_mem _ hz)) b' this
+    · exact ih (fun z hz => hq z (List.mem_cons_of_mem _ hz)) hx b'
+
+/-- `check` reports an error where `cover` fails at a situation marked so, and
+where two matches of one priority take some hand alike. -/
+theorem check_error {dealable : Nat} {ts : List Situation} (h : ts ≠ []) (o : Offers) (n : Array System.Notice)
+    (hc : ((coverGap dealable o != 0) = true ∧ ∃ c, (ts.take 2).find? (·.cover) = some c) ∨
+      ∃ x, x ∈ overlaps (matchesOf dealable ts o)) :
+    ∃ dg ∈ (check dealable ts o n).diagnostics, dg.level = .error := by
+  cases ts with
+  | nil => exact absurd rfl h
+  | cons t ts =>
+    unfold check
+    simp only [List.head?_cons, Id.run, bind, pure]
+    have hcover : coverGap dealable o = gapOf o (reachableOf dealable o) (masksOf dealable o) := rfl
+    rw [hcover] at hc
+    split
+    · split
+      · rename_i hn
+        (try dsimp only); rw [← Array.forIn_toList]
+        rcases hc with ⟨-, c, hcf⟩ | ⟨x, hx⟩
+        · rw [hcf] at hn; cases hn
+        · apply forIn_hit (Q := fun s : Checked => ∃ dg ∈ s.diagnostics, dg.level = .error) (x := x)
+          · intro x b; (try dsimp only); split <;> (try split) <;> exact ⟨_, rfl⟩
+          · intro y _ b hb
+            try dsimp only
+            split <;> (try split) <;> dsimp only [ForInStep.value]
+            · obtain ⟨dg, hdg, hl⟩ := hb; exact ⟨dg, Array.mem_push_of_mem _ hdg, hl⟩
+            all_goals exact hb
+          · exact Array.mem_toList_iff.mpr hx
+          · intro b
+            obtain ⟨-, a, b', ha, hb, -⟩ := (mem_overlaps _ _ _ _).mp hx
+            try dsimp only
+            simp only [ha, hb, ForInStep.value]
+            exact ⟨_, Array.mem_push_self, rfl⟩
+      · (try dsimp only); rw [← Array.forIn_toList]
+        rcases hc with ⟨-, c, hcf⟩ | ⟨x, hx⟩
+        · apply forIn_inv (P := fun s : Checked => ∃ dg ∈ s.diagnostics, dg.level = .error)
+          · intro y _ b hb
+            try dsimp only
+            split <;> (try split) <;> dsimp only [ForInStep.value]
+            · obtain ⟨dg, hdg, hl⟩ := hb; exact ⟨dg, Array.mem_push_of_mem _ hdg, hl⟩
+            all_goals exact hb
+          · simp only [Std.Legacy.Range.forIn_eq_forIn_range']
+            apply forIn_inv (P := fun p : Checked × Hands => ∃ dg ∈ p.1.diagnostics, dg.level = .error)
+            · intro y _ b hb
+              obtain ⟨dg, hdg, hl⟩ := hb
+              exact ⟨dg, Array.mem_append_left _ hdg, hl⟩
+            · exact ⟨_, Array.mem_push_self, rfl⟩
+        · apply forIn_hit (Q := fun s : Checked => ∃ dg ∈ s.diagnostics, dg.level = .error) (x := x)
+          · intro x b; (try dsimp only); split <;> (try split) <;> exact ⟨_, rfl⟩
+          · intro y _ b hb
+            try dsimp only
+            split <;> (try split) <;> dsimp only [ForInStep.value]
+            · obtain ⟨dg, hdg, hl⟩ := hb; exact ⟨dg, Array.mem_push_of_mem _ hdg, hl⟩
+            all_goals exact hb
+          · exact Array.mem_toList_iff.mpr hx
+          · intro b
+            obtain ⟨-, a, b', ha, hb, -⟩ := (mem_overlaps _ _ _ _).mp hx
+            try dsimp only
+            simp only [ha, hb, ForInStep.value]
+            exact ⟨_, Array.mem_push_self, rfl⟩
+    · rename_i hg
+      (try dsimp only); rw [← Array.forIn_toList]
+      rcases hc with ⟨hg', c, hcf⟩ | ⟨x, hx⟩
+      · exact absurd hg' hg
+      · apply forIn_hit (Q := fun s : Checked => ∃ dg ∈ s.diagnostics, dg.level = .error) (x := x)
+        · intro x b; (try dsimp only); split <;> (try split) <;> exact ⟨_, rfl⟩
+        · intro y _ b hb
+          try dsimp only
+          split <;> (try split) <;> dsimp only [ForInStep.value]
+          · obtain ⟨dg, hdg, hl⟩ := hb; exact ⟨dg, Array.mem_push_of_mem _ hdg, hl⟩
+          all_goals exact hb
+        · exact Array.mem_toList_iff.mpr hx
+        · intro b
+          obtain ⟨-, a, b', ha, hb, -⟩ := (mem_overlaps _ _ _ _).mp hx
+          try dsimp only
+          simp only [ha, hb, ForInStep.value]
+          exact ⟨_, Array.mem_push_self, rfl⟩
 
 end Bid.Build

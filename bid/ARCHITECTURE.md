@@ -155,7 +155,7 @@ main theorem's proof uses; `just proofs` writes its data (`ProofMap.lean`).
 | What | How |
 | ---- | --- |
 | `Hands` and `Core` compute `Spec` | Theorems beside each fast form (`…Lemmas`); `Core/SystemLemmas` proves the offers, shown hands, states and `bidAfter` to be `Spec.System`'s (`bid_eq`). |
-| The checks | Each decides its property, and a theorem says so (below). |
+| The checks | Each decides its property, and a theorem says so (below). A walk reporting no error is of a system that covers and is unambiguous, both stated from `Spec` alone (`Spec/Checked`: `Covers`, `Unambiguous`; `Build/Sound`: `check_sound`): wherever a `cover` set applies, every hand the seat can be dealt gets a call, and no such hand fits two offers of one tier and priority. |
 | The graph | Each node is an offer `Spec` makes at a position the walk reaches, and each child an offer at the position after its call (`Build/NodeLemmas`). The pool's expansions are checked against the slot asked for, so the graph rests on the check, not on the pool's order. |
 | The `when` written out | Holds for exactly the hands its constraint does, under `When.admits`, which the runtimes' `matches` follows key for key (`Build/WhenLemmas`). |
 | JSON | `Json.render` is total, and each string it writes reads back as itself (`Build/JsonLemmas`). |

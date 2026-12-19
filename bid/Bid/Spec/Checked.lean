@@ -27,7 +27,7 @@ before anyone opened is left out, as `replay` leaves it out. -/
 inductive Reaches (sys : System) : State → Prop
   | start : Reaches sys (State.start .north)
   | step {s : State} {c : Call} : Reaches sys s → (s.standing.isSome = true ∨ c ≠ .pass) →
-      shows sys s c ≠ 0 → Reaches sys (advance sys s c)
+      (∃ i, dealable s i = true ∧ (shows sys s c).testBit i = true) → Reaches sys (advance sys s c)
 
 /-- Wherever a situation marked `cover` applies, every hand the seat to call
 can be dealt, within the hands the catch-all is confined to, gets a call. -/
