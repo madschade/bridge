@@ -9,4 +9,5 @@ import Bid.Build.Graph
 import Bid.Build.ShareLemmas
 import Bid.Build.GraphLemmas
 import Bid.Build.NodeLemmas
+import Bid.Build.Sound
 import Bid.Build.Write

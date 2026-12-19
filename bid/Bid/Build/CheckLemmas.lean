@@ -162,7 +162,7 @@ theorem foldl_push_eq (ps : Array Placement) (g : Placement → Bool) (acc : Arr
     rw [← Array.toList_inj]
     simp
 
-theorem lift_split (u : Universe) (h m : Nat) (hu : u.holdable = some h) :
+theorem lift_split (u : Universe) (h m : Nat) (hu : u.dealable = some h) :
     (u.lift m).split =
       Mask.ofArray ((u.pairs.map fun ip => (Mask.toBits m HandClass.all.size).getD ip.1 false).toArray) := by
   unfold Universe.lift
@@ -252,7 +252,7 @@ theorem getElem?_eq_some_getElem! {α : Type} [Inhabited α] (a : Array α) {i :
     a[i]? = some a[i]! := by
   simp [h]
 
-theorem mask_split (u : Universe) (k : Constraint) (h : Nat) (hu : u.holdable = some h)
+theorem mask_split (u : Universe) (k : Constraint) (h : Nat) (hu : u.dealable = some h)
     (hs : ∀ ip ∈ u.split.toList, ip.1 < HandClass.all.size) :
     (u.mask k).split = Mask.ofArray ((u.pairs.map fun ip => k.holdsAt HandClass.all[ip.1]! ip.2).toArray) := by
   unfold Universe.mask
@@ -269,7 +269,7 @@ theorem mask_split (u : Universe) (k : Constraint) (h : Nat) (hu : u.holdable = 
     have hc := getElem?_eq_some_getElem! HandClass.all (hs ip hip)
     exact mask_block k hc ip.2 acc
 
-theorem refined_holdable (d : Nat) (o : Offers) : (Universe.refined d o).holdable = some d := rfl
+theorem refined_dealable (d : Nat) (o : Offers) : (Universe.refined d o).dealable = some d := rfl
 
 theorem mem_membersFast {m len i : Nat} : i ∈ (Mask.membersFast m len).toList ↔ i < len ∧ m.testBit i = true := by
   rw [← Mask.members_eq_membersFast]
@@ -416,7 +416,7 @@ theorem coverGap_refined (d : Nat) (o : Offers) (hr : o.refined = true) :
     unfold coverGap gapOf reachableOf masksOf
     rw [hu]
     simp only [hca, Option.isSome_none, Bool.false_eq_true, ↓reduceIte, Hands.without]
-    rw [foldl_or_whole, foldl_or_split, lift_split _ d _ (refined_holdable d o)]
+    rw [foldl_or_whole, foldl_or_split, lift_split _ d _ (refined_dealable d o)]
     simp only [List.foldl_map]
     have hlw : ((Universe.refined d o).lift (d &&& o.domain.fastMask)).whole =
         without ((d &&& o.domain.fastMask) &&& d) (Universe.refined d o).splitMask := rfl
@@ -858,8 +858,8 @@ theorem has_takenAbove (ms : Array Match) {k : Nat} {m : Match} (hk : ms[k]? = s
 
 /-- A rule is chosen at a position exactly when some hand the seat can hold
 fits it and fits no match of higher priority. -/
-theorem chosen_iff (ms : Array Match) {k : Nat} {m : Match} (hk : ms[k]? = some m) (holdable : Hands) :
-    m.chosen ((takenAbove ms).getD k 0) holdable = true ↔ ∃ s i, m.hands.has s i = true ∧ holdable.has s i = true ∧
+theorem chosen_iff (ms : Array Match) {k : Nat} {m : Match} (hk : ms[k]? = some m) (dealable : Hands) :
+    m.chosen ((takenAbove ms).getD k 0) dealable = true ↔ ∃ s i, m.hands.has s i = true ∧ dealable.has s i = true ∧
       ∀ o ∈ ms.toList, m.priority < o.priority → o.hands.has s i = false := by
   rw [Match.chosen, Hands.ne_zero_iff]
   apply exists_congr; intro s; apply exists_congr; intro i
@@ -993,11 +993,11 @@ theorem check_bareElse {dealable : Nat} {ts : List Situation} (h : ts ≠ []) (o
 
 /-- Each match's use, and only those: at the match's rule, chosen as
 `Match.chosen` says (`chosen_iff`). -/
-theorem mem_usesOf {ms : Array Match} {holdable : Hands} {u : Use} :
-    u ∈ usesOf ms holdable ↔ ∃ (k : Nat) (m : Match), ms[k]? = some m ∧ u.loc = m.offer.rule.loc ∧ u.call = m.offer.call ∧
-      u.chosen = m.chosen ((takenAbove ms).getD k 0) holdable ∧
-      u.takenBy = (if m.chosen ((takenAbove ms).getD k 0) holdable then [] else
-        (ms.toList.filter fun o => o.priority > m.priority && o.hands &&& m.hands &&& holdable != 0).map
+theorem mem_usesOf {ms : Array Match} {dealable : Hands} {u : Use} :
+    u ∈ usesOf ms dealable ↔ ∃ (k : Nat) (m : Match), ms[k]? = some m ∧ u.loc = m.offer.rule.loc ∧ u.call = m.offer.call ∧
+      u.chosen = m.chosen ((takenAbove ms).getD k 0) dealable ∧
+      u.takenBy = (if m.chosen ((takenAbove ms).getD k 0) dealable then [] else
+        (ms.toList.filter fun o => o.priority > m.priority && o.hands &&& m.hands &&& dealable != 0).map
           (·.offer.call.segment)) := by
   simp only [usesOf, List.mem_toArray, List.mem_map, Prod.exists, List.mem_zipIdx_iff_getElem?]
   constructor

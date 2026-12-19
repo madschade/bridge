@@ -73,9 +73,9 @@ partial def casesFrom (sys : System) (d : Dispatch) (out : IO.FS.Handle) (seen :
   let slot : Slot := (Build.key s, situationKey ts)
   if (← seen.get).contains slot then return
   seen.modify (·.insert slot)
-  let holdable := s.holdable
-  let o := System.offersOf s ts holdable (Thunk.mk fun _ => s.partnerBounds)
-  let shows := System.shownBy o holdable holdable
+  let dealable := s.dealable
+  let o := System.offersOf s ts dealable (Thunk.mk fun _ => s.partnerBounds)
+  let shows := System.shownBy o dealable
   let auction := if path.isEmpty then "-" else "/".intercalate (path.map (·.segment))
   for call in o.calls do
     match handFor o (shows call) call with

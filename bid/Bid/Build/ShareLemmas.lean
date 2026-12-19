@@ -274,10 +274,10 @@ theorem foldl_ext_mem {α β : Type} {f g : β → α → β} (l : List α) (ini
     rw [h a (List.mem_cons_self ..)]
     exact ih _ fun x hx => h x (List.mem_cons_of_mem _ hx)
 
-theorem offerTierNoting_agree {s s' : State} (ha : State.Agree s s') (partner : Thunk Bounds) (holdable tier : Nat)
+theorem offerTierNoting_agree {s s' : State} (ha : State.Agree s s') (partner : Thunk Bounds) (dealable tier : Nat)
     (taken : List Call) (rules : List Rule) (hr : ∀ r ∈ rules, r.guard.noNames = true) :
-    System.offerTierNoting s partner holdable tier taken rules =
-      System.offerTierNoting s' partner holdable tier taken rules := by
+    System.offerTierNoting s partner dealable tier taken rules =
+      System.offerTierNoting s' partner dealable tier taken rules := by
   have hl : ∀ c, s.legal c = s'.legal c := fun c => by
     rw [show s.legal c = s.strip.legal c from rfl, ha.1]; rfl
   have hat : ∀ p : CallPattern, p.at s = p.at s' := fun p => by
@@ -291,21 +291,21 @@ theorem offerTierNoting_agree {s s' : State} (ha : State.Agree s s') (partner : 
   simp only [System.offerStep, Guard.eval_agree ha (hr r hm), hat, hl, hfit]
 
 theorem offersNoting_agree {s s' : State} (ha : State.Agree s s') (ts : List Situation)
-    (hts : ∀ x ∈ ts, x.noNames = true) (holdable : Nat) (partner : Thunk Bounds) :
-    System.offersNoting s ts holdable partner = System.offersNoting s' ts holdable partner := by
+    (hts : ∀ x ∈ ts, x.noNames = true) (dealable : Nat) (partner : Thunk Bounds) :
+    System.offersNoting s ts dealable partner = System.offersNoting s' ts dealable partner := by
   unfold System.offersNoting
-  rw [foldl_ext_mem (g := System.offersStep s' holdable partner)]
+  rw [foldl_ext_mem (g := System.offersStep s' dealable partner)]
   intro x hx acc
   have := hts x hx
   simp only [Situation.noNames, Bool.and_eq_true, List.all_eq_true] at this
   obtain ⟨a, taken, tier, seen⟩ := acc
-  simp only [System.offersStep, offerTierNoting_agree ha partner holdable tier taken x.rules this.2]
+  simp only [System.offersStep, offerTierNoting_agree ha partner dealable tier taken x.rules this.2]
 
 /-- Alike states expand alike: the same offers, calls, checks and findings. -/
 theorem expansion_agree {s s' : State} (ha : State.Agree s s') (ts : List Situation)
     (hts : ∀ x ∈ ts, x.noNames = true) : expansion s ts = expansion s' ts := by
-  have hh : s.holdable = s'.holdable := by
-    rw [show s.holdable = s.strip.holdable from rfl, ha.1]; rfl
+  have hh : s.dealable = s'.dealable := by
+    rw [show s.dealable = s.strip.dealable from rfl, ha.1]; rfl
   have hp : s.partnerBounds = s'.partnerBounds := by
     rw [show s.partnerBounds = s.strip.partnerBounds from rfl, ha.1]; rfl
   unfold expansion
@@ -340,9 +340,9 @@ theorem next_agree {s s' : State} (h : State.Inv s) (h' : State.Inv s') (ha : St
   split <;> exact State.agree_step h h' ha _ _
 
 /-- A tier's offers are of calls legal at the state. -/
-theorem offerTier_legal (s : State) (partner : Thunk Bounds) (holdable tier : Nat) (taken : List Call)
+theorem offerTier_legal (s : State) (partner : Thunk Bounds) (dealable tier : Nat) (taken : List Call)
     (rules : List Rule) :
-    let o := (System.offerTierNoting s partner holdable tier taken rules).1
+    let o := (System.offerTierNoting s partner dealable tier taken rules).1
     (∀ x ∈ o.offers, s.legal x.call = true) ∧ (∀ x, o.catchAll = some x → s.legal x.call = true) := by
   unfold System.offerTierNoting
   suffices ∀ (acc : Offers × Array System.Notice),
@@ -368,7 +368,7 @@ theorem offerTier_legal (s : State) (partner : Thunk Bounds) (holdable tier : Na
               let m := needs.fastMask
               if m == 0 then
                 (acc, if (r.needsText.splitOn "team").length > 1 then seen else seen.push (.unmeetable r c needs))
-              else if m &&& holdable == 0 then (acc, seen)
+              else if m &&& dealable == 0 then (acc, seen)
               else ({ acc with offers := acc.offers ++ [Offer.make r c tier needs] }, seen)
         | none => (acc, seen)) acc).1
       (∀ x ∈ o.offers, s.legal x.call = true) ∧ (∀ x, o.catchAll = some x → s.legal x.call = true) from
@@ -412,8 +412,8 @@ theorem offerTier_legal (s : State) (partner : Thunk Bounds) (holdable tier : Na
     · exact ⟨h1, h2⟩
 
 /-- Every offer at a state is of a call legal there. -/
-theorem offersNoting_legal (s : State) (ts : List Situation) (holdable : Nat) (partner : Thunk Bounds) :
-    let o := (System.offersNoting s ts holdable partner).1
+theorem offersNoting_legal (s : State) (ts : List Situation) (dealable : Nat) (partner : Thunk Bounds) :
+    let o := (System.offersNoting s ts dealable partner).1
     (∀ x ∈ o.offers, s.legal x.call = true) ∧ (∀ x, o.catchAll = some x → s.legal x.call = true) := by
   unfold System.offersNoting
   simp only
@@ -429,8 +429,8 @@ theorem offersNoting_legal (s : State) (ts : List Situation) (holdable : Nat) (p
     obtain ⟨a, taken, tier, seen⟩ := init
     obtain ⟨h1, h2⟩ := hi
     rw [System.offersStep]
-    have ht := offerTier_legal s partner holdable tier taken t.rules
-    generalize System.offerTierNoting s partner holdable tier taken t.rules = r at ht
+    have ht := offerTier_legal s partner dealable tier taken t.rules
+    generalize System.offerTierNoting s partner dealable tier taken t.rules = r at ht
     obtain ⟨o, more⟩ := r
     obtain ⟨h3, h4⟩ := ht
     refine ⟨fun x hx => ?_, fun x hx => ?_⟩
@@ -443,27 +443,27 @@ theorem offersNoting_legal (s : State) (ts : List Situation) (holdable : Nat) (p
       · exact h4 x hx
 
 /-- The item `expansionOf` makes of an offer. -/
-def itemOf (o : Offers) (holdable : Nat) (ts : List Situation) (x : Offer × Bool) : Item :=
+def itemOf (o : Offers) (dealable : Nat) (ts : List Situation) (x : Offer × Bool) : Item :=
   { offer := x.1, catchAll := x.2,
     priority := if x.2 = true then x.1.rule.priority - tierStep * ((ts.length - 1 : Nat) : Int) * 2
       else x.1.rule.priority - tierStep * x.1.tier,
-    shown := System.shownBy o holdable holdable x.1.call }
+    shown := System.shownBy o dealable x.1.call }
 
 /-- Every call the walk follows from a position is legal there. -/
 theorem items_legal (s : State) (ts : List Situation) {it : Item} (hit : it ∈ (expansion s ts).items) :
     s.legal it.offer.call = true := by
-  have hl := offersNoting_legal s ts s.holdable (Thunk.mk fun _ => s.partnerBounds)
+  have hl := offersNoting_legal s ts s.dealable (Thunk.mk fun _ => s.partnerBounds)
   unfold expansion at hit
   simp only at hit hl
-  generalize System.offersNoting s ts s.holdable (Thunk.mk fun _ => s.partnerBounds) = r at hit hl
+  generalize System.offersNoting s ts s.dealable (Thunk.mk fun _ => s.partnerBounds) = r at hit hl
   obtain ⟨o, notices⟩ := r
   simp only at hl hit
   obtain ⟨h1, h2⟩ := hl
   unfold expansionOf at hit
   simp only [Id.run] at hit
   rw [forIn_eq_foldl_of _ _ _ (fun acc (x : Offer × Bool) =>
-      if (System.shownBy o s.holdable s.holdable x.1.call &&& s.holdable == 0) = true then acc
-      else acc.push (itemOf o s.holdable ts x)) (by intros; split <;> rfl)] at hit
+      if (System.shownBy o s.dealable x.1.call &&& s.dealable == 0) = true then acc
+      else acc.push (itemOf o s.dealable ts x)) (by intros; split <;> rfl)] at hit
   simp only [pure, bind] at hit
   have hall : ∀ x ∈ List.map (fun x => (x, false)) o.offers ++ List.map (fun x => (x, true)) o.catchAll.toList,
       s.legal x.1.call = true := by
@@ -474,8 +474,8 @@ theorem items_legal (s : State) (ts : List Situation) {it : Item} (hit : it ∈ 
   generalize List.map (fun x => (x, false)) o.offers ++ List.map (fun x => (x, true)) o.catchAll.toList = l at hit hall
   suffices ∀ acc : Array Item, (∀ i ∈ acc, s.legal i.offer.call = true) →
       ∀ i ∈ l.foldl (fun acc (x : Offer × Bool) =>
-        if (System.shownBy o s.holdable s.holdable x.1.call &&& s.holdable == 0) = true then acc
-        else acc.push (itemOf o s.holdable ts x)) acc, s.legal i.offer.call = true from
+        if (System.shownBy o s.dealable x.1.call &&& s.dealable == 0) = true then acc
+        else acc.push (itemOf o s.dealable ts x)) acc, s.legal i.offer.call = true from
     this #[] (by simp) it hit
   intro acc hacc
   clear hit

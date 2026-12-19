@@ -297,7 +297,7 @@ theorem get_mk {α : Type} (f : Unit → α) : (Thunk.mk f).get = f () := rfl
 
 /-- `Core`'s offers at a state are the spec's. -/
 theorem offersAt_eq (sys : System) (s : State) : sys.offersAt s = offers sys s := by
-  unfold System.offersAt System.offersWith System.offersOf System.offersNoting offers State.holdable
+  unfold System.offersAt System.offersWith System.offersOf System.offersNoting offers
   have hp : (Thunk.mk fun _ => s.partnerBounds).get = partnerBounds s := by rw [get_mk, partnerBounds_eq]
   have h := foldl_tierStep s _ hp (sys.tiers s) {} [] 0 #[]
   generalize (sys.tiers s).foldl (offersStep s s.dealable (Thunk.mk fun _ => s.partnerBounds)) ({}, [], 0, #[]) = r at h
@@ -316,7 +316,7 @@ theorem testBit_setMask_ge (f : Nat → Bool) {i : Nat} (hi : HandClass.all.size
 
 /-- The hands each call shows, as `Core` works them out, are the spec's. -/
 theorem shownBy_offersAt (sys : System) (s : State) (call : Call) :
-    shownBy (sys.offersAt s) s.dealable s.dealable call = shows sys s call := by
+    shownBy (sys.offersAt s) s.dealable call = shows sys s call := by
   rw [shownBy_eq, shows]
   apply Nat.eq_of_testBit_eq
   intro i
@@ -333,8 +333,8 @@ theorem advance_eq (sys : System) (s : State) (call : Call) : sys.advance s call
   split
   · rfl
   · dsimp only
-    have ho : sys.offersWith s s.holdable = offers sys s := offersAt_eq sys s
-    have hs : shownBy (sys.offersWith s s.holdable) s.holdable s.holdable = shows sys s := by
+    have ho : sys.offersWith s s.dealable = offers sys s := offersAt_eq sys s
+    have hs : shownBy (sys.offersWith s s.dealable) s.dealable = shows sys s := by
       funext call
       exact shownBy_offersAt sys s call
     rw [hs, ho]

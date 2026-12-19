@@ -14,8 +14,8 @@ list of classes in it (`Mask.classesIn`, `Mask.valuesIn`).
 What a guard reads, the state and how a call changes it (`Language/State`,
 `Language/Guard`), and rules, the situations that apply, which offer a hand
 takes and what a call shows (`Language/Rule`) are defined in `Spec`. What is
-here works out, from them, what the seat to call can hold, what partner is
-known to hold, the calls offered, the hands each shows, and the state after
+here works out, from them, what the seat to call can be dealt, what partner
+is known to hold, the calls offered, the hands each shows, and the state after
 each call. `Core`'s `System.advance`, `offersAt` and `shownBy`, which `bidc`
 runs, are proved to be these (`Bid/Core/SystemLemmas.lean`).
 -/
@@ -129,7 +129,7 @@ def offers (sys : System) (s : State) : Offers :=
 /-- The classes that show `call` at `s`: those that take it (`showsAt`), a
 class the seat can be dealt among them only. -/
 def shows (sys : System) (s : State) (call : Call) : Nat :=
-  setMask fun i => showsAt (offers sys s) (dealable s i) (dealable s i) call i
+  setMask fun i => showsAt (offers sys s) (dealable s i) call i
 
 /-- The state after `call` at `s`: with what the rule that offers it does and
 the classes it shows, a call no rule offers showing any. Passes before anyone

@@ -38,11 +38,11 @@ theorem mem_forIn_push {α β : Type} (l : List α) (acc : Array β) (skip : α 
         · exact .inr ⟨x, List.mem_cons_self .., by simpa using hs, rfl⟩
       · exact .inr ⟨y, List.mem_cons_of_mem _ hy, hk, rfl⟩
 
-theorem mem_items {holdable : Nat} {ts : List Situation} {o : Offers} {n : Option (Array System.Notice)}
-    {it : Item} (h : it ∈ (expansionOf holdable ts o n).items) :
+theorem mem_items {dealable : Nat} {ts : List Situation} {o : Offers} {n : Option (Array System.Notice)}
+    {it : Item} (h : it ∈ (expansionOf dealable ts o n).items) :
     ((it.offer ∈ o.offers ∧ it.catchAll = false) ∨ (o.catchAll = some it.offer ∧ it.catchAll = true)) ∧
-      it.shown = System.shownBy o holdable holdable it.offer.call ∧
-      (System.shownBy o holdable holdable it.offer.call &&& holdable == 0) = false := by
+      it.shown = System.shownBy o dealable it.offer.call ∧
+      (System.shownBy o dealable it.offer.call &&& dealable == 0) = false := by
   unfold expansionOf at h
   have := mem_forIn_push _ #[] _ _ it h
   rcases this with h | ⟨⟨x, b⟩, hx, hk, rfl⟩
@@ -208,10 +208,10 @@ theorem item_offered {r : Pos} (hr : Proper sys r) {it : Item} (hit : it ∈ (ex
     (it.offer ∈ (Spec.offers sys r.state).offers ∧ it.catchAll = false) ∨
       ((Spec.offers sys r.state).catchAll = some it.offer ∧ it.catchAll = true) := by
   unfold expansion at hit
-  have h := (mem_items (o := (System.offersNoting r.state r.tiers r.state.holdable
-    (Thunk.mk fun _ => r.state.partnerBounds)).1) (n := some (System.offersNoting r.state r.tiers r.state.holdable
+  have h := (mem_items (o := (System.offersNoting r.state r.tiers r.state.dealable
+    (Thunk.mk fun _ => r.state.partnerBounds)).1) (n := some (System.offersNoting r.state r.tiers r.state.dealable
     (Thunk.mk fun _ => r.state.partnerBounds)).2) hit).1
-  have ho : (System.offersNoting r.state r.tiers r.state.holdable (Thunk.mk fun _ => r.state.partnerBounds)).1 =
+  have ho : (System.offersNoting r.state r.tiers r.state.dealable (Thunk.mk fun _ => r.state.partnerBounds)).1 =
       Spec.offers sys r.state := by
     rw [hr.2.1]; exact Spec.offersAt_eq sys r.state
   rw [ho] at h
@@ -239,9 +239,9 @@ theorem slot_of_key (hn : sys.noNames = true) {r r' : Pos} (hr : Proper sys r) (
   rw [hr.2.2, hr'.2.2, hr.2.1, hr'.2.1, hk', ht]
 
 theorem shown_of_mem {s : State} {ts : List Situation} {it : Item} (h : it ∈ (expansion s ts).items) :
-    it.shown = System.shownBy (expansion s ts).offers s.holdable s.holdable it.offer.call := by
+    it.shown = System.shownBy (expansion s ts).offers s.dealable it.offer.call := by
   unfold expansion at h ⊢
-  generalize System.offersNoting s ts s.holdable (Thunk.mk fun _ => s.partnerBounds) = pr at h ⊢
+  generalize System.offersNoting s ts s.dealable (Thunk.mk fun _ => s.partnerBounds) = pr at h ⊢
   obtain ⟨o, n⟩ := pr
   exact (mem_items h).2.1
 

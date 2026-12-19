@@ -2120,8 +2120,8 @@ def tiers(sys: Rules, s: State) -> list[Situation]:
     return [] if f is None else [f]
 
 
-def offers_at(sys: Rules, s: State, holdable: Mask) -> Offers:
-    """The offers of the tiers at `s`, given the hands the seat can hold
+def offers_at(sys: Rules, s: State, dealt: Mask) -> Offers:
+    """The offers of the tiers at `s`, given the hands the seat can be dealt
     (`offersWith`, `offersOf`, `offerTier`)."""
     ts = tiers(sys, s)
     fit = fit_index(s.sides[side_of(s.seat)].fit)
@@ -2155,7 +2155,7 @@ def offers_at(sys: Rules, s: State, holdable: Mask) -> Offers:
                     tier_catch = Offer(r, c, tier, needs)
                 continue
             m = fast_mask(needs)
-            if m == EMPTY or not m & holdable:
+            if m == EMPTY or not m & dealt:
                 continue
             tier_offers.append(Offer(r, c, tier, needs))
         catch_all = catch_all if catch_all is not None else tier_catch
@@ -2242,11 +2242,11 @@ def won_by(ranked: Sequence[Offer], call: Code, mask_of: Callable[[Constraint], 
     return Won(picked, taken)
 
 
-def shown_in(o: Offers, dealable: Mask, holdable: Mask, call: Code) -> Mask:
+def shown_in(o: Offers, dealable: Mask, call: Code) -> Mask:
     """The classes that show `call` at a position with offers `o` (`shownIn`,
     which `shownBy` is proved equal to). Where no offer asks where honours are,
     each class picks at the default placement, read off masks. Where one does,
-    a class the seat can hold shows `call` if some placement picks it; only
+    a class the seat can be dealt shows `call` if some placement picks it; only
     classes some term on where honours are can hold need their placements
     tried, each as the counts the placed metrics here read off it."""
     refined = any(has_placed(x.needs) for x in o.offers)
@@ -2267,12 +2267,12 @@ def shown_in(o: Offers, dealable: Mask, holdable: Mask, call: Code) -> Mask:
     if o.catch_all is not None and o.catch_all.call == call:
         rest = fast_mask(o.catch_all.needs) & fast_mask(o.domain) & dealable
         shown |= rest & ~won.taken
-    shown = shown & holdable & ~sensitive
+    shown = shown & dealable & ~sensitive
     masks = [flags_of(fast_mask(x.needs)) for x in o.ranked]
     deal = flags_of(dealable)
     used = frozenset(pb.placed.slot for k in every for t in k.terms for pb in t.placed)
     more: list[int] = []
-    for i in members(sensitive & holdable):
+    for i in members(sensitive & dealable):
         candidates = [
             (x, checks_at(x.needs, i)) for x, m in zip(o.ranked, masks, strict=True) if m[i] == IN
         ]
@@ -2305,8 +2305,8 @@ def advance(sys: Rules, s: State, call: Code) -> State:
     """The state after `call` (`System.advance`)."""
     if call == PASS and s.standing is None:
         return replace(start(lho(s.seat)), leading_passes=s.leading_passes + 1)
-    holdable = dealable(s)
-    offers = offers_at(sys, s, holdable)
+    dealt = dealable(s)
+    offers = offers_at(sys, s, dealt)
     o = find_offer(offers, call)
     if o is None:
         return step(s, call, plain_effects(FULL))
@@ -2315,7 +2315,7 @@ def advance(sys: Rules, s: State, call: Code) -> State:
         s,
         call,
         Effects(
-            shows=shown_in(offers, holdable, holdable, call),
+            shows=shown_in(offers, dealt, call),
             force=r.force,
             asking=r.asking,
             agree=r.agree,
@@ -2932,25 +2932,25 @@ class System:
         return Choice(CALLS[x.call], path, True, m.why, m.shows, m.convention or None)
 
     def _made(self, auction: Sequence[Call]) -> Iterator[tuple[Offers, Offer, bool]]:
-        """The offers after `auction` some hand the seat can hold takes, in
+        """The offers after `auction` some hand the seat can be dealt takes, in
         the order `bidc build` writes them, each with whether it is the
         catch-all. None after passes alone: the position after them is the
         opening position, from a later seat."""
         if auction and all(c == calls.PASS for c in auction):
             return
         s = self.replay([code_of(c) for c in auction])
-        holdable = dealable(s)
-        o = offers_at(self.rules, s, holdable)
+        dealt = dealable(s)
+        o = offers_at(self.rules, s, dealt)
         items = [(x, False) for x in o.offers]
         if o.catch_all is not None:
             items.append((o.catch_all, True))
         for x, is_catch_all in items:
-            if shown_in(o, holdable, holdable, x.call) & holdable:
+            if shown_in(o, dealt, x.call) & dealt:
                 yield o, x, is_catch_all
 
     def calls(self, auction: Sequence[Call]) -> list[CallOption]:
         """Each call the system makes after `auction` for some hand the seat
-        can hold, with what it means there: the children of the auction's node
+        can be dealt, with what it means there: the children of the auction's node
         in `bidc build`'s tree, in their order."""
         return [meaning_of(o, x, is_catch_all) for o, x, is_catch_all in self._made(auction)]
 

@@ -1720,9 +1720,9 @@ function beats(a: Offer, b: Offer): boolean {
   return a.tier < b.tier || (a.tier === b.tier && a.rule.priority > b.rule.priority)
 }
 
-/** The offers of the tiers at `s`, given the hands the seat can hold
+/** The offers of the tiers at `s`, given the hands the seat can be dealt
 (`offersWith`, `offersOf`, `offerTier`). */
-function offersAt(sys: Rules, s: State, holdable: Mask): Offers {
+function offersAt(sys: Rules, s: State, dealt: Mask): Offers {
   const ts = tiers(sys, s)
   const fit = fitIndex(s.sides[sideOf(s.seat)].fit)
   let bounds: Bounds | null = null
@@ -1746,7 +1746,7 @@ function offersAt(sys: Rules, s: State, holdable: Mask): Offers {
         continue
       }
       const m = fastMask(needs)
-      if (isEmpty(m) || !intersects(m, holdable)) continue
+      if (isEmpty(m) || !intersects(m, dealt)) continue
       tierOffers.push({ rule: r, call: c, tier, needs })
     }
     catchAll = catchAll ?? tierCatch
@@ -1796,9 +1796,9 @@ function wonBy(ranked: Offer[], call: Code, maskOf: (k: Constraint) => Mask): { 
 /** The classes that show `call` at a position with offers `o` (`shownIn`,
 which `shownBy` is proved equal to). Where no offer asks where honours are,
 each class picks at the default placement, read off masks. Where one does, a
-class the seat can hold shows `call` if some placement picks it; only classes
+class the seat can be dealt shows `call` if some placement picks it; only classes
 some term on where honours are can hold need their placements tried. */
-function shownIn(o: Offers, dealable: Mask, holdable: Mask, call: Code): Mask {
+function shownIn(o: Offers, dealable: Mask, call: Code): Mask {
   const refined = o.offers.some((x) => hasPlaced(x.needs))
   if (!refined) {
     const { picked, taken } = wonBy(o.ranked, call, fastMask)
@@ -1815,9 +1815,9 @@ function shownIn(o: Offers, dealable: Mask, holdable: Mask, call: Code): Mask {
     const rest = and(and(fastMask(o.catchAll.needs), fastMask(o.domain)), dealable)
     shown = or(shown, andNot(rest, taken))
   }
-  shown = andNot(and(shown, holdable), sensitive)
+  shown = andNot(and(shown, dealable), sensitive)
   const masks = o.ranked.map((x) => fastMask(x.needs))
-  forEachMember(and(sensitive, holdable), (i) => {
+  forEachMember(and(sensitive, dealable), (i) => {
     const candidates = o.ranked.filter((_, k) => testBit(masks[k], i))
     const d = testBit(dealable, i)
     for (const p of placementsOf(i)) {
@@ -1845,13 +1845,13 @@ function advance(sys: Rules, s: State, call: Code): State {
   if (call === PASS && s.standing === null) {
     return { ...start(lho(s.seat)), leadingPasses: s.leadingPasses + 1 }
   }
-  const holdable = dealable(s)
-  const offers = offersAt(sys, s, holdable)
+  const dealt = dealable(s)
+  const offers = offersAt(sys, s, dealt)
   const o = findOffer(offers, call)
   if (o === null) return step(s, call, plainEffects(FULL))
   const r = o.rule
   return step(s, call, {
-    shows: shownIn(offers, holdable, holdable, call),
+    shows: shownIn(offers, dealt, call),
     force: r.force,
     asking: r.asking,
     agree: r.agree,
@@ -2283,7 +2283,7 @@ function optionOf(o: Offers, x: Offer, isCatchAll: boolean): CallOption {
   }
 }
 
-/** An option as the export writes a node (`Node.meaningFields`): the text
+/** An option as `bidc build` writes a node (`Node.meaningFields`): the text
 fields left out when empty. */
 export function optionJson(o: CallOption): Record<string, unknown> {
   const out: Record<string, unknown> = { call: o.call, when: o.when, display: o.display, promises: o.promises }
@@ -2406,25 +2406,25 @@ export class System {
     return o.catchAll === null ? null : callOf(o.catchAll.call)
   }
 
-  /** The offers after `auction` some hand the seat can hold takes, in the
-  order the export writes them, each with whether it is the catch-all. None
+  /** The offers after `auction` some hand the seat can be dealt takes, in the
+  order `bidc build` writes them, each with whether it is the catch-all. None
   after passes alone: the position after them is the opening position, from a
   later seat. */
   private *made(auction: readonly Call[]): Generator<[Offers, Offer, boolean]> {
     if (auction.length > 0 && auction.every((c) => c.kind === 'pass')) return
     const s = this.replay(auction.map(codeOf))
-    const holdable = dealable(s)
-    const o = offersAt(this.rules, s, holdable)
+    const dealt = dealable(s)
+    const o = offersAt(this.rules, s, dealt)
     const items: [Offer, boolean][] = o.offers.map((x) => [x, false])
     if (o.catchAll !== null) items.push([o.catchAll, true])
     for (const [x, isCatchAll] of items) {
-      if (intersects(shownIn(o, holdable, holdable, x.call), holdable)) yield [o, x, isCatchAll]
+      if (intersects(shownIn(o, dealt, x.call), dealt)) yield [o, x, isCatchAll]
     }
   }
 
   /** Each call the system makes after `auction` for some hand the seat can
-  hold, with what it means there: the children of the export's node for the
-  auction, in its order. */
+  be dealt, with what it means there: the children of the node for the auction
+  in `bidc build`'s tree, in its order. */
   calls(auction: readonly Call[]): CallOption[] {
     return [...this.made(auction)].map(([o, x, isCatchAll]) => optionOf(o, x, isCatchAll))
   }

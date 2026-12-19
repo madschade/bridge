@@ -152,7 +152,7 @@ inductive Next where
   | pos (p : Pos)
 
 /-- What a position offers: every tier's offers, the calls some hand the seat
-can hold makes, in order, where the walk goes after each, and what the checks
+can be dealt makes, in order, where the walk goes after each, and what the checks
 found there. It depends on the position only through its key and situation. -/
 structure Expansion where
   offers : Offers
@@ -243,26 +243,26 @@ def key (s : State) : Key :=
 def stops (sys : System) (s : State) : Bool :=
   s.finished || (s.standing.isNone && s.depth > 0) || s.depth ≥ sys.maxDepth
 
-/-- The expansion at a position whose seat to call can hold `holdable`, whose
+/-- The expansion at a position whose seat to call can be dealt `dealable`, whose
 tiers are `ts` and offers `o`: checked, with `notices` what working out the
 offers noticed, unless none. -/
-def expansionOf (holdable : Nat) (ts : List Situation) (o : Offers)
+def expansionOf (dealable : Nat) (ts : List Situation) (o : Offers)
     (notices : Option (Array System.Notice)) : Expansion := Id.run do
-  let shows := System.shownBy o holdable holdable
+  let shows := System.shownBy o dealable
   let mut items := #[]
   for (x, isCatchAll) in o.offers.map (·, false) ++ o.catchAll.toList.map (·, true) do
-    if shows x.call &&& holdable == 0 then continue
+    if shows x.call &&& dealable == 0 then continue
     let priority := if isCatchAll then x.rule.priority - tierStep * ((ts.length - 1 : Nat) : Int) * 2
       else x.rule.priority - tierStep * x.tier
     items := items.push { offer := x, catchAll := isCatchAll, priority, shown := shows x.call }
-  return { offers := o, items, dealt := holdable != 0, checked := (notices.map (check holdable ts o)).getD {} }
+  return { offers := o, items, dealt := dealable != 0, checked := (notices.map (check dealable ts o)).getD {} }
 
 /-- The calls at `s`, whose tiers are `ts`: each call some hand the seat can
 hold makes there, with the hands it shows; and what the checks find there. -/
 def expansion (s : State) (ts : List Situation) : Expansion :=
-  let holdable := s.holdable
-  let (o, notices) := System.offersNoting s ts holdable (Thunk.mk fun _ => s.partnerBounds)
-  expansionOf holdable ts o (some notices)
+  let dealable := s.dealable
+  let (o, notices) := System.offersNoting s ts dealable (Thunk.mk fun _ => s.partnerBounds)
+  expansionOf dealable ts o (some notices)
 
 /-- How many worked-out expansions the walk has not read yet the pool may
 hold before its workers stop queueing the positions after theirs; past it, the

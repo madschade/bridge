@@ -109,9 +109,11 @@ The other obligations:
 - **termination** — a leaf must be a finished auction (three passes after a
   bid). Anything else is reported as a gap: a position no situation describes.
   Gaps are a **warning, not an error**, so a green `bidc check` proves every
-  position the system *does* describe, not that the system is complete. The
-  report groups gaps by the situation an `on` guard would have to name, with
-  gaps after a forcing call first.
+  position the system *does* describe, not that the system is complete. No
+  auction past a gap is walked, so nothing in it is checked; the opponents bid
+  the same system, so their turns need situations too. The report groups gaps
+  by the situation an `on` guard would have to name, with gaps after a forcing
+  call first.
 
 ## Syntax
 

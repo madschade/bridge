@@ -101,19 +101,19 @@ split by placement, in class order, then placement order. A class only some of
 whose placements an offer could tell apart is kept split (`split`); every
 other is kept whole, all its placements alike for every offer. -/
 structure Universe where
-  holdable : Option Nat := none
+  dealable : Option Nat := none
   split : Array (Nat × Array Placement) := #[]
   splitMask : Nat := 0
 
 namespace Universe
 
-/-- The classes of `holdable`, split by placement where the terms of `o` that
+/-- The classes of `dealable`, split by placement where the terms of `o` that
 ask where honours are admit them. -/
-def refined (holdable : Nat) (o : Offers) : Universe :=
+def refined (dealable : Nat) (o : Offers) : Universe :=
   let asked := o.offers.foldl (init := 0) fun m x =>
     x.needs.terms.foldl (fun m t => if t.placed.isEmpty then m else m ||| t.fastMask) m
-  let splitMask := asked &&& holdable
-  { holdable := some holdable, splitMask
+  let splitMask := asked &&& dealable
+  { dealable := some dealable, splitMask
     split := (Mask.membersFast splitMask HandClass.all.size).map fun i => (i, (placements HandClass.all[i]!).toArray) }
 
 /-- How many hands the split classes make. -/
@@ -121,7 +121,7 @@ def splitSize (u : Universe) : Nat := u.split.foldl (fun n (_, ps) => n + ps.siz
 
 /-- The hands of `u` whose class is in `m`. -/
 def lift (u : Universe) (m : Nat) : Hands :=
-  match u.holdable with
+  match u.dealable with
   | none => ⟨m, 0⟩
   | some h =>
     let bits := Mask.toBits m HandClass.all.size
@@ -133,7 +133,7 @@ def lift (u : Universe) (m : Nat) : Hands :=
 read off its mask once, and only its bounds on where honours are per
 placement. -/
 def mask (u : Universe) (k : Constraint) : Hands :=
-  match u.holdable with
+  match u.dealable with
   | none => ⟨k.fastMask, 0⟩
   | some h =>
     let n := HandClass.all.size
@@ -159,7 +159,7 @@ def members (u : Universe) (m : Hands) : List (HandClass × Placement) :=
 
 /-- How many hands `m` holds. -/
 def count (u : Universe) (m : Hands) : Nat :=
-  match u.holdable with
+  match u.dealable with
   | none => popcount m.whole HandClass.all.size
   | some _ =>
     (Mask.membersFast m.whole HandClass.all.size).foldl (fun n i => n + (placements HandClass.all[i]!).length)
@@ -178,7 +178,7 @@ def describe (c : HandClass) (p : Placement) : String :=
 /-- Up to `limit` hands of `m`, as text: over every class, ordinary ones
 first; refined, the first ones. -/
 def witnesses (u : Universe) (m : Hands) (limit : Nat := 3) : List String :=
-  match u.holdable with
+  match u.dealable with
   | none => Build.witnesses m.whole limit
   | some _ => ((u.members m).take limit).map fun (c, p) => describe c p
 
@@ -280,9 +280,9 @@ def takenAbove (ms : Array Match) : Array Hands := Id.run do
     acc := ms.foldl (fun a m => if m.priority == p then a ||| m.hands else a) acc
   return ms.map fun m => (above.lookup m.priority).getD 0
 
-/-- Whether some hand of `holdable` fits match `m` and none of the hands
+/-- Whether some hand of `dealable` fits match `m` and none of the hands
 `above` that matches of higher priority take (`chosen_iff`). -/
-def Match.chosen (m : Match) (above holdable : Hands) : Bool := m.hands.without above &&& holdable != 0
+def Match.chosen (m : Match) (above dealable : Hands) : Bool := m.hands.without above &&& dealable != 0
 
 /-- The order of pairs of matches: by the first, then the second. -/
 def pairOrder (x y : Nat × Nat × Hands) : Bool := x.1 < y.1 || (x.1 == y.1 && x.2.1 ≤ y.2.1)
@@ -401,12 +401,12 @@ def matchesOf (dealable : Nat) (ts : List Situation) (o : Offers) : Array Match 
 
 /-- Each match's use: whether some hand the seat can hold chooses it
 (`chosen_iff`), and if not, the calls above it that take its hands. -/
-def usesOf (ms : Array Match) (holdable : Hands) : Array Use :=
+def usesOf (ms : Array Match) (dealable : Hands) : Array Use :=
   let above := takenAbove ms
   (ms.toList.zipIdx.map fun (m, k) =>
-    let chosen := m.chosen (above.getD k 0) holdable
+    let chosen := m.chosen (above.getD k 0) dealable
     let takenBy := if chosen then [] else
-      (ms.toList.filter fun o => o.priority > m.priority && o.hands &&& m.hands &&& holdable != 0).map
+      (ms.toList.filter fun o => o.priority > m.priority && o.hands &&& m.hands &&& dealable != 0).map
         (·.offer.call.segment)
     { loc := m.offer.rule.loc, call := m.offer.call, chosen, takenBy }).toArray
 
@@ -418,7 +418,7 @@ def check (dealable : Nat) (ts : List Situation) (o : Offers) (notices : Array S
   let diags := notices.map noticed
   let some first := ts.head? | return { diagnostics := diags }
   let u := universeOf dealable o
-  let holdable := u.lift dealable
+  let lifted := u.lift dealable
   let reachable := reachableOf dealable o
   let masks := masksOf dealable o
   let tiers := offerMatches dealable o
@@ -451,7 +451,7 @@ def check (dealable : Nat) (ts : List Situation) (o : Offers) (notices : Array S
       level := .error, loc := b.offer.rule.loc,
       message := s!"{a.offer.call.segment} and {b.offer.call.segment} both match {u.count both} hand class(es) at equal priority",
       hint := s!"example: {(u.witnesses both 1).headD ""}\n         set `priority`, or narrow a range" } }
-  return { out with bareElse, uses := usesOf ms holdable }
+  return { out with bareElse, uses := usesOf ms lifted }
 
 /-- The role of the seat to call, from its own side: `dealer` before anyone
 opens; `opener` or `responder` on the side that opened; on the other side

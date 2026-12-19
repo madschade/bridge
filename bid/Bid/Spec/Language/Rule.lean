@@ -194,12 +194,13 @@ def pick (o : Offers) (dealable : Bool) (i : Nat) (p : Placement) : Option Offer
 depend on its placement, not only its class. -/
 def _root_.Bid.Offers.refined (o : Offers) : Bool := o.offers.any (·.needs.hasPlaced)
 
-/-- Does class `i` show `call` at a position with offers `o`? Where offers ask
-where honours are, when some placement of a class the seat can hold chooses it;
-elsewhere, when the class chooses it, at any placement. -/
-def showsAt (o : Offers) (dealable holdable : Bool) (call : Call) (i : Nat) : Bool :=
+/-- Does class `i`, which the seat can be dealt where `dealable`, show `call`
+at a position with offers `o`? Where offers ask where honours are, when the
+seat can be dealt it and some placement of it chooses it; elsewhere, when the
+class chooses it, at any placement. -/
+def showsAt (o : Offers) (dealable : Bool) (call : Call) (i : Nat) : Bool :=
   if o.refined then
-    holdable && match HandClass.all[i]? with
+    dealable && match HandClass.all[i]? with
       | some c => (placements c).any fun p => (pick o dealable i p).any (·.call == call)
       | none => false
   else (pick o dealable i default).any (·.call == call)

@@ -12,7 +12,7 @@ systems are `Bid/Spec/Language/Rule.lean`'s; what these compute is proved to be
 `Bid/Spec/System.lean`'s in `Bid/Core/SystemLemmas.lean`.
 
 Each call is offered by the first rule that makes it: a rule applies when its
-guard holds, its call is legal, and some hand the seat can hold fits it. A
+guard holds, its call is legal, and some hand the seat can be dealt fits it. A
 catch-all (a bare `else`) takes the hands within the first situation's domain
 that the deck allows and no offered rule fits.
 -/
@@ -51,9 +51,6 @@ def dealCeiling (s : State) : Constraint := .ofTerm { bounds :=
 what the deck leaves it (`dealCeiling`). -/
 def dealable (s : State) : Nat := (s.facts s.seat).shown &&& s.dealCeiling.fastMask
 
-/-- The hands the seat to call can hold: what it can be dealt. -/
-def holdable (s : State) : Nat := s.dealable
-
 /-- At most the HCP the three seats other than partner's shown hands leave. -/
 def partnerCap (s : State) : Constraint := .ofTerm { bounds :=
   [⟨.hcp, { max := some ((Strength.deckHcp : Int) - s.shownFloor [s.seat, s.seat.lho, s.seat.rho] .hcp) }⟩] }
@@ -74,11 +71,11 @@ end State
 namespace System
 
 /-- The call `r` makes at `s`, and the hands it needs there, if it applies. -/
-def makes (s : State) (partner : Thunk Bounds) (holdable : Nat) (r : Rule) : Option (Call × Constraint) :=
+def makes (s : State) (partner : Thunk Bounds) (dealable : Nat) (r : Rule) : Option (Call × Constraint) :=
   match r.call.at s, r.needs (s.sideFacts s.seat.side).fit with
   | some c, some n =>
     let needs := n.resolve partner
-    if r.guard.eval s && s.legal c && (r.catchAll || needs.fastMask &&& holdable != 0) then
+    if r.guard.eval s && s.legal c && (r.catchAll || needs.fastMask &&& dealable != 0) then
       some (c, needs)
     else none
   | _, _ => none
@@ -94,7 +91,7 @@ inductive Notice where
 
 /-- One rule's part in its tier's offers (`offerTierNoting`): `acc` and what
 was noticed so far, with `r`'s call added where it applies. -/
-def offerStep (s : State) (partner : Thunk Bounds) (holdable : Nat) (tier : Nat) (taken : List Call) :
+def offerStep (s : State) (partner : Thunk Bounds) (dealable : Nat) (tier : Nat) (taken : List Call) :
     Offers × Array Notice → Rule → Offers × Array Notice
   | (acc, seen), r =>
     let fit := (s.sideFacts s.seat.side).fit
@@ -119,51 +116,51 @@ def offerStep (s : State) (partner : Thunk Bounds) (holdable : Nat) (tier : Nat)
             -- A partnership total partner's calls already settle: the rule
             -- does not apply here.
             (acc, if (r.needsText.splitOn "team").length > 1 then seen else seen.push (.unmeetable r c needs))
-          else if m &&& holdable == 0 then (acc, seen)
+          else if m &&& dealable == 0 then (acc, seen)
           else ({ acc with offers := acc.offers ++ [Offer.make r c tier needs] }, seen)
     | none => (acc, seen)
 
 /-- One tier's offers, given the calls earlier tiers took, and what working
 them out noticed. A call this tier's earlier rules make is not offered again;
 the first catch-all is kept. -/
-def offerTierNoting (s : State) (partner : Thunk Bounds) (holdable : Nat) (tier : Nat) (taken : List Call)
+def offerTierNoting (s : State) (partner : Thunk Bounds) (dealable : Nat) (tier : Nat) (taken : List Call)
     (rules : List Rule) : Offers × Array Notice :=
-  rules.foldl (offerStep s partner holdable tier taken) ({}, #[])
+  rules.foldl (offerStep s partner dealable tier taken) ({}, #[])
 
 /-- One tier's offers (`offerTierNoting`). -/
-def offerTier (s : State) (partner : Thunk Bounds) (holdable : Nat) (tier : Nat) (taken : List Call)
+def offerTier (s : State) (partner : Thunk Bounds) (dealable : Nat) (tier : Nat) (taken : List Call)
     (rules : List Rule) : Offers :=
-  (offerTierNoting s partner holdable tier taken rules).1
+  (offerTierNoting s partner dealable tier taken rules).1
 
 /-- One tier's part in the offers (`offersNoting`): the offers so far, the
 calls taken, the tier's number and what was noticed, with tier `x`'s added. -/
-def offersStep (s : State) (holdable : Nat) (partner : Thunk Bounds) :
+def offersStep (s : State) (dealable : Nat) (partner : Thunk Bounds) :
     Offers × List Call × Nat × Array Notice → Situation → Offers × List Call × Nat × Array Notice
   | (acc, taken, tier, seen), x =>
-    let (o, more) := offerTierNoting s partner holdable tier taken x.rules
+    let (o, more) := offerTierNoting s partner dealable tier taken x.rules
     let catchAll := acc.catchAll.or o.catchAll
     let taken := taken ++ o.offers.map (·.call) ++ (catchAll.map (·.call)).toList
     ({ offers := acc.offers ++ o.offers, catchAll, domain := acc.domain }, taken, tier + 1, seen ++ more)
 
-/-- The offers of tiers `ts` at `s`, given the hands the seat can hold and
-partner's bounds, worked out only if a rule reads a partnership total, and
+/-- The offers of tiers `ts` at `s`, given the hands the seat can be dealt
+and partner's bounds, worked out only if a rule reads a partnership total, and
 what working them out noticed. Each tier sees the calls the tiers before it
 took, the first catch-all's included; only the first catch-all is kept. -/
-def offersNoting (s : State) (ts : List Situation) (holdable : Nat) (partner : Thunk Bounds) :
+def offersNoting (s : State) (ts : List Situation) (dealable : Nat) (partner : Thunk Bounds) :
     Offers × Array Notice :=
-  let (out, _, _, seen) := ts.foldl (offersStep s holdable partner) ({}, [], 0, #[])
+  let (out, _, _, seen) := ts.foldl (offersStep s dealable partner) ({}, [], 0, #[])
   ({ out with domain := (ts.head?.map (·.domain)).getD .any }, seen)
 
 /-- The offers of tiers `ts` at `s` (`offersNoting`). -/
-def offersOf (s : State) (ts : List Situation) (holdable : Nat) (partner : Thunk Bounds) : Offers :=
-  (offersNoting s ts holdable partner).1
+def offersOf (s : State) (ts : List Situation) (dealable : Nat) (partner : Thunk Bounds) : Offers :=
+  (offersNoting s ts dealable partner).1
 
-/-- Every tier's offers at `s`, given the hands the seat can hold. -/
-def offersWith (sys : System) (s : State) (holdable : Nat) : Offers :=
-  offersOf s (sys.tiers s) holdable (Thunk.mk fun _ => s.partnerBounds)
+/-- Every tier's offers at `s`, given the hands the seat can be dealt. -/
+def offersWith (sys : System) (s : State) (dealable : Nat) : Offers :=
+  offersOf s (sys.tiers s) dealable (Thunk.mk fun _ => s.partnerBounds)
 
 /-- Every tier's offers at `s`. -/
-def offersAt (sys : System) (s : State) : Offers := sys.offersWith s s.holdable
+def offersAt (sys : System) (s : State) : Offers := sys.offersWith s s.dealable
 
 /-- The calls a position's offers and its bare `else` make. -/
 def _root_.Bid.Offers.calls (o : Offers) : List Call := (o.offers ++ o.catchAll.toList).map (·.call)
@@ -181,9 +178,9 @@ theorem calls_catchAll_perm (o : Offers) (x : Offer) (h : o.catchAll = none) :
 
 /-- A tier's offers and its bare `else` make distinct calls, none of them
 taken. -/
-theorem offerTier_nodup (s : State) (partner : Thunk Bounds) (holdable tier : Nat) (taken : List Call)
+theorem offerTier_nodup (s : State) (partner : Thunk Bounds) (dealable tier : Nat) (taken : List Call)
     (rules : List Rule) :
-    let o := (offerTierNoting s partner holdable tier taken rules).1
+    let o := (offerTierNoting s partner dealable tier taken rules).1
     o.calls.Nodup ∧ ∀ c ∈ o.calls, c ∉ taken := by
   unfold offerTierNoting
   generalize hi : ((({} : Offers), (#[] : Array Notice))) = init
@@ -242,13 +239,13 @@ theorem offerTier_nodup (s : State) (partner : Thunk Bounds) (holdable tier : Na
 
 /-- One meaning: the offers at a position and its bare `else` make distinct
 calls, so each call made there is made by one rule. -/
-theorem offersNoting_nodup (s : State) (ts : List Situation) (holdable : Nat) (partner : Thunk Bounds) :
-    (offersNoting s ts holdable partner).1.calls.Nodup := by
+theorem offersNoting_nodup (s : State) (ts : List Situation) (dealable : Nat) (partner : Thunk Bounds) :
+    (offersNoting s ts dealable partner).1.calls.Nodup := by
   unfold offersNoting
   simp only
   suffices ∀ init : Offers × List Call × Nat × Array Notice,
       init.1.calls.Nodup ∧ (∀ c ∈ init.1.calls, c ∈ init.2.1) →
-      (ts.foldl (offersStep s holdable partner) init).1.calls.Nodup by
+      (ts.foldl (offersStep s dealable partner) init).1.calls.Nodup by
     have := this (({} : Offers), [], 0, #[]) (by simp [Offers.calls])
     simpa [Offers.calls] using this
   intro init hinv
@@ -260,8 +257,8 @@ theorem offersNoting_nodup (s : State) (ts : List Situation) (holdable : Nat) (p
     obtain ⟨a, taken, tier, seen⟩ := init
     obtain ⟨h1, h2⟩ := hinv
     rw [offersStep]
-    have ht := offerTier_nodup s partner holdable tier taken t.rules
-    generalize offerTierNoting s partner holdable tier taken t.rules = r at ht
+    have ht := offerTier_nodup s partner dealable tier taken t.rules
+    generalize offerTierNoting s partner dealable tier taken t.rules = r at ht
     obtain ⟨o, more⟩ := r
     obtain ⟨h3, h4⟩ := ht
     simp only at h1 h2 h3 h4 ⊢
@@ -315,21 +312,19 @@ def choose (sys : System) (s : State) (i : Nat) (p : Placement) : Option Offer :
   pick (sys.offersAt s) (s.dealable.testBit i) i p
 
 
-/-- The hands that show `call` given the offers `o` and the masks of the hands
-the deck allows and the seat can hold. Each mask is read into an array once. -/
-def shownIn (o : Offers) (dealable holdable : Nat) (call : Call) : Nat :=
+/-- The hands that show `call` given the offers `o` and the mask of the hands
+the seat can be dealt, read into an array once. -/
+def shownIn (o : Offers) (dealable : Nat) (call : Call) : Nat :=
   let n := HandClass.all.size
   let d := Mask.toBits dealable n
-  let h := Mask.toBits holdable n
-  Mask.ofArray ((Array.range n).map fun i => showsAt o (d.getD i false) (h.getD i false) call i)
+  Mask.ofArray ((Array.range n).map fun i => showsAt o (d.getD i false) call i)
 
-theorem testBit_shownIn (o : Offers) (dealable holdable : Nat) (call : Call) (i : Nat) :
-    (shownIn o dealable holdable call).testBit i =
-      (decide (i < HandClass.all.size) &&
-        showsAt o (dealable.testBit i) (holdable.testBit i) call i) := by
+theorem testBit_shownIn (o : Offers) (dealable : Nat) (call : Call) (i : Nat) :
+    (shownIn o dealable call).testBit i =
+      (decide (i < HandClass.all.size) && showsAt o (dealable.testBit i) call i) := by
   rw [shownIn, Mask.testBit_ofArray_range]
   by_cases hi : i < HandClass.all.size
-  · rw [Mask.getD_toBits, Mask.getD_toBits]
+  · rw [Mask.getD_toBits]
     simp only [hi, decide_true, Bool.true_and]
   · simp only [hi, decide_false, Bool.false_and]
 
@@ -471,9 +466,9 @@ read off the tables `tbl` of `o`, less the offers the class cannot meet; else
 the one it chooses, read off each offer's bits `bits`. Each table is built the
 first time a class reads it. -/
 def callsAt (o : Offers) (bits : Thunk (List (Offer × Array Bool))) (tbl : Thunk HonourTables)
-    (dealable holdable : Bool) (i : Nat) : List Call :=
+    (dealable : Bool) (i : Nat) : List Call :=
   if o.refined then
-    if holdable then
+    if dealable then
       let forClass := tbl.get.forClass i
       (honoursOf i).filterMap fun r => (pickBits forClass dealable i r).map (·.call)
     else []
@@ -485,14 +480,14 @@ def callsAt (o : Offers) (bits : Thunk (List (Offer × Array Bool))) (tbl : Thun
 are. -/
 def plainBits (o : Offers) : List (Offer × Array Bool) := o.offers.map fun x => (x, x.bits)
 
-theorem contains_callsAt (o : Offers) (dealable holdable : Bool) (held : Nat) (call : Call) (i : Nat)
-    (hh : holdable = true → held.testBit i = true) :
-    (callsAt o (Thunk.mk fun _ => plainBits o) (Thunk.mk fun _ => HonourTables.of held o) dealable holdable i).contains call =
-      showsAt o dealable holdable call i := by
+theorem contains_callsAt (o : Offers) (dealable : Bool) (held : Nat) (call : Call) (i : Nat)
+    (hh : dealable = true → held.testBit i = true) :
+    (callsAt o (Thunk.mk fun _ => plainBits o) (Thunk.mk fun _ => HonourTables.of held o) dealable i).contains call =
+      showsAt o dealable call i := by
   unfold callsAt showsAt
   rw [thunk_get, thunk_get]
   split
-  · cases holdable
+  · cases dealable
     · simp
     · simp only [Bool.true_and, ↓reduceIte]
       cases hc : HandClass.all[i]? with
@@ -502,7 +497,7 @@ theorem contains_callsAt (o : Offers) (dealable holdable : Bool) (held : Nat) (c
         rw [Bool.eq_iff_iff]
         simp only [List.contains_iff_mem, List.mem_filterMap, List.any_eq_true, Option.map_eq_some_iff,
           Option.any_eq_true, beq_iff_eq, pick, hc, Option.bind_some, pickBits_forClass,
-          pickBits_eq o dealable held hc (hh rfl)]
+          pickBits_eq o true held hc (hh rfl)]
         constructor
         · rintro ⟨r, hr, x, hx, rfl⟩
           obtain ⟨p, hp, rfl⟩ := mem_honours.mp hr
@@ -522,30 +517,28 @@ theorem contains_callsAt (o : Offers) (dealable holdable : Bool) (held : Nat) (c
           Bool.or_false, Option.any_some]
         exact BEq.comm
 
-/-- The calls each class shows given the offers `o` and the masks of the hands
-the deck allows and the seat can hold: one pass, from which `shownOf` reads
-each call's hands. -/
-def callsIn (o : Offers) (dealable holdable : Nat) : Array (List Call) :=
+/-- The calls each class shows given the offers `o` and the mask of the hands
+the seat can be dealt: one pass, from which `shownOf` reads each call's hands. -/
+def callsIn (o : Offers) (dealable : Nat) : Array (List Call) :=
   let n := HandClass.all.size
   let d := Mask.toBits dealable n
-  let h := Mask.toBits holdable n
   let bits := Thunk.mk fun _ => plainBits o
-  let tbl := Thunk.mk fun _ => HonourTables.of holdable o
-  (Array.range n).map fun i => callsAt o bits tbl (d.getD i false) (h.getD i false) i
+  let tbl := Thunk.mk fun _ => HonourTables.of dealable o
+  (Array.range n).map fun i => callsAt o bits tbl (d.getD i false) i
 
 /-- The classes whose calls include `call`. -/
 def shownOf (calls : Array (List Call)) (call : Call) : Nat :=
   Mask.ofArray (calls.map (·.contains call))
 
 
-theorem shownOf_callsIn (o : Offers) (dealable holdable : Nat) (call : Call) :
-    shownOf (callsIn o dealable holdable) call = shownIn o dealable holdable call := by
+theorem shownOf_callsIn (o : Offers) (dealable : Nat) (call : Call) :
+    shownOf (callsIn o dealable) call = shownIn o dealable call := by
   unfold shownOf callsIn shownIn
   rw [Array.map_map]
   congr 2
   funext i
   simp only [Function.comp_def]
-  exact contains_callsAt o _ _ holdable call i fun h => by
+  exact contains_callsAt o _ dealable call i fun h => by
     rw [Mask.getD_toBits, Bool.and_eq_true] at h; exact h.2
 
 /-- Do classes `i` and `j` read alike off `ts`: the same bit in each term's bits? -/
@@ -674,23 +667,23 @@ theorem callsKeyed_spec (tbl : HonourTables) (dealable : Array Bool) (slot j : N
 honours are. A class that reads alike off the tables, with the same bit in
 `dealable`, as one of `reps` (each with its slot) takes that one's call for
 each honours, filed in `t`; else it is a new one. -/
-def callsShared (tbl : HonourTables) (dealable holdable : Array Bool) :
+def callsShared (tbl : HonourTables) (dealable : Array Bool) :
     List Nat → List (Nat × Nat) → Filed → Array (List Call) → Array (List Call)
   | [], _, _, out => out
   | i :: is, reps, t, out =>
-    if holdable.getD i false then
+    if dealable.getD i false then
       let kh := keyedOf i
       let rest := kh.rest.filterMap (pickCall tbl dealable i)
       let d := dealable.getD i false
       match reps.find? (fun (_, j) => dealable.getD j false == d && tbl.agree i j) with
       | some (slot, j) =>
         let keyed := callsKeyed tbl dealable slot j kh.keys t
-        callsShared tbl dealable holdable is reps keyed.2 (out.push (keyed.1 ++ rest))
+        callsShared tbl dealable is reps keyed.2 (out.push (keyed.1 ++ rest))
       | none =>
         let slot := reps.length
         let keyed := callsKeyed tbl dealable slot i kh.keys (t ++ Array.replicate keyCount none)
-        callsShared tbl dealable holdable is ((slot, i) :: reps) keyed.2 (out.push (keyed.1 ++ rest))
-    else callsShared tbl dealable holdable is reps t (out.push [])
+        callsShared tbl dealable is ((slot, i) :: reps) keyed.2 (out.push (keyed.1 ++ rest))
+    else callsShared tbl dealable is reps t (out.push [])
 
 /-- What class `i` makes of `callsAt` where the offers ask where honours are,
 by its honours' keys. -/
@@ -709,17 +702,17 @@ theorem contains_keyed (tbl : HonourTables) (dealable : Array Bool) (i j : Nat) 
     (fun r => (pickBits tbl (dealable.getD i false) i r).map Offer.call = some call)).symm
 
 theorem callsShared_spec (o : Offers) (refined : o.refined = true) (tbl : HonourTables)
-    (dealable holdable : Array Bool) (bits : Thunk (List (Offer × Array Bool))) (call : Call) (is : List Nat) :
+    (dealable : Array Bool) (bits : Thunk (List (Offer × Array Bool))) (call : Call) (is : List Nat) :
     ∀ reps t out, Filed.Sound tbl dealable t →
-      (callsShared tbl dealable holdable is reps t out).map (·.contains call) =
+      (callsShared tbl dealable is reps t out).map (·.contains call) =
         out.map (·.contains call) ++ (is.map fun i => (callsAt o bits (Thunk.mk fun _ => tbl)
-          (dealable.getD i false) (holdable.getD i false) i).contains call).toArray := by
+          (dealable.getD i false) i).contains call).toArray := by
   induction is with
   | nil => intro reps t out _; simp [callsShared]
   | cons i is ih =>
     intro reps t out h
-    have hat : callsAt o bits (Thunk.mk fun _ => tbl) (dealable.getD i false) (holdable.getD i false) i =
-        if holdable.getD i false then
+    have hat : callsAt o bits (Thunk.mk fun _ => tbl) (dealable.getD i false) i =
+        if dealable.getD i false then
           (honoursOf i).filterMap fun r => (pickBits tbl (dealable.getD i false) i r).map Offer.call
         else [] := by
       unfold callsAt
@@ -731,7 +724,7 @@ theorem callsShared_spec (o : Offers) (refined : o.refined = true) (tbl : Honour
     have keys := fun k (hk : k ∈ (keyedOf i).keys) => KeyedHonours.lt_of_mem (keyedOf_eq i ▸ hk)
     unfold callsShared
     rw [List.map_cons, hat]
-    by_cases hh : holdable.getD i false = true
+    by_cases hh : dealable.getD i false = true
     · rw [ite_eq_left hh, ite_eq_left hh]
       dsimp only
       split
@@ -753,19 +746,19 @@ theorem range_map_onto {α β : Type} (n : Nat) (f : Nat → α) (g : α → β)
 
 /-- `callsIn`, where the offers ask where honours are, each class's honours
 read off those of a class that reads alike off the tables (`callsInShared_contains`). -/
-def callsInShared (o : Offers) (dealable holdable : Nat) : Array (List Call) :=
+def callsInShared (o : Offers) (dealable : Nat) : Array (List Call) :=
   if o.refined then
     let n := HandClass.all.size
-    callsShared (HonourTables.of holdable o) (Mask.toBits dealable n) (Mask.toBits holdable n)
+    callsShared (HonourTables.of dealable o) (Mask.toBits dealable n)
       (List.range n) [] #[] (Array.emptyWithCapacity n)
-  else callsIn o dealable holdable
+  else callsIn o dealable
 
-theorem callsInShared_contains (o : Offers) (dealable holdable : Nat) (call : Call) :
-    (callsInShared o dealable holdable).map (·.contains call) = (callsIn o dealable holdable).map (·.contains call) := by
+theorem callsInShared_contains (o : Offers) (dealable : Nat) (call : Call) :
+    (callsInShared o dealable).map (·.contains call) = (callsIn o dealable).map (·.contains call) := by
   unfold callsInShared
   split
   · rename_i refined
-    rw [callsShared_spec o refined _ _ _ (Thunk.mk fun _ => plainBits o) call _ _ _ _
+    rw [callsShared_spec o refined _ _ (Thunk.mk fun _ => plainBits o) call _ _ _ _
       (fun _ _ _ h => by simp at h)]
     unfold callsIn
     exact range_map_onto _ _ _
@@ -800,8 +793,8 @@ theorem best_none_fits {α} (beats : α → α → Bool) (l : List α) (fits : �
     simp only [List.foldl_cons, Bool.false_eq_true, ite_false]
     exact ih fun y hy => h y (by simp [hy])
 
-theorem shownPlain_eq (o : Offers) (dealable holdable : Nat) (call : Call) (plain : o.plain = true) :
-    shownPlain o dealable call = shownIn o dealable holdable call := by
+theorem shownPlain_eq (o : Offers) (dealable : Nat) (call : Call) (plain : o.plain = true) :
+    shownPlain o dealable call = shownIn o dealable call := by
   simp only [Offers.plain, Bool.and_eq_true, Bool.not_eq_true'] at plain
   obtain ⟨⟨notRefined, domPlain⟩, catchPlain⟩ := plain
   apply Nat.eq_of_testBit_eq
@@ -876,27 +869,27 @@ theorem shownPlain_eq (o : Offers) (dealable holdable : Nat) (call : Call) (plai
 
 /-- The hands that show each call at a position with offers `o`: off masks
 where the offers are plain, else class by class. -/
-def shownBy (o : Offers) (dealable holdable : Nat) : Call → Nat :=
-  if o.plain then shownPlain o dealable else shownOf (callsInShared o dealable holdable)
+def shownBy (o : Offers) (dealable : Nat) : Call → Nat :=
+  if o.plain then shownPlain o dealable else shownOf (callsInShared o dealable)
 
-theorem shownBy_eq (o : Offers) (dealable holdable : Nat) (call : Call) :
-    shownBy o dealable holdable call = shownIn o dealable holdable call := by
+theorem shownBy_eq (o : Offers) (dealable : Nat) (call : Call) :
+    shownBy o dealable call = shownIn o dealable call := by
   unfold shownBy
   split
-  · exact shownPlain_eq o dealable holdable call (by assumption)
+  · exact shownPlain_eq o dealable call (by assumption)
   · rw [shownOf, callsInShared_contains, ← shownOf]
-    exact shownOf_callsIn o dealable holdable call
+    exact shownOf_callsIn o dealable call
 
 /-- The hands that show `call` at `s`: those that choose it, projected onto
 their classes where the offers ask where honours are. -/
 def shown (sys : System) (s : State) (call : Call) : Nat :=
-  shownIn (sys.offersAt s) s.dealable s.holdable call
+  shownIn (sys.offersAt s) s.dealable call
 
 theorem testBit_shown (sys : System) (s : State) (call : Call) (i : Nat) :
     (sys.shown s call).testBit i =
       (decide (i < HandClass.all.size) &&
-        showsAt (sys.offersAt s) (s.dealable.testBit i) (s.holdable.testBit i) call i) :=
-  testBit_shownIn _ _ _ _ i
+        showsAt (sys.offersAt s) (s.dealable.testBit i) call i) :=
+  testBit_shownIn _ _ _ i
 
 theorem pickClass_spec {o : Offers} {dealable : Bool} {c : HandClass} {p : Placement}
     {x : Offer} (h : pickClass o dealable c p = some x) :
@@ -959,9 +952,9 @@ def advance (sys : System) (s : State) (call : Call) : State :=
   if call == .pass && s.standing.isNone then
     { State.start s.seat.lho with leadingPasses := s.leadingPasses + 1 }
   else
-    let holdable := s.holdable
-    let offers := sys.offersWith s holdable
-    advanceIn offers (shownBy offers holdable holdable) s call
+    let dealable := s.dealable
+    let offers := sys.offersWith s dealable
+    advanceIn offers (shownBy offers dealable) s call
 
 /-- The state after `calls`, North dealing. Passes before the first bid are
 left out: the opening position is the same after them. Every call is made by

@@ -22,3 +22,4 @@ import Bid.Spec.Language.Best
 import Bid.Spec.Language.Reach
 import Bid.Spec.Language.Rule
 import Bid.Spec.System
+import Bid.Spec.Checked
