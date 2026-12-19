@@ -1,7 +1,7 @@
 e6.bid:4: error: sp needs a trump suit
    hint: write sp(H), or use it in a rule set that declares `trump`
 
-warning: 1 position(s) have no rule (1 distinct situations to write)
+warning: 1 position(s) have no rule (1 distinct situations to write); no auction past them is checked
            1  responder, turn 1
               e.g. 1N/P
 

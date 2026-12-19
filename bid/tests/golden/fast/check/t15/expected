@@ -3,7 +3,7 @@ t15.bid:8: error: `cover` fails in on 'on opener, we-opened 1NT, our-calls 1, un
    hint: uncovered examples: 4-4-3-2 17hcp 0A 2K, 4-4-3-2 17hcp 0A 3K, 4-4-3-2 17hcp 0A 4K
          add a branch for them, or widen a range
 
-warning: 1 position(s) have no rule (1 distinct situations to write)
+warning: 1 position(s) have no rule (1 distinct situations to write); no auction past them is checked
            1  responder, turn 2
               e.g. 1N/P/2C/P/2H/P
 

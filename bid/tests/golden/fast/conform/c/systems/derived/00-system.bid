@@ -1,4 +1,4 @@
 system derived
 open
-  1S  S 5+
+  1S  S 5+   priority 1
   1H  H 5+

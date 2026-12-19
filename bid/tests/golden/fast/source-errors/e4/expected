@@ -1,7 +1,7 @@
 e4.bid:4: error: `if fit as F`: an `if` cannot bind a name
    hint: bind it in the situation's `on`
 
-warning: 1 position(s) have no rule (1 distinct situations to write)
+warning: 1 position(s) have no rule (1 distinct situations to write); no auction past them is checked
            1  responder, turn 1
               e.g. 1N/P
 

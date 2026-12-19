@@ -1,7 +1,7 @@
 e8.bid:4: error: not a call pattern: '2Z'
    hint: write a level and strain (2H, 3NT), or pass / X / XX
 
-warning: 1 position(s) have no rule (1 distinct situations to write)
+warning: 1 position(s) have no rule (1 distinct situations to write); no auction past them is checked
            1  responder, turn 1
               e.g. 1N/P
 

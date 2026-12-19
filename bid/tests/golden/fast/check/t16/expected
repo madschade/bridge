@@ -1,8 +1,8 @@
-t16.bid:4: warning: 1H and 1S both match 1732 hand class(es) at equal priority
+t16.bid:4: error: 1H and 1S both match 1732 hand class(es) at equal priority
    hint: example: 6-5-1-1 13hcp 0A 1K
-         the matcher would break the tie by file order; set `priority`, or narrow a range
+         set `priority`, or narrow a range
 
-warning: 2 position(s) have no rule (1 distinct situations to write)
+warning: 2 position(s) have no rule (1 distinct situations to write); no auction past them is checked
            2  responder, turn 1
               e.g. 1H/P
 
@@ -11,5 +11,5 @@ warning: 1 position(s) leave some hands without a call (1 rule set(s) without `c
               e.g. : 4-4-4-1 13hcp 0A 1K, 4-4-4-1 13hcp 0A 2K
 
 5 distinct nodes (3 system, 2 opponent) · 0 shared subtrees
-PASS  0 error(s), 3 warning(s)
-exit 0
+FAIL  1 error(s), 2 warning(s)
+exit 1

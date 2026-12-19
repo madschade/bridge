@@ -448,9 +448,9 @@ def check (dealable : Nat) (ts : List Situation) (o : Offers) (notices : Array S
     let some a := ms[i]? | continue
     let some b := ms[j]? | continue
     out := { out with diagnostics := out.diagnostics.push {
-      level := .warning, loc := b.offer.rule.loc,
+      level := .error, loc := b.offer.rule.loc,
       message := s!"{a.offer.call.segment} and {b.offer.call.segment} both match {u.count both} hand class(es) at equal priority",
-      hint := s!"example: {(u.witnesses both 1).headD ""}\n         the matcher would break the tie by file order; set `priority`, or narrow a range" } }
+      hint := s!"example: {(u.witnesses both 1).headD ""}\n         set `priority`, or narrow a range" } }
   return { out with bareElse, uses := usesOf ms holdable }
 
 /-- The role of the seat to call, from its own side: `dealer` before anyone
@@ -556,7 +556,7 @@ def gapReport (gaps : Array Gap) : String := Id.run do
   let rank (x : String × Array String) : Nat × Int :=
     (if (x.1.splitOn "forcing").length > 1 then 0 else 1, -(x.2.size : Int))
   let sorted := groups.toList.mergeSort fun a b => let (x, y) := (rank a, rank b); x.1 < y.1 || (x.1 == y.1 && x.2 ≤ y.2)
-  let mut lines := #[s!"{gaps.size} position(s) have no rule ({groups.size} distinct situations to write)"]
+  let mut lines := #[s!"{gaps.size} position(s) have no rule ({groups.size} distinct situations to write); no auction past them is checked"]
   for (sig, paths) in sorted do
     lines := lines.push s!"       {padLeft (toString paths.size) 5}  {sig}"
     lines := lines.push s!"              e.g. {paths[0]!}"

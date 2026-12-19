@@ -1,7 +1,7 @@
 e5.bid:3: error: priority 'x' is not a number
    hint: priority takes an integer, or a {param} bound to one
 
-warning: 1 position(s) have no rule (1 distinct situations to write)
+warning: 1 position(s) have no rule (1 distinct situations to write); no auction past them is checked
            1  responder, turn 1
               e.g. 1N/P
 

@@ -63,6 +63,18 @@ replace ladder two-level-new-suit(M)
     forcing forcing
     sets two-over-one
 
+# The booklet's 1NT is 6-9 and a two-level new suit needs four cards (2H five
+# and 11+), so a 10-count with no fit and no four-card minor has no response:
+# 1NT takes it.
+replace block major-1nt-response(M)
+  1NT  resp-1nt, {M} <=2 | hcp 10, {M} <=2, C <=3, D <=3   priority 1
+    shows 6-9 HCP, or 10 with no suit to bid at the two level
+    denies three-card {M:name} support
+    why   The catch-all on a weak hand with no fit. Not a description of a
+          balanced hand — just "I have something, but not a fit, and not enough
+          to introduce a suit at the two level". Any shape qualifies, which is
+          what makes it the floor of the structure. Not forcing.
+
 # --- responding to a one-level minor ---------------------------------------
 # The booklet's 1NT is 6-9 and its new suits need four, so a 10-count with no
 # suit to bid has no response: 1NT takes it.

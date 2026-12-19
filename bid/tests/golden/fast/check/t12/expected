@@ -6,11 +6,11 @@ t12.bid:4: error: `else` on P overlaps a sibling at the same priority on 1476 ha
    hint: overlapping examples: 4-4-3-2 15hcp 0A 1K, 4-4-3-2 15hcp 0A 2K, 4-4-3-2 15hcp 0A 3K
          narrow this rule, or give the sibling a higher `priority` so the matcher has a reason to prefer it
 
-t12.bid:4: warning: 1N and P both match 1476 hand class(es) at equal priority
+t12.bid:4: error: 1N and P both match 1476 hand class(es) at equal priority
    hint: example: 4-4-3-2 15hcp 0A 1K
-         the matcher would break the tie by file order; set `priority`, or narrow a range
+         set `priority`, or narrow a range
 
-warning: 1 position(s) have no rule (1 distinct situations to write)
+warning: 1 position(s) have no rule (1 distinct situations to write); no auction past them is checked
            1  responder, turn 1
               e.g. 1N/P
 
@@ -19,5 +19,5 @@ warning: 1 position(s) leave some hands without a call (1 rule set(s) without `c
               e.g. : 7-4-1-1 21hcp 1A 3K, 7-4-1-1 21hcp 1A 4K
 
 3 distinct nodes (2 system, 1 opponent) · 0 shared subtrees
-FAIL  2 error(s), 3 warning(s)
+FAIL  3 error(s), 2 warning(s)
 exit 1

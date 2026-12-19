@@ -2,7 +2,7 @@ t11.bid:4: error: `else` on P is too narrow: 70828 hand class(es) match no call 
    hint: unclaimed examples: 7-4-1-1 11hcp 0A 1K, 7-4-1-1 11hcp 0A 2K, 7-4-1-1 11hcp 0A 3K
          widen this rule, or add a sibling that claims them
 
-warning: 1 position(s) have no rule (1 distinct situations to write)
+warning: 1 position(s) have no rule (1 distinct situations to write); no auction past them is checked
            1  responder, turn 1
               e.g. 1N/P
 

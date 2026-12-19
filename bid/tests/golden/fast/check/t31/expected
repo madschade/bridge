@@ -1,4 +1,4 @@
-warning: 1 position(s) have no rule (1 distinct situations to write)
+warning: 1 position(s) have no rule (1 distinct situations to write); no auction past them is checked
            1  overcaller, contested, turn 1
               e.g. 1S
 

@@ -2,7 +2,7 @@ t10.bid:2: error: `cover` fails in root '__root__': 70828 of 93692 reachable han
    hint: uncovered examples: 7-4-1-1 11hcp 0A 1K, 7-4-1-1 11hcp 0A 2K, 7-4-1-1 11hcp 0A 3K
          add a branch for them, or widen a range
 
-warning: 1 position(s) have no rule (1 distinct situations to write)
+warning: 1 position(s) have no rule (1 distinct situations to write); no auction past them is checked
            1  responder, turn 1
               e.g. 1N/P
 

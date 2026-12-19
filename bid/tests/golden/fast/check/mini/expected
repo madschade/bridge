@@ -3,7 +3,7 @@ mini.bid:146: error: `cover` fails in on 'on opener, we-opened 2C, our-calls 1, 
    hint: uncovered examples: 9-3-1-0 22hcp 2A 3K, 9-3-1-0 22hcp 3A 2K, 9-3-1-0 23hcp 3A 2K
          add a branch for them, or widen a range
 
-warning: 17 position(s) have no rule (8 distinct situations to write)
+warning: 17 position(s) have no rule (8 distinct situations to write); no auction past them is checked
            4  responder, contested, turn 1
               e.g. 2C/2D
            4  responder, contested, with a fit, turn 2
