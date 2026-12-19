@@ -2,7 +2,9 @@ import Bid.Surface.Guard
 import Bid.Surface.Load
 
 /-!
-Translating a program into a core `System`. Each `on` set becomes one
+Translating a program into a core `System`, which is what the program means:
+there is no other definition of the `.bid` language (ARCHITECTURE.md, "What a
+system means"). Each `on` set becomes one
 situation for each value of the variables its guard binds, its rules' text
 filled in with those values; a value whose guard can never hold is dropped.
 A rule set's `use` lines are its blocks' and ladders' rules, spliced in with

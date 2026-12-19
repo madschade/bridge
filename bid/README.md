@@ -81,13 +81,12 @@ universe instead, where each class is split by which of the ace, king and queen
 each suit holds: 2,116,496 classes, built only when such a position is reached.
 What a call there shows is projected back onto the coarse classes for the
 positions after it, which can only make them consider more hands, never fewer.
-A failure prints example hands:
+A failure prints example hands. Here no opening takes a hand of 22 HCP or more:
 
+<!-- output of tests/golden/fast/check/readme -->
 ```
-systems/sayc-booklet/10-standard-openings.bid:15: error: `cover` fails in root '__root__': 112 of 93692
-reachable hand classes match no call here
-     at: (root)
-   hint: uncovered examples: 5-4-2-2 15hcp 1A 1K, 5-4-2-2 15hcp 1A 2K, 5-4-2-2 16hcp 2A 0K
+openings.bid:3: error: `cover` fails in root '__root__': 19352 of 93692 reachable hand classes match no call here
+   hint: uncovered examples: 9-3-1-0 22hcp 2A 3K, 9-3-1-0 22hcp 3A 2K, 9-3-1-0 23hcp 3A 2K
          add a branch for them, or widen a range
 ```
 
@@ -148,8 +147,9 @@ A clause may bind a variable (`as M`) that the rules then interpolate, so one
 rule set serves 1♥ and 1♠ alike. More clauses means more specific, and the most
 specific match wins; two equally specific matches are an error. Both
 partnerships bid the same system, so the same situations apply at every seat
-and roles are read relative to whoever is to call. `bidc check` lists the full
-condition vocabulary when it meets an unknown one. `not` negates any condition
+and roles are read relative to whoever is to call. The conditions are defined in
+[`prelude/conditions.bid`](prelude/conditions.bid), and listed in the
+[documentation](https://madschade.github.io/bridge/bidc/#spec). `not` negates any condition
 that binds nothing (`not partner-passed`); it counts as one clause.
 
 A `fallback` situation is a general principle: it applies only where no other

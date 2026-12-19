@@ -1,0 +1,11 @@
+system readme
+def balanced  short 2+, H <=4, S <=4
+open
+  cover
+  1NT   hcp 15-17, balanced   priority 3
+  1S    hcp 13-21, S 5+       priority 2
+  1H    hcp 13-21, H 5+       priority 1
+  1C    hcp 13-21
+  pass  hcp <=12
+on anyone
+  pass any   priority -1

@@ -29,10 +29,10 @@ replace ladder major-raise(M, step)
   # the limit raise takes them. It also outranks a two-level new suit: the
   # booklet makes the limit raise at once with 10-11 and three trumps, since a
   # later jump raise after a two-level response forces to game.
-  3{M}       {M} 3+, sp 10-12 | {M} 3, sp 13+, hcp <=9 | {M} 3, sp 13+, hcp 10, C <=3, D <=3   priority 2
+  3{M}       {M} 3+, sp 10-12 | {M} 3, sp 13+, hcp <=9 | {M} 3, sp 13+, hcp 10, C <=3, D <=3 | {M} 3, sp 13+, hcp 10, H>C, H>D   priority 2
     shows three+ {M:name}; 10-12 support points, or more on shortness with
-          too few high cards for anything else (with 10, no four-card minor
-          to bid at the two level)
+          too few high cards for anything else (with 10, no minor to bid at
+          the two level)
     why   The limit raise: invitational, not forcing. Opener passes with a
           minimum and bids game with anything extra. Counted in support points,
           so a void or singleton can carry a hand into this range on fewer high
@@ -63,11 +63,11 @@ replace ladder two-level-new-suit(M)
     forcing forcing
     sets two-over-one
 
-# The booklet's 1NT is 6-9 and a two-level new suit needs four cards (2H five
-# and 11+), so a 10-count with no fit and no four-card minor has no response:
-# 1NT takes it.
+# The booklet's 1NT is 6-9, a two-level minor needs four cards and the longest
+# suit, and 2H needs 11+, so a 10-count with no fit and no minor to bid has no
+# response: 1NT takes it, with no four-card minor or with hearts the longest.
 replace block major-1nt-response(M)
-  1NT  resp-1nt, {M} <=2 | hcp 10, {M} <=2, C <=3, D <=3   priority 1
+  1NT  resp-1nt, {M} <=2 | hcp 10, {M} <=2, C <=3, D <=3 | hcp 10, {M} <=2, H>C, H>D   priority 1
     shows 6-9 HCP, or 10 with no suit to bid at the two level
     denies three-card {M:name} support
     why   The catch-all on a weak hand with no fit. Not a description of a

@@ -62,8 +62,10 @@ the modules beside what they prove.
 
 ## What a system means
 
-`Spec` defines the language; everything else implements it. Every `.bid` file
-reduces to this:
+`Spec` defines the language; everything else implements it. A `.bid` program
+means the core `System` that `Surface.translate` gives: the translation is the
+definition of the `.bid` language, so there is no separate meaning to prove it
+against. Every `.bid` file reduces to this:
 
 ```
 Rule      := { guard, call, needs, priority, effects, meaning }
@@ -158,7 +160,7 @@ main theorem's proof uses; `just proofs` writes its data (`ProofMap.lean`).
 | The `when` written out | Holds for exactly the hands its constraint does, under `When.admits`, which the runtimes' `matches` follows key for key (`Build/WhenLemmas`). |
 | JSON | `Json.render` is total, and each string it writes reads back as itself (`Build/JsonLemmas`). |
 | The decision table | Read back, it is the system (`System.ofTable_table`). |
-| `.bid` text, translation | Text in the forms the printer writes reads back as what was written (`Surface/PrintFile`: `parseProgram_entries`), and `translate` gives the system a program's sets describe (`Surface/TranslateLemmas`: `translate_ok`). That a file is in those forms, and that a system means what its source intends, is tested: golden tests (`tests/`) and each system's `.conf` cases (`bidc conform`). |
+| `.bid` text, translation | The translation defines what a file means (above), so it is trusted, not proved. Text in the forms the printer writes reads back as what was written (`Surface/PrintFile`: `parseProgram_entries`), and `translate` gives the system a program's sets describe (`Surface/TranslateLemmas`: `translate_ok`). That a file is in those forms, and that a system means what its source intends, is tested: golden tests (`tests/`) and each system's `.conf` cases (`bidc conform`). |
 | `System` in Python and TypeScript, the emitted modules | Tests, not proofs: `just runtimes <id>` holds both to `bidc bid` on cases drawn from every position; `test_bidder_calls.py` holds `calls` to `bidc build`'s tree; `test_emit.py` holds the emitted modules to the table they hold. |
 | Scheduling | The pool's queue (`Build.Graph.queue`) is `partial` `IO`; what it computes is checked, not when. |
 

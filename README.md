@@ -28,13 +28,12 @@ where. SAYC, 2/1 Game Force and Goren are written in it.
   forcing invitational
 ```
 
-A hand no call covers is a compile error, with example hands:
+A hand no call covers is a compile error, with example hands. Here no opening takes a hand of 22 HCP or more:
 
+<!-- output of tests/golden/fast/check/readme -->
 ```
-systems/sayc-booklet/10-standard-openings.bid:15: error: `cover` fails in root '__root__': 112 of 93692
-reachable hand classes match no call here
-     at: (root)
-   hint: uncovered examples: 5-4-2-2 15hcp 1A 1K, 5-4-2-2 15hcp 1A 2K, 5-4-2-2 16hcp 2A 0K
+openings.bid:3: error: `cover` fails in root '__root__': 19352 of 93692 reachable hand classes match no call here
+   hint: uncovered examples: 9-3-1-0 22hcp 2A 3K, 9-3-1-0 22hcp 3A 2K, 9-3-1-0 23hcp 3A 2K
          add a branch for them, or widen a range
 ```
 

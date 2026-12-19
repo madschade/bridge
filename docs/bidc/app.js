@@ -176,7 +176,11 @@ function spec() {
   for (const [g, ms] of groups) {
     h += `<h3>${html(g)}</h3><ul class="files">` + ms.map(m => `<li><a href="#file=${encodeURIComponent(m.path)}">${html(m.path.split('/').pop())}</a><span class="what">${inline(m.doc.split('\n\n')[0].replace(/\s+/g, ' '))}</span><span class="quiet">${num(m.lines)} lines</span></li>`).join('') + '</ul>';
   }
-  return h + '</div>';
+  const table = (title, file, rows) => `<h3>${html(title)} <span class="quiet">${rows.length} · ${html(file)}</span></h3>
+    <table class="prelude"><tbody>${rows.map(r => `<tr><td><a href="${GITHUB}${html(r.f)}#L${r.l}"><code>${html(r.h)}</code></a></td><td><code>${html(r.b)}</code></td></tr>`).join('')}</tbody></table>`;
+  return h + `<h2>Prelude <span class="quiet">prelude/</span></h2>`
+    + table('Conditions', 'prelude/conditions.bid', data.conditions || [])
+    + table('Call classes', 'prelude/classes.bid', data.classes || []) + '</div>';
 }
 function proved() {
   const byPart = new Map();

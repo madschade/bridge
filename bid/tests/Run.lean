@@ -10,7 +10,11 @@ a case with a `files/` folder also needs each file in it to be in `{out}`, the
 same. `HOME` is `{out}` too, so no case touches the real one. Inputs a case needs (`.bid` sources, systems, `.conf` files) sit in its
 folder.
 
-Out: a line for each case that fails, and a count; exit 1 if any fails.
+A README code block marked `<!-- output of tests/golden/<suite>/<group>/<case> -->`
+quotes that case's output; with the `fast` suite, each such block must be in
+the case's `expected`.
+
+Out: a line for each case or quote that fails, and a count; exit 1 if any fails.
 
     lake test                   the `fast` suite
     lake exe bidtest systems    the `systems` suite: whole systems, minutes
@@ -78,6 +82,39 @@ def runCase (bidc bid case : System.FilePath) (bless : Bool) : IO (Option String
           return some s!"{f}: differs"
     return none
 
+/-- The marker before a README code block that quotes a case's output:
+`<!-- output of tests/golden/<suite>/<group>/<case> -->`. -/
+def quotePrefix : String := "<!-- output of "
+
+/-- The code blocks of a Markdown text that quote a case's output: each the
+case's folder, relative to the compiler's, and the block's text. -/
+def quotedBlocks (text : String) : List (String × String) := Id.run do
+  let lines := (text.splitOn "\n").toArray
+  let mut out := []
+  for i in [0:lines.size] do
+    let line := lines[i]!.trimAscii.toString
+    if !(line.startsWith quotePrefix && line.endsWith " -->") then continue
+    let case := ((line.drop quotePrefix.length).dropEnd " -->".length).toString
+    if !(lines[i + 1]?.getD "").startsWith "```" then continue
+    let body := ((lines.toList.drop (i + 2)).takeWhile (!·.startsWith "```"))
+    out := out ++ [(case, "\n".intercalate body ++ "\n")]
+  return out
+
+/-- Each README code block that quotes a case's output, held to what the
+case expects: how many there are, and why each that fails does. -/
+def checkQuotes (bid : System.FilePath) : IO (Nat × List String) := do
+  let mut why := []
+  let mut n := 0
+  for readme in [bid / "README.md", bid / ".." / "README.md"] do
+    for (case, body) in quotedBlocks (← IO.FS.readFile readme) do
+      n := n + 1
+      let expected := bid / case / "expected"
+      if !(← expected.pathExists) then
+        why := why ++ [s!"{readme}: no case {case}"]
+      else if ((← IO.FS.readFile expected).splitOn body).length < 2 then
+        why := why ++ [s!"{readme}: the block quoting {case} is not in its output"]
+  return (n, why)
+
 def main (argv : List String) : IO UInt32 := do
   let bless := argv.contains "--bless"
   let suites := match argv.filter (· != "--bless") with
@@ -97,7 +134,7 @@ def main (argv : List String) : IO UInt32 := do
         let name := s!"{suite}/{group.fileName.getD ""}/{case.fileName.getD ""}"
         started := started.push (name, ← IO.asTask (runCase bidc bid case bless))
   let mut failed := 0
-  let count := started.size
+  let mut count := started.size
   for (name, t) in started do
     let why ← match ← IO.wait t with
       | .ok r => pure r
@@ -105,6 +142,13 @@ def main (argv : List String) : IO UInt32 := do
     if let some why := why then
       failed := failed + 1
       IO.println s!"FAIL  {name}\n      {why}"
+  -- README blocks that quote a case's output, held to it.
+  if !bless && suites.contains "fast" then
+    let (n, whys) ← checkQuotes bid
+    count := count + n
+    for why in whys do
+      failed := failed + 1
+      IO.println s!"FAIL  {why}"
   let verb := if bless then "blessed" else "passed"
   IO.println s!"{if failed == 0 then "PASS" else "FAIL"}  {count - failed} of {count} {verb}"
   return if failed == 0 then 0 else 1

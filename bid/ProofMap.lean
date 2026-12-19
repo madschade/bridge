@@ -1,4 +1,5 @@
 import Lean
+import Bid.Surface.Load
 
 /-!
 # bidc's documentation data: every declaration of the compiler, what each theorem is about, and what each result rests on
@@ -21,7 +22,8 @@ the `native_decide` facts its proof rests on (each `native_decide` adds an
 axiom of its own, `nativeRoot?`). A *result* is a documented theorem nothing else
 uses; each declaration lists the results whose proofs use it, directly
 or not. A compiler-made helper (a `match_1`, a `_proof_2`, a private name)
-counts as the declaration it belongs to.
+counts as the declaration it belongs to. Also the prelude's conditions and
+call classes, as `Bid.Surface.loadPrelude` reads them.
 -/
 
 open Lean Meta
@@ -184,8 +186,15 @@ def collect (env : Environment) : MetaM Json := do
     modulesJson := modulesJson.push (Json.mkObj
       [("name", str m.toString), ("path", str path), ("lines", toJson (src.splitOn "\n").length),
        ("doc", str summary), ("src", str src), ("refs", .arr (refs.map toJson))])
+  -- The prelude, as the compiler reads it: each condition and call class, and where it is.
+  let prelude ← Bid.Surface.loadPrelude "prelude"
+  let at_ (loc : Bid.Surface.Loc) : List (String × Json) := [("f", str loc.file), ("l", toJson loc.line)]
+  let conditions := prelude.conditions.map fun c =>
+    Json.mkObj ([("h", str (" ".intercalate c.header)), ("b", str c.body)] ++ at_ c.loc)
+  let classes := prelude.classes.map fun c => Json.mkObj ([("h", str c.name), ("b", str c.body)] ++ at_ c.loc)
   return Json.mkObj [("modules", .arr modulesJson), ("decls", .arr declsJson),
-                     ("results", .arr (results.toArray.map fun (i : Nat) => toJson i))]
+                     ("results", .arr (results.toArray.map fun (i : Nat) => toJson i)),
+                     ("conditions", .arr conditions.toArray), ("classes", .arr classes.toArray)]
 
 end ProofMap
 

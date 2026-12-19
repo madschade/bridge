@@ -1,0 +1,7 @@
+openings.bid:3: error: `cover` fails in root '__root__': 19352 of 93692 reachable hand classes match no call here
+   hint: uncovered examples: 9-3-1-0 22hcp 2A 3K, 9-3-1-0 22hcp 3A 2K, 9-3-1-0 23hcp 3A 2K
+         add a branch for them, or widen a range
+
+17 distinct nodes (9 system, 8 opponent) · 0 shared subtrees
+FAIL  1 error(s), 0 warning(s)
+exit 1

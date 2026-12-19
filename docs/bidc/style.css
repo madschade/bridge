@@ -139,3 +139,8 @@ details > summary { cursor: pointer; color: var(--soft); }
   .side { border-left: 0; border-top: 1px solid var(--rule); }
   .board { height: 60vh; }
 }
+
+table.prelude { border-collapse: collapse; width: 100%; font-size: 13px; }
+table.prelude td { padding: 4px 8px; border-bottom: 1px dashed var(--rule); vertical-align: top; }
+table.prelude td:first-child { white-space: nowrap; width: 1%; }
+table.prelude code { background: none; padding: 0; }
