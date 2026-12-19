@@ -61,11 +61,16 @@ stats:
 prove:
     lake build
 
-# The compiler's golden tests (tests/golden/fast), and the reader's on exports from it (small fixture systems; under a minute)
+# The compiler's golden tests (tests/golden/fast), the reader's on the compiled fixture, and whether the documentation's data is current (under a minute)
 test:
     lake build bidc bidtest
     lake test
     cd reader && BIDC={{quote(source_directory() / ".lake/build/bin/bidc")}} uv run pytest -q
+    lake exe proofmap ../docs/bidc/data.js --check
+
+# Write the documentation's data, docs/bidc/data.js at the repo root, which docs/bidc/index.html draws (ProofMap.lean)
+proofs:
+    lake exe proofmap ../docs/bidc/data.js
 
 # The golden tests on whole systems: goren and sayc-booklet checked, every system's conformance (minutes); `lake exe bidtest big` adds sayc and two-over-one
 test-systems:

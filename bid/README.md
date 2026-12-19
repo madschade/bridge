@@ -42,7 +42,8 @@ just check             # compile and report; non-zero exit on any error
 just build             # compile and write out/
 bidc explain 1H-P-1S --system sayc   # what a system says at one position
 just stats
-just test              # golden tests (tests/golden/fast), small fixture systems
+just test              # golden tests (tests/golden/fast), small fixture systems, and whether the documentation is current
+just proofs            # write the documentation's data (docs/bidc/data.js): every declaration, its statement, what is proved
 just test-systems      # golden tests on whole systems (tests/golden/systems)
 just conform           # check every system against its specification
                        # `just lint` / `just fmt` live in the repo-root Justfile
@@ -575,6 +576,7 @@ bid/
 ├── Justfile           install / check / build / test (`just bid <recipe>` from the repo root)
 ├── lakefile.toml      the Lean package: `bidc`, and `bidtest` for the tests
 ├── Main.lean, Bid/    the compiler (ARCHITECTURE.md)
+├── ProofMap.lean      writes the documentation's data, ../docs/bidc/data.js
 ├── prelude/           the call classes and conditions every system is read on top of
 ├── systems/           the bidding systems, one folder each, with their conformance cases
 ├── tests/             golden tests and the `mini` fixture system

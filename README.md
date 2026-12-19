@@ -14,8 +14,9 @@ situation marked `cover` gives every hand a call and that no hand has two
 calls at the highest priority, and compiles the system to a Python and a
 TypeScript module. The meaning of a system is defined in Lean, and the checks
 and the decision table are proved against it; the Python and TypeScript
-modules are tested against the compiler, not proved. SAYC, 2/1 Game Force and
-Goren are written in it.
+modules are tested against the compiler, not proved. Its
+[documentation](https://madschade.github.io/bridge/bidc/) shows what is proved
+where. SAYC, 2/1 Game Force and Goren are written in it.
 
 ```
 # Facing partner's one-of-a-major opening

@@ -46,7 +46,7 @@ compiler. `Cli` is the `bidc` command, `Main.lean` its entry point.
 | `Bid/Surface/` | Reading `.bid` text: lines (`Lines`), declarations into a `Program` (`Syntax`, `Decl`), a system from disk with its imports and the prelude (`Load`), constraints and guards (`Constraint`, `Guard`), and translating a program into a core `System` (`Translate`). |
 | `Bid/Build/`   | Compiling: the walk and its graph (`Graph`), the checks at each position (`Check`), the pool of tasks the walk shares work through (`Shards`), and writing a graph out (`When`, `Json`, `Write`). |
 | `Bid/Lower/`   | A system as data: its decision table (`Table`), proved to read back as the system, and the Python and TypeScript modules that hold it (`Emit`). |
-| `Bid/Cli/`     | The command line, one module per command or two (`Export` for `build`, `export` and `check`; `Explain` for `explain` and `stats`). |
+| `Bid/Cli/`     | The command line, one module per command or two (`Export` for `check`, `build` and `emit`; `Explain` for `explain` and `stats`). |
 
 `Spec` is what the rest is proved against; `Hands` and `Core` implement it.
 A module's proofs are beside it, or in `…Lemmas.lean` beside it when long.
@@ -145,7 +145,10 @@ than pass and who made them, and the flags rules have set.
 
 `lake build` checks every theorem; there is no `sorry`. A concrete case too
 large for the kernel, such as the size of the universe, is proved with
-`native_decide`, which trusts Lean's compiled code.
+`native_decide`, which trusts Lean's compiled code. The [documentation](https://madschade.github.io/bridge/bidc/) shows every
+file of the compiler on one map, coloured by how much of it is proved, with
+each declaration's statement and source, the theorems about it, and what each
+main theorem's proof uses; `just proofs` writes its data (`ProofMap.lean`).
 
 | What | How |
 | ---- | --- |
@@ -155,7 +158,7 @@ large for the kernel, such as the size of the universe, is proved with
 | The `when` written out | Holds for exactly the hands its constraint does, under `When.admits`, which the runtimes' `matches` follows key for key (`Build/WhenLemmas`). |
 | JSON | `Json.render` is total, and each string it writes reads back as itself (`Build/JsonLemmas`). |
 | The decision table | Read back, it is the system (`System.ofTable_table`). |
-| `.bid` text, translation | Golden tests (`tests/`) and each system's `.conf` cases (`bidc conform`). |
+| `.bid` text, translation | Text in the forms the printer writes reads back as what was written (`Surface/PrintFile`: `parseProgram_entries`), and `translate` gives the system a program's sets describe (`Surface/TranslateLemmas`: `translate_ok`). That a file is in those forms, and that a system means what its source intends, is tested: golden tests (`tests/`) and each system's `.conf` cases (`bidc conform`). |
 | `System` in Python and TypeScript, the emitted modules | Tests, not proofs: `just runtimes <id>` holds both to `bidc bid` on cases drawn from every position; `test_bidder_calls.py` holds `calls` to `bidc build`'s tree; `test_emit.py` holds the emitted modules to the table they hold. |
 | Scheduling | The pool's queue (`Build.Graph.queue`) is `partial` `IO`; what it computes is checked, not when. |
 

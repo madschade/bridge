@@ -21,3 +21,9 @@ root = "tests.Run"
 [[lean_exe]]
 name = "bidcases"
 root = "tests.Cases"
+
+# The documentation's data, `docs/bidc/data.js` at the repo root (`ProofMap.lean`): `just proofs`.
+[[lean_exe]]
+name = "proofmap"
+root = "ProofMap"
+supportInterpreter = true
